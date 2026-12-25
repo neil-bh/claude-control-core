@@ -9,3 +9,4 @@
   maintainer's private checkout at that hour, so it is not a split regression; the rest pass (browser suites that
   fail under load pass alone). `windows/tools/test` 13 PASS. `./gradlew test` 392 tests, 0 failures. Not run: gitleaks,
   anything on a real Windows PC or phone, the app update feeds (empty by default).
+- One Development branding (badge, intro, About signature, Publisher default) is kept on purpose: the maintainer's mark (decided 25 Dec 2026).
