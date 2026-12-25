@@ -3,7 +3,7 @@
 
 Tools: list_voices, and speak(text, voice?, speed?, send?). speak makes the audio with Kokoro on the server and, unless
 send is false, puts it in Claude Control's Files with a push alert so the owner hears it on his phone (the server has no speaker).
-Add it:   claude mcp add claude-speech -- python3 ~/projects/claude-control/server/bin/claude-speech-mcp
+Add it:   claude mcp add claude-speech -- python3 <this checkout>/server/bin/claude-speech-mcp
 Nothing is said that the session does not send; nothing leaves the server except through Claude Control (Tailscale only).
 """
 import json

@@ -88,3 +88,5 @@ bar's own recorder.
   that fails with a 404 and nothing is sent.
 - `handoff` to a closed project opens its session (the owner's standing rule): the card says so.
 - Needs the `handoff` command on the board service's PATH (`~/.local/bin`) for queued sends.
+  `handoff` names the sender from its working directory: set `BOARD_HANDOFF_FROM` to a project folder in the
+  board service's environment to choose it (unset: the service's own working directory).

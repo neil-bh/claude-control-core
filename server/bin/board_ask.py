@@ -662,12 +662,19 @@ def take(who, tok, now, consume=True):
 
 
 # ------------------------------------------------------------------------------------------------ delivery
+def _handoff_from():
+    """The folder `handoff` runs in: it names the sender from its working directory. BOARD_HANDOFF_FROM (a project folder)
+    sets it; unset or missing, the board service's own working directory is used."""
+    d = os.path.expanduser(os.environ.get("BOARD_HANDOFF_FROM") or "")
+    return d if d and os.path.isdir(d) else None
+
+
 def queue_handoff(session, message):
     """The `handoff` command, argument list (no shell). It validates the project, posts into a live session's inbox,
     and opens a closed one. HANDOFF_DIR, HANDOFF_NO_START and HANDOFF_NO_LIVE (tests) are honoured by the command."""
     try:
         r = subprocess.run(["handoff", session, message], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
-                           cwd=os.path.expanduser("~/projects/claude-control") if os.path.isdir(os.path.expanduser("~/projects/claude-control")) else None)
+                           cwd=_handoff_from())
     except (OSError, subprocess.SubprocessError) as e:
         return 500, {"ok": False, "error": f"handoff failed: {e}"}
     if r.returncode:
