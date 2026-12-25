@@ -1,8 +1,8 @@
-"""board_telegram: Telegram inbound for Claude Control (0.67.0, pass B of retiring the claude-bridge).
+"""board_telegram: Telegram inbound for Claude Control (0.67.0, pass B of retiring the legacy-bridge).
 
 The poller (`claude-telegram`) long-polls the Bot API for messages from ONE chat, saves what the owner sends (photo,
 document, video, audio, voice, with caption; plain text as a note) into Files as items "from you", and answers a few
-commands (/sessions, /reconnect <project>, /help) through the server-reconnect file spool. Ported from claude-bridge
+commands (/sessions, /reconnect <project>, /help) through the server-reconnect file spool. Ported from legacy-bridge
 bridge/daemon.py (read only); what is different on purpose:
 
 - the token and chat id come from board_notify.tg_env_file() (~/.config/claude-board/telegram.env), never from chat;

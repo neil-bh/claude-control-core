@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in the board, the Windows app or the Android app does not work as documented.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Remove private hostnames, IP addresses, user names, keys and tokens before you post,
+        including from logs and screenshots. Security problems go through SECURITY.md, not here.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options:
+        - The board (web page)
+        - The web terminal
+        - Files or Secrets
+        - The Windows app
+        - The Android app (or Android Auto)
+        - Install or updates
+        - Build or tools
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From the board's About (or the app's About), or the VERSION file.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup
+      description: Linux distribution, Python version, how you reach the board (Tailscale serve, a local browser), the app and OS version if it is an app.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened
+    validations:
+      required: true

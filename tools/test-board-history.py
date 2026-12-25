@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """History (0.40.0, phase 6: board_store.query/usage/retention, board_import, claude-control prune|import-bridge,
 /api/control/shares search + paging, /api/control/shares/delete-many). Throwaway store, bridge folders and board
-(fake HOME, BOARD_NO_PUSH, BOARD_OWNER_LOGIN); the real claude-bridge folders and the real store are never touched.
+(fake HOME, BOARD_NO_PUSH, BOARD_OWNER_LOGIN); the real legacy-bridge folders and the real store are never touched.
 
 Proves: kinds by extension; search matches every word over title/caption/name/project; filters (kind, project,
 direction, pinned, unseen) and paging (no item skipped or repeated, ties included); the drawer's first window,

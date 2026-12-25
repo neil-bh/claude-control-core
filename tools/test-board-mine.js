@@ -27,7 +27,7 @@ const FAKE='import time,sys\nprint("\\u23fa Ready when you are.")\nsys.stdout.fl
 (async()=>{
   const home=fs.mkdtempSync(path.join(process.env.TMPDIR||'/tmp','board-mine-'));
   fs.mkdirSync(path.join(home,'.claude/sessions'),{recursive:true});fs.mkdirSync(path.join(home,'.config/claude-board'),{recursive:true});
-  fs.writeFileSync(path.join(home,'.config/claude-board/avatar.png'),process.env.AVATAR?fs.readFileSync(process.env.AVATAR):Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64'));fs.mkdirSync(path.join(home,'projects/claude-bridge/inbox'),{recursive:true});
+  fs.writeFileSync(path.join(home,'.config/claude-board/avatar.png'),process.env.AVATAR?fs.readFileSync(process.env.AVATAR):Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64'));fs.mkdirSync(path.join(home,'projects/legacy-bridge/inbox'),{recursive:true});
   const sock='board-mine-test-'+process.pid, tmux=(...a)=>cp.execFileSync('tmux',['-L',sock,'-f','/dev/null',...a],{stdio:['ignore','pipe','ignore']}).toString();
   const fake=path.join(home,'fake_claude.py');fs.writeFileSync(fake,FAKE);
   const BOX='zz-mine-box',MENU='zz-attach-menu',boxLog=path.join(home,'box.log'),menuLog=path.join(home,'menu.log');

@@ -76,7 +76,7 @@ py("intro", "intro assets", 120); js("intro-ui", "intro UI")
 py("tower", "tower", 120); js("tower-ui", "tower UI")
 js("wall", "wall UI"); js("collapse", "collapse UI")
 js("bubbles", "map bubbles", 120, 5)
-js("changelog-ui", "changelog UI")
+py("changelog", "changelog", 120); js("changelog-ui", "changelog UI")
 py("pending", "pending", 120); js("pending-ui", "pending UI")
 # suites the old serial script never ran (tools/check runs some of them): run here so the release check covers everything
 js("pw-shared", "pw-shared", 120, 10); js("dock-ui", "dock UI", 120, 10); py("token-lint","token lint",30,2); py("auth-profile", "auth profile", 120, 10); py("http", "http", 120, 5); py("names", "names", 120, 5); py("bg-fold", "bg fold", 60, 3); py("helper-dead", "helper dead", 30, 2); py("owner-config", "owner config", 30, 2); py("github-pill", "github pill", 30, 2); py("wake", "wake", 30, 2); py("power-hold", "power hold", 30, 2)
@@ -291,7 +291,7 @@ def main():
             print("selftest-board: the project template is not at %s (set BOARD_TEMPLATE_DIR)" % template, file=sys.stderr); return 2
     base_tmp = os.environ.get("TMPDIR") or ("/tmp/claude-1000" if os.path.isdir("/tmp/claude-1000") else "/tmp")
     # Where the run's throwaway state lives: RAM-backed /dev/shm when it has room (fast, and independent of how full the real
-    # disk is: the store tests refuse to copy when the disk is under its 5 % reserve, which the server's disk is often near);
+    # disk is: the store tests refuse to copy when the disk is under its 5 % reserve, which the Dell's disk is often near);
     # SELFTEST_TMP overrides, SELFTEST_TMP=disk keeps it under TMPDIR.
     run_tmp = os.environ.get("SELFTEST_TMP", "")
     if not run_tmp:

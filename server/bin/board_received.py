@@ -3,7 +3,7 @@
 "Shared with you" gets two tabs: Sent to you (what sessions handed him) and Received (what he sent). The Received tab
 has an upload area (file picker, drag and drop, paste a picture), a caption and an optional "for project"; the phone's
 Share sheet sends straight in through the board's PWA share_target (POST /share-target, handled in `board`). Every
-received file is a share-store item with dir "in" (board_store.receive) plus a copy in the claude-bridge inbox with
+received file is a share-store item with dir "in" (board_store.receive) plus a copy in the legacy-bridge inbox with
 the bridge's name and caption sidecar, so `bridge inbox`, `claude-control inbox` and the scripts that read that folder
 all see it.
 

@@ -214,13 +214,13 @@ const SPY=`(function(){window.__spy={};var o=new MutationObserver(function(){var
       check(T+'the Overview\'s own tab bar and Ask bar sit above the block nav, not under it',(a.tabs===null||a.tabs<=a.nav+1)&&(a.ask===null||a.ask<=(a.tabsTop||a.nav)+1)&&(a.scroll?a.bpad>=56:a.app<=a.nav+1),a)}
     check(T+'no script errors',D.errs.length===0,D.errs);await D.ctx.close()}
   // no horizontal scroll at the four widths on every page, both modes (the frame must never add width)
-  for(const mode of ['dark','light']) for(const [w,h] of [[1440,900],[1100,800],[390,844],[278,700]]) for(const [nm,url,anon] of [['session','/?demo=1&p=home-assistant&style=bridge',false],['Usage','/?demo=1&style=bridge#usage',false],['Settings','/?demo=1&style=bridge#settings',false],['sign-in','/signin?style=bridge',true]]){
+  for(const mode of ['dark','light']) for(const [w,h] of [[1440,900],[1100,800],[390,844],[278,700]]) for(const [nm,url,anon] of [['session','/?demo=1&p=web-shop&style=bridge',false],['Usage','/?demo=1&style=bridge#usage',false],['Settings','/?demo=1&style=bridge#settings',false],['sign-in','/signin?style=bridge',true]]){
     const D=await frm(w,h,url,mode,{anon});await sleep(400);const f=await finfo(D.page);
     check(nm+' (Bridge) '+mode+' '+w+'px: frame present and no horizontal scroll',!!f&&f.sw<=f.cw+1,f&&{sw:f.sw,cw:f.cw});
     check(nm+' (Bridge) '+mode+' '+w+'px: no script errors',D.errs.length===0,D.errs);await D.ctx.close()}
   // the phone terminal still starts under the pinned session row, with the frame on (the layout-ui contract, repeated under Bridge)
   for(const [w,h] of [[390,844],[278,700]]) for(const mode of ['dark','light']){
-    const D=await frm(w,h,'/?demo=1&p=home-assistant&style=bridge',mode);const P=D.page;const T='Bridge terminal open '+w+'x'+h+' '+mode+': ';
+    const D=await frm(w,h,'/?demo=1&p=web-shop&style=bridge',mode);const P=D.page;const T='Bridge terminal open '+w+'x'+h+' '+mode+': ';
     await until(P,()=>document.querySelector('.ctl-term iframe[src]'),null,15000);await sleep(800);
     const m=await P.evaluate(()=>{const c=document.getElementById('crumb'),t=document.querySelector('.ctl-term');if(!c||!t)return {missing:1};const r=c.getBoundingClientRect(),tr=t.getBoundingClientRect(),
       hits=[...c.querySelectorAll('button,a')].filter(b=>b.getClientRects().length).map(b=>{const q=b.getBoundingClientRect(),e=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2);return !!(e&&c.contains(e))}),
@@ -250,7 +250,7 @@ const SPY=`(function(){window.__spy={};var o=new MutationObserver(function(){var
    {const D=await frm(1440,900,OVL+'&style=bridge','dark');const m=await D.page.evaluate(()=>{const pad=parseFloat(getComputedStyle(document.documentElement).paddingLeft);return {pad}});m.src=/function minPage\(\)[^\n]*paddingLeft/.test(fs.readFileSync(path.join(path.dirname(BOARD),'board_control.py'),'utf8'))&&!/MINPAGE/.test(fs.readFileSync(path.join(path.dirname(BOARD),'board_control.py'),'utf8'));
     check('docked terminal: the page minimum includes the rail width (minPage() reads html padding-left)',m.pad===92&&m.src,m);await D.ctx.close()}
    // a session page: Overview is an ordinary link back (no aria-current, not swallowed); the others are untouched
-   {const D=await frm(1440,900,'/?demo=1&p=home-assistant','dark',{save:true});const P=D.page;
+   {const D=await frm(1440,900,'/?demo=1&p=web-shop','dark',{save:true});const P=D.page;
     const cur=await P.evaluate(()=>({dv:document.documentElement.classList.contains('dv'),cur:[...document.querySelectorAll('#bzf [aria-current]')].map(a=>a.dataset.k)}));
     check('session page: html.dv and no rail block carries aria-current (a session is not "the Overview" page)',cur.dv&&cur.cur.length===0,cur);
     await P.click('#bzf a[data-k=overview]');
@@ -308,7 +308,7 @@ const SPY=`(function(){window.__spy={};var o=new MutationObserver(function(){var
     const r=await D.page.evaluate(()=>[...document.querySelectorAll('.tile .l')].filter(l=>l.offsetParent).map(l=>({t:l.textContent.trim(),c:l.clientWidth,s:l.scrollWidth,pr:l.parentElement.scrollWidth-l.parentElement.clientWidth})).filter(x=>x.s>x.c||x.pr>0));
     check('Overview at '+w+': no tile label is clipped',r.length===0,r);await D.ctx.close()}
    // desktop session page scrolled down: the 8px top bar does not hide the sticky crumb; Files' sticky top
-   {const D=await frm(1440,900,'/?demo=1&p=home-assistant&style=bridge','dark');const P=D.page;
+   {const D=await frm(1440,900,'/?demo=1&p=web-shop&style=bridge','dark');const P=D.page;
     const r=await P.evaluate(()=>{window.scrollTo(0,400);const c=document.getElementById('crumb');if(!c)return {missing:1};const q=c.getBoundingClientRect();return {top:Math.round(q.top),sy:scrollY,pos:getComputedStyle(c).position}});
     check('session page scrolled: the sticky crumb sits at or below the 8px top bar (top '+r.top+')',!r.missing&&(r.sy===0||r.pos!=='sticky'&&r.pos!=='fixed'||r.top>=8),r);await D.ctx.close()}
   }

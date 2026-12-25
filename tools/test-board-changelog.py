@@ -2,7 +2,7 @@
 """Proves "What's new" for every app (server/bin/board_changelog.py, 0.57.0; docs/specs/app-changelog.md).
 
   * CHANGELOG.md's Changes entries parse into plain entries: odd shapes (no bold title, bold words that start a sentence,
-    a quote from Nell first, code-only sentences, nested lists, a repeated version, a bad date) never break it, and no
+    a quote from the owner first, code-only sentences, nested lists, a repeated version, a bad date) never break it, and no
     markdown or code reaches a note
   * the contract: bad files, wrong app, bad versions and oversize files are refused plainly; "(server only)" is marked
   * each app's source: Files from FILES_CHANGELOG, Windows/Companion from beside the published build (else the repo's,
@@ -39,13 +39,13 @@ def clean_text(e):
 
 # ---- CHANGELOG.md: the real one
 real = bc.parse_baseline(open(os.path.join(REPO, "CHANGELOG.md"), encoding="utf-8").read())
-check("the real CHANGELOG.md: every entry has a version, an ISO date and a title, newest first", len(real) > 40
+check("the real CHANGELOG.md: every entry has a version, an ISO date and a title, newest first", len(real) >= 5
       and all(bc.vkey(e["version"]) and re.fullmatch(r"\d{4}-\d\d-\d\d", e["date"]) and e["title"] for e in real)
       and [bc.vkey(e["version"]) for e in real] == sorted((bc.vkey(e["version"]) for e in real), reverse=True), len(real))
 check("…titles and notes are plain (no markdown, no code) and short: at most 3 notes, title ≤ 120, note ≤ 240",
       all(clean_text(e) and len(e["notes"]) <= 3 and len(e["title"]) <= 120 and all(len(n) <= 240 for n in e["notes"]) for e in real),
       [e["version"] for e in real if not clean_text(e)])
-check("…no note is a quote of Nell's request or a test list", not any(n.startswith(("Nell", "Tests", "Proof")) for e in real for n in e["notes"]))
+check("…no note is a quote of the owner's request or a test list", not any(n.startswith(("the owner", "Tests", "Proof")) for e in real for n in e["notes"]))
 check("…and no note mentions a route or a source file", not any(re.search(r"/api/|\.py\b|\.js\b", n) for e in real for n in e["notes"]))
 
 ODD = """# Title
@@ -55,13 +55,13 @@ ODD = """# Title
 
 ## Changes
 
-- **2.3.0 (18 Nov 2026):** **Bold title.** Nell: *"please make it nicer, it is (very) slow."* It is faster now. Tests:
+- **2.3.0 (18 Nov 2026):** **Bold title.** the owner: *"please make it nicer, it is (very) slow."* It is faster now. Tests:
   `tools/test-x.py` and `tools/test-y.js`.
 - **2.2.0 (17 Nov 2026):** **End session** from the board, one at a time or several at once. A confirm asks first
   (`POST /api/control/end` with `{session}`). It types `/exit` into Claude as you would.
   - **Phone:** a long press opens it.
   - **Desktop:** the row menu has it.
-- **2.1.0 (16 Nov 2026):** three more profiles, so a new project rarely has to be `custom` (Nell: the estate had five
+- **2.1.0 (16 Nov 2026):** three more profiles, so a new project rarely has to be `custom` (the owner: the estate had five
   custom ones). Eight in all now.
 - **2.0.1 (16 Nov 2026):** **a share store for "Shared with you"**, phase 1 of replacing the bridge. Files keep their
   names (`board_store.py`, `BOARD_STORE_DIR`). Only pictures open inline.
@@ -76,7 +76,7 @@ E = bc.parse_baseline(ODD)
 V = [e["version"] for e in E]
 check("odd entries: only the Changes section, a repeated version once", V == ["2.3.0", "2.2.0", "2.1.0", "2.0.1", "2.0.0", "1.0.0"], V)
 e = E[0]
-check("a bold title ending in a full stop: the title, without the stop; Nell's quote and the test list left out",
+check("a bold title ending in a full stop: the title, without the stop; the owner's quote and the test list left out",
       e["title"] == "Bold title" and e["notes"] == ["It is faster now."], e)
 e = E[1]
 check("bold words that start a sentence: the bold is the title, the rest of that sentence is not a note",

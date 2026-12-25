@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Files, pass A of retiring the claude-bridge (0.66.0; board_store search/resolver, board_import, board_health, board_files).
+"""Files, pass A of retiring the legacy-bridge (0.66.0; board_store search/resolver, board_import, board_health, board_files).
 Throwaway store and board (fake HOME, BOARD_NO_PUSH, BOARD_OWNER_LOGIN); never the real board, tmux or Files store.
 
 Proves: search covers both directions at once; it matches the bridge's name with its `20260610T160742Z_` stamp, the
@@ -71,7 +71,7 @@ try:
     # caption, the two editors, a leaked-token sidecar pair, a link pin
     logo = put_bridge(ib, "20260610T160742Z_N1_Logo_NoText_2026.png", b"PNG logo bytes", {"caption": "the logo", "from": "telegram", "received_at": "2026-06-10T16:07:42+00:00"}, t0)
     after = put_bridge(ob, "20260701T080000Z_05-dae-front.jpg", b"JPEG same bytes", {"caption": "front"}, t0 + 86400)
-    dup = put_bridge(ob, "20260702T080000Z_after-hud-and-overlay.jpg", b"JPEG same bytes", {"caption": "SKRG-098 after"}, t0 + 86400 * 2)
+    dup = put_bridge(ob, "20260702T080000Z_after-hud-and-overlay.jpg", b"JPEG same bytes", {"caption": "TASK-098 after"}, t0 + 86400 * 2)
     lev = put_bridge(ob, "level-editor.html", "<title>Level editor</title>v1", {"caption": "editor"}, t0 + 86400 * 3)
     put_bridge(ob, "chart-editor.html", "<title>Chart editor</title>v1", None, t0 + 86400 * 3)
     put_bridge(ib, "20260713T090129Z_HOMEPAGE_VAR_HASS_TOKEN.txt.json", json.dumps({"caption": "x"}), None, t0)
@@ -98,7 +98,7 @@ try:
     check("…the bridge file name with its stamp, found through imported.src", bs.query(q="20260610T160742Z")[2] == 1)
     check("…a pasted old link /in/<name> and the inbox/<name> form", bs.query(q="/in/20260610T160742Z_N1_Logo_NoText_2026.png")[2] == 1
           and bs.query(q="https://x.example/item/in/20260610T160742Z_N1_Logo_NoText_2026.png?x=1")[2] == 1 and bs.query(q="inbox/20260610T160742Z_N1_Logo_NoText_2026.png")[2] == 1)
-    check("…and #name from the bridge's gallery URL", bs.query(q="https://claude-bridge.example/#20260610T160742Z_N1_Logo_NoText_2026.png")[2] == 1)
+    check("…and #name from the bridge's gallery URL", bs.query(q="https://legacy-bridge.example/#20260610T160742Z_N1_Logo_NoText_2026.png")[2] == 1)
     check("…a word that is nowhere still finds nothing", bs.query(q="nosuchthingatall")[2] == 0)
 
     # ---- 1c: resolver
@@ -118,9 +118,9 @@ try:
     # ---- 1e: aliases
     front = by["20260701T080000Z_05-dae-front.jpg"]
     check("1e the second name and caption of a byte-duplicate are kept on the item", [a["name"] for a in front["aliases"]] == ["after-hud-and-overlay.jpg"]
-          and front["aliases"][0]["caption"] == "SKRG-098 after")
+          and front["aliases"][0]["caption"] == "TASK-098 after")
     check("…searchable by that name, its caption, and its stamped bridge name", all(front["id"] in ids(bs.query(q=q)[0]) for q in
-          ("after-hud-and-overlay", "SKRG-098", "20260702T080000Z_after-hud")))
+          ("after-hud-and-overlay", "TASK-098", "20260702T080000Z_after-hud")))
     check("…the public item lists it", bs.public(front)["aka"] == ["after-hud-and-overlay.jpg"])
     n_now = len(bs._all())
     code, out = cli("import-bridge")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Files review fixes (0.70.0): the findings of ~/projects/claude-bridge/docs/plans/2026-11-20-files-review-findings.md.
+"""Files review fixes (0.70.0): the findings of ~/projects/legacy-bridge/docs/plans/2026-11-20-files-review-findings.md.
 Throwaway HOME, store, bridge folders, inbox and board; a FAKE local Telegram server (the real API is never called).
 
 Proves: 1 the import ledger (a deleted, pruned or touched imported item is not imported again; --reimport is the way

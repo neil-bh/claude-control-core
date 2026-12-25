@@ -771,7 +771,7 @@ def _matches_text(m, words):
 
 
 def resolve_bridge(box, name):
-    """The item an old claude-bridge link points at (0.66.0). box: "in" / "inbox" (what the owner sent), "out" / "outbox"
+    """The item an old legacy-bridge link points at (0.66.0). box: "in" / "inbox" (what the owner sent), "out" / "outbox"
     (what sessions published) or "" (any: /raw/ and /#name links). name: the file name as in the old URL, with or
     without its UTC stamp. Newest match wins; None when nothing in the store has that name."""
     name = urllib.parse.unquote(str(name or "")).strip().lstrip("#")
@@ -1115,7 +1115,7 @@ def public(meta):
             # 0.39.0: "in" for what the owner sent (the drawer's Received tab), from which device, and which sessions it went to
             "dir": "in" if meta.get("dir") == "in" else "out", "from": meta.get("from") or "",
             "sentTo": [{"s": str(x.get("s") or "")[:80], "at": x.get("at")} for x in (meta.get("sent_to") or [])[-5:] if isinstance(x, dict)],
-            # 0.40.0: the kind filter's word for it, and whether it came over from the old claude-bridge gallery
+            # 0.40.0: the kind filter's word for it, and whether it came over from the old legacy-bridge gallery
             "fkind": kind_of(name), "imported": bool(meta.get("imported")),
             # 0.66.0: the other names of byte-identical files folded into this item (searchable), for the viewer
             "aka": [str(a.get("name") or "")[:120] for a in (meta.get("aliases") or [])[:8] if isinstance(a, dict) and a.get("name")]}
@@ -1155,7 +1155,7 @@ def _hash_cached(fp):
 
 # ---------------- retention (0.40.0) ----------------
 # ~/.config/claude-board/shares.json (BOARD_SHARES_CONFIG overrides): {"keep_days": null|N, "max_gb": null|N,
-# "keep_pinned": true}. The default keeps everything forever, as the claude-bridge gallery did. When either limit is
+# "keep_pinned": true}. The default keeps everything forever, as the legacy-bridge gallery did. When either limit is
 # set the board's notifier applies it once a day; `claude-control prune` shows (--dry-run) or applies it by hand. A
 # config that cannot be read is treated as "keep everything": a misread never deletes anything.
 RETENTION_EVERY = 24 * 3600
@@ -1307,7 +1307,7 @@ def listing(view=None, transcript_items=(), opts=None):
 # ---------------- pins (0.38.0) ----------------
 # A pin keeps an item at the top of the drawer. A "latest matching" pin also follows a pattern in a folder: the newest
 # file matching it is copied in as a new version of the item once it has settled (unchanged for SETTLE seconds), so
-# /s/<slug> always serves the newest build or editor, whatever it is called (claude-bridge's B12 "latest" pins and
+# /s/<slug> always serves the newest build or editor, whatever it is called (legacy-bridge's B12 "latest" pins and
 # publish_editors.sh's fixed outbox names, in one).
 SETTLE = 2.0
 
@@ -1509,7 +1509,7 @@ def thumb(ref):
 # ---------------- received (0.39.0, phase 5) ----------------
 # What the owner sends IN (the drawer's Received tab, the phone's Share sheet) is kept in the same store, marked dir "in",
 # with his caption, the device it came from and an optional project it is meant for. It is never notified (he sent
-# it) and counts as seen from the start. A copy also goes into the claude-bridge inbox under the bridge's own naming
+# it) and counts as seen from the start. A copy also goes into the legacy-bridge inbox under the bridge's own naming
 # (<UTC stamp>_<safe stem><.ext> plus a <name>.json caption sidecar), so `bridge inbox` and the scripts that read that
 # folder directly (suno_intake.py, a game's blend.py: they sort on the stamp) keep working unchanged.
 RECEIVE_MAX = int(os.environ.get("BOARD_RECEIVE_MAX") or 100 * 1024 * 1024)
@@ -1517,7 +1517,7 @@ _BRIDGE_SAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 def bridge_inbox():
-    """The claude-bridge inbox folder to mirror received files into: only when BOARD_BRIDGE_INBOX names one (tests).
+    """The legacy-bridge inbox folder to mirror received files into: only when BOARD_BRIDGE_INBOX names one (tests).
     The bridge is retired (20 Nov 2026): its old inbox is a read-only archive and nothing new is copied there."""
     d = os.environ.get("BOARD_BRIDGE_INBOX")
     return d if d and os.path.isdir(d) else None

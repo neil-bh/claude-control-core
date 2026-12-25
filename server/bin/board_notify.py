@@ -3,13 +3,13 @@ docs/plans/2026-11-17-shared-replaces-bridge.md).
 
 A thread in the board polls the store (board_store) every EVERY seconds. Each new item, and each new version of a
 slugged one, is notified ONCE, and only after its file has stopped changing: the same (version, sha256, size, mtime)
-seen on two polls at least STABLE seconds apart (claude-bridge's "settled" rule). A burst of versions put in quick
+seen on two polls at least STABLE seconds apart (legacy-bridge's "settled" rule). A burst of versions put in quick
 succession is one ping, for the last of them.
 
 Backends, per item (meta `notify`, a list; default ["push"]):
 - push: board_push.send_all to every subscribed phone/browser, "Shared: <title>", the caption, and a tap opens
   /s/<id> (the service worker opens it in its own window).
-- telegram: the claude-bridge bot, as a document (pictures too, so they arrive at full resolution), caption =
+- telegram: the legacy-bridge bot, as a document (pictures too, so they arrive at full resolution), caption =
   title, caption and board link. The bot token and chat id are read here, server side, from the bridge's own env file
   (BRIDGE_BOT_TOKEN, BRIDGE_ALLOWED_CHAT_ID in ~/.config/claude-board/telegram.env, or BOARD_TELEGRAM_ENV); they never
   reach a page, a log, a receipt or an error message.

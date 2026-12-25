@@ -5,7 +5,7 @@
 #   tools/install-telegram             write the unit, then enable and start it  (the owner runs this, at cut-over)
 #   tools/install-telegram --remove    stop, disable and remove the unit
 #
-# Cut-over order (docs/telegram.md): the claude-bridge stops its own Telegram poller FIRST (two pollers on one bot get
+# Cut-over order (docs/telegram.md): the legacy-bridge stops its own Telegram poller FIRST (two pollers on one bot get
 # HTTP 409), ~/.config/claude-board/telegram.env must exist (mode 600), then this. Logs: journalctl --user -u claude-telegram.
 set -euo pipefail
 tmpl="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"

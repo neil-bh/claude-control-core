@@ -78,7 +78,7 @@ finally:
 `;
 (async()=>{
   const home=fs.mkdtempSync(path.join(process.env.TMPDIR||'/tmp','board-attach-'));
-  fs.mkdirSync(path.join(home,'.claude/sessions'),{recursive:true});fs.mkdirSync(path.join(home,'projects/claude-bridge/inbox'),{recursive:true});
+  fs.mkdirSync(path.join(home,'.claude/sessions'),{recursive:true});fs.mkdirSync(path.join(home,'projects/legacy-bridge/inbox'),{recursive:true});
   const INBOX=path.join(home,'files/inbox'),STORE=path.join(home,'store');
   const sock='board-attach-test-'+process.pid, tmux=(...a)=>cp.execFileSync('tmux',['-L',sock,'-f','/dev/null',...a],{stdio:['ignore','pipe','ignore']}).toString();
   const fake=path.join(home,'fake_claude.py');fs.writeFileSync(fake,FAKE);

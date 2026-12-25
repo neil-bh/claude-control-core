@@ -105,7 +105,7 @@ echo hi
   const w=(d,n,data,side)=>{const f=path.join(d,n);fs.writeFileSync(f,data);if(side)fs.writeFileSync(f+'.json',JSON.stringify(side));fs.utimesSync(f,t,t);return f};
   w(IB,'20260610T160742Z_N1_Logo_NoText_2026.png',Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a5f645400000000049454e44ae426082','hex'),{caption:'The logo',from:'telegram',received_at:'2026-06-10T16:07:42+00:00'});
   w(OB,'20260701T080000Z_05-dae-front.jpg','JPEG same bytes',{caption:'front'});
-  w(OB,'20260702T080000Z_after-hud-and-overlay.jpg','JPEG same bytes',{caption:'SKRG-098 after'});
+  w(OB,'20260702T080000Z_after-hud-and-overlay.jpg','JPEG same bytes',{caption:'TASK-098 after'});
   w(OB,'.pins.json',JSON.stringify([{id:'b2e1d4c3f6',kind:'link',label:'HA Test Report',url:'https://hass-lab.example.test/local/test-report/ha-build-test-report.html'}]));
   cp.execFileSync(CC,['import-bridge'],{env});
   const list=JSON.parse(cp.execFileSync('python3',['-c','import sys,json;sys.path.insert(0,sys.argv[1]);import board_store as b;print(json.dumps([{"id":m["id"],"name":m["name"],"dir":m.get("dir")} for m in b._all()]))',BIN],{env,encoding:'utf8'}));
@@ -141,7 +141,7 @@ echo hi
       check('1b the bridge name\'s date stamp finds it',(await rows()).includes(ids.logo));
       await search('/in/20260610T160742Z_N1_Logo_NoText_2026.png');
       check('1b a pasted old bridge link finds it',(await rows()).includes(ids.logo));
-      await search('SKRG-098');
+      await search('TASK-098');
       check('1e the second caption of a byte-duplicate finds the item it was folded into',(await rows()).includes(ids.front),JSON.stringify(await rows()));
       await search('after-hud-and-overlay');
       check('1e …and its second name',(await rows()).includes(ids.front));

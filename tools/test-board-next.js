@@ -64,7 +64,7 @@ async function until(page,fn,arg,ms){const end=Date.now()+(ms||6000);while(Date.
     check('palette: Ctrl+K opens it with every session listed',await until(page,()=>!document.getElementById('pal').hidden&&document.querySelectorAll('#pal .pi .pa').length===window.boardApp.state().sessions.length));
     await shot(page,'next-1-palette.png');
     await page.keyboard.type('bridge');
-    check('palette: typing filters to the match',await until(page,()=>{const r=document.querySelector('#pal .pi.on b');return r&&/claude-bridge/.test(r.textContent)}));
+    check('palette: typing filters to the match',await until(page,()=>{const r=document.querySelector('#pal .pi.on b');return r&&/legacy-bridge/.test(r.textContent)}));
     await page.keyboard.press('Escape');
     check('palette: Esc closes it',await until(page,()=>document.getElementById('pal').hidden));
     await page.keyboard.press('Control+k');await page.keyboard.type('shortcuts');await page.keyboard.press('Enter');
@@ -364,7 +364,7 @@ async function until(page,fn,arg,ms){const end=Date.now()+(ms||6000);while(Date.
     for(const [w,h,scheme] of [[1440,900,'light'],[1440,900,'dark'],[411,900,'light']]){
       ({ctx,page,errs}=await open({viewport:{width:w,height:h},deviceScaleFactor:4,colorScheme:scheme,hasTouch:w<700},true,'&static=1'));const T='template mark painted ('+w+' '+scheme+'): ';
       const marks=[];
-      for(const u of ['','&p=my-app','&p=claude-bridge']){
+      for(const u of ['','&p=my-app','&p=legacy-bridge']){
         if(u)await page.goto(base+'/?demo=1&static=1'+u);await sleep(1200);
         const n=await page.evaluate(()=>{document.querySelectorAll('#nav,#ask,.ctl-card,.ctl-term,#selact').forEach(e=>e.style.display='none');return [...document.querySelectorAll('svg.tm')].filter(e=>e.getBoundingClientRect().width>0).length});   // fixed bars would cover a mark near the bottom
         for(let i=0;i<n;i++){

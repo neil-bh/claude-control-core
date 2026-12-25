@@ -109,7 +109,7 @@ def legacy_redirect(q):
     return "/files/"
 
 
-# The old claude-bridge gallery's links (in Telegram history and project docs) land on the Files item.
+# The old legacy-bridge gallery's links (in Telegram history and project docs) land on the Files item.
 #   /files/bridge/<box>/<name>   the canonical form (box: in, out, inbox, outbox, any)
 #   /in/<name>  /out/<name>  /raw/<name>  /item/<box>/<name>   the gallery's own paths (/#<name> is forwarded by the page)
 BRIDGE_PATHS = ("/in/", "/out/", "/raw/", "/item/", "/files/bridge/")

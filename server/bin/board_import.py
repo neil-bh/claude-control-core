@@ -1,7 +1,7 @@
-"""board_import: bring the claude-bridge gallery into the share store (0.40.0, phase 6 of
+"""board_import: bring the legacy-bridge gallery into the share store (0.40.0, phase 6 of
 docs/plans/2026-11-17-shared-replaces-bridge.md). Used by `claude-control import-bridge`.
 
-What it reads, the way the gallery app does (claude-bridge web/app/store.py, read only):
+What it reads, the way the gallery app does (legacy-bridge web/app/store.py, read only):
 - outbox/ (what sessions published: `bridge show`, `tell-owner`): every non-hidden regular file that is not internal
   scratch (.part .caption .tmp) and not a caption sidecar. A sidecar is `<asset>.json` beside its asset (pair
   detection), or an orphan with a double extension whose keys are all sidecar keys. Caption = the sidecar's
@@ -53,7 +53,7 @@ MAX_IMPORT = 2 * 1024 ** 3   # a single file bigger than this is skipped (the br
 
 
 def bridge_dirs():
-    """(outbox, inbox) to import from: BOARD_BRIDGE_OUTBOX / BOARD_BRIDGE_INBOX only. The claude-bridge project and its
+    """(outbox, inbox) to import from: BOARD_BRIDGE_OUTBOX / BOARD_BRIDGE_INBOX only. The legacy-bridge project and its
     folders were deleted on 3 Dec 2026, so there is no default any more; unset means nothing to import."""
     return (os.environ.get("BOARD_BRIDGE_OUTBOX") or "", os.environ.get("BOARD_BRIDGE_INBOX") or "")
 

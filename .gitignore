@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Local settings, secrets and signing material: never committed
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.jks
+*.keystore
+local.properties
+keystore.properties
+board.json
+
+# Build output
+windows/build/out/
+windows/build/bin/
+android-auto/.gradle/
+android-auto/build/
+android-auto/app/build/
+android-auto/app/libs/*.aar
+android-auto/tsnet/*.aar
+android-auto/tsnet/*.jar
+node_modules/
+.idea/
+*.log
+
+# Claude Code per-machine files and helper worktrees
+.claude/settings.local.json
+.claude/worktrees/

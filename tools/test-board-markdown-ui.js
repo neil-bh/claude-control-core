@@ -17,7 +17,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(page,fn,arg,ms){const end=Date.now()+(ms||8000);while(Date.now()<end){try{if(await page.evaluate(fn,arg))return true}catch(e){}await sleep(120)}return false}
 const SAMPLE=`---
 title: Board load-time review
-author: claude-bridge session
+author: legacy-bridge session
 date: 2026-11-17
 status: draft
 ---

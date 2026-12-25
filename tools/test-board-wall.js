@@ -143,17 +143,17 @@ async function until(p,fn,ms,arg){const t0=Date.now();for(;;){try{if(await p.eva
   check('and back to a Orbits view',await until(p,()=>!document.documentElement.dataset.wm&&window.boardApp.sky()==='tower'));
   await p.__ctx.close();
   // one session's own wall (?p=): the feed is that session's, the Sessions button is gone, Back returns to its page
-  p=await open('/wall?demo=1&p=home-assistant&view=feed',{w:1920,h:1080});await until(p,()=>!!window.boardWall,15000);await sleep(800);
+  p=await open('/wall?demo=1&p=web-shop&view=feed',{w:1920,h:1080});await until(p,()=>!!window.boardWall,15000);await sleep(800);
   const sp=await p.evaluate(()=>({btn:[...document.querySelectorAll('[data-wv]')].map(b=>b.dataset.wv).join(),rows:document.querySelectorAll('#feed li').length,projects:[...new Set([...document.querySelectorAll('#feed li .p')].map(a=>a.textContent))],inert:document.getElementById('p-feed').inert}));
   check('session wall: its own feed (no other project named), read-only, no Sessions view',sp.rows>=3&&sp.projects.length===0&&sp.inert&&sp.btn==='orbits,office,tower,feed',sp);
   await p.click('#wallback',{force:true});
-  check('session wall: Back goes to that session\'s page',await until(p,()=>/[?&]p=home-assistant/.test(location.search)&&location.pathname==='/',5000));
+  check('session wall: Back goes to that session\'s page',await until(p,()=>/[?&]p=web-shop/.test(location.search)&&location.pathname==='/',5000));
   await p.__ctx.close();
   // inside an app: the same window, with Back
   const actx2=await browser.newContext({viewport:{width:1280,height:800},userAgent:'Mozilla/5.0 (Linux; Android 14) Chrome/120 ClaudeControlAndroid/1.0.0'});
-  p=await actx2.newPage();await p.goto(base+'/?demo=1&p=home-assistant',{waitUntil:'domcontentloaded'});await until(p,()=>!!window.boardApp,15000);
+  p=await actx2.newPage();await p.goto(base+'/?demo=1&p=web-shop',{waitUntil:'domcontentloaded'});await until(p,()=>!!window.boardApp,15000);
   await p.click('#feedpop');
-  check('app: the session page\'s feed pops out in the same window, scoped to the session',await until(p,()=>/\/wall/.test(location.pathname)&&/view=feed/.test(location.search)&&/p=home-assistant/.test(location.search),5000)&&actx2.pages().length===1);
+  check('app: the session page\'s feed pops out in the same window, scoped to the session',await until(p,()=>/\/wall/.test(location.pathname)&&/view=feed/.test(location.search)&&/p=web-shop/.test(location.search),5000)&&actx2.pages().length===1);
   await actx2.close();
 
   /* ---- 0.101.0: the Live feed and Sessions are a live ticker: the live edge (newest first, top) is where you are; drift is brief and always returns ---- */
@@ -194,7 +194,7 @@ async function until(p,fn,ms,arg){const t0=Date.now();for(;;){try{if(await p.eva
   await p.__ctx.close();
 
   /* ---- 0.101.0: the Live feed CARD (Overview, a session's page) has the same live behaviour, but yields to the viewer ---- */
-  for(const [url,w,h,scheme,label] of [['/?demo=1',1440,900,'light','Overview 1440'],['/?demo=1&p=home-assistant',1440,900,'dark','session page 1440']]){
+  for(const [url,w,h,scheme,label] of [['/?demo=1',1440,900,'light','Overview 1440'],['/?demo=1&p=web-shop',1440,900,'dark','session page 1440']]){
     p=await open(url,{w,h,scheme});await until(p,READY,15000);await until(p,()=>!!window.boardFeed,5000);
     await p.evaluate(()=>{const T=window.boardFeed.T;T.hold=300;T.dwell=300;T.back=400;T.speed=0.6;T.idle=1200});
     const t=label+': ';

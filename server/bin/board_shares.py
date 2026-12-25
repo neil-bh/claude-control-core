@@ -27,10 +27,10 @@ ALLOWED_ROOTS = tuple(os.path.realpath(p) for p in (
     os.path.expanduser("~/projects"), f"/tmp/claude-{os.getuid()}"))
 URL_RE = re.compile(r"https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9-]+")
 SHARE_CMDS = ("tell-owner", "bridge")
-# a raw transcript line worth parsing: names a tool we track or a share command (claude-bridge does not match)
+# a raw transcript line worth parsing: names a tool we track or a share command (legacy-bridge does not match)
 # no \b before the word: in raw JSON a newline is the two characters \n, so "\ntell-owner" has no word break
 _RELEVANT = re.compile(rb'tell-owner|bridge(?:\\"|"|\')?(?:\s|\\t)+(?:\\"|"|\')?(?:send|show)')
-_SHARE_WORD = re.compile(r"tell-owner|(?<![\w-])bridge(?![\w-])")  # not claude-bridge: no shlex for those
+_SHARE_WORD = re.compile(r"tell-owner|(?<![\w-])bridge(?![\w-])")  # not legacy-bridge: no shlex for those
 _CWD_RAW = re.compile(rb'"cwd"\s*:\s*"((?:[^"\\]|\\.)*)"')
 _CACHE = {}  # transcript path -> (mtime, size, items)
 _TITLES = {}

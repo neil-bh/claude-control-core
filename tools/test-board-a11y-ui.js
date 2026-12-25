@@ -83,7 +83,7 @@ const cr=(a,b)=>{let x=lum(a),y=lum(b);if(x<y)[x,y]=[y,x];return (x+.05)/(y+.05)
       await until(p,()=>!!document.querySelector('[data-opensession]'),null,15000);await p.click('[data-opensession]');
       check('its Open a session button opens the project picker',await until(p,()=>!!document.querySelector('.ctl-modal'),null,6000));await p.__ctx.close()}
     // ---- (3) terminal failure ----
-    {const p=await open('/?demo=1&p=home-assistant',{w:1500,h:900,term403:true});
+    {const p=await open('/?demo=1&p=web-shop',{w:1500,h:900,term403:true});
       await until(p,()=>!!document.querySelector('.ctl-term iframe[src]'),null,20000);
       check('a refused terminal shows the failure message with Retry',await until(p,()=>{const e=document.querySelector('.ctl-term.failed .ctl-tfail');return !!e&&getComputedStyle(e).display!=='none'&&/connect to the terminal/.test(e.textContent)&&!!e.querySelector('button')},null,25000));
       let loads=0;p.on('framenavigated',()=>loads++);

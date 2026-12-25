@@ -1,29 +1,86 @@
+<div align="center">
+
 # Claude Control
 
-One web page for every [Claude Code](https://claude.com/claude-code) session running on a machine: which are working,
-which need an answer, what changed, with a web terminal, file hand-off and usage figures. Python standard library plus
-inline JavaScript; no build step, no database.
+**One page for every [Claude Code](https://claude.com/claude-code) session on a machine, and apps to take it with you.**
 
-> **Built for one setup, patches welcome.** This was written for a single headless Linux box reached over Tailscale and
-> tmux. It is shared as-is. Expect to adapt it. See `docs/template-inputs.md` for what it reads from your machine and
-> what it does when a piece is missing.
+Which sessions are working, which need an answer, what changed, with a web terminal, file hand-off and usage figures.
 
-## What you need
-- Linux, Python 3.10+, `tmux`, Claude Code sessions running in tmux.
-- Optional: Tailscale (to reach it from other devices, with `tailscale serve`), `ttyd` (web terminal), Node 20+ and
-  `playwright-core` (browser tests only), `git` and `gh` (repository pills).
+[What it is](#what-it-is) &nbsp;|&nbsp; [Quick start](#quick-start) &nbsp;|&nbsp; [The apps](#the-apps) &nbsp;|&nbsp;
+[Security](#security) &nbsp;|&nbsp; [Contributing](#contributing)
 
-## Run it
+<img src="docs/images/overview-desktop.png" alt="The Claude Control Overview in demo mode: counts of sessions needing input, working and idle, usage rings, an Orbits view of every session, a six-hour timeline and a live feed" width="880">
+
+</div>
+
+## What it is
+
+Claude Control is a small web server (the **board**) that watches the Claude Code sessions running in `tmux` on one
+Linux machine and shows them on one page you can open from your laptop or phone:
+
+- **Overview**: every session and whether it is working, idle or waiting on you; a banner when one needs an answer;
+  helpers and their runs; a timeline of the last hours; a live feed of what just happened.
+- **Web terminal** for each session (through `ttyd`), docked beside the page, with a message box, history, key row and voice.
+- **Files** and **Secrets**: hand a file or a credential to a session (or take one from it) without pasting it into a chat.
+- **Usage**: the 5-hour and weekly Claude limits, burn rate and projections, per project and model.
+- **Notifications**: web push and Telegram when a session is blocked on you.
+- **Windows and Android apps** that show the same page natively, with a tray icon, widgets, Android Auto and a Wake button.
+
+The server is Python's standard library plus inline JavaScript: no build step, no database, no packages to install.
+
+<p align="center"><img src="docs/images/overview-phone.png" alt="The same Overview on a phone" width="300"></p>
+
+> **Built for one setup, shared as it is.** It was written for a single headless Linux box reached over Tailscale and
+> `tmux`. It is looked after in spare time and you should expect to adapt it. `docs/template-inputs.md` lists everything
+> it reads from your machine and what it shows when a piece is missing.
+
+## Quick start
+
+You need Linux, Python 3.10 or newer, `tmux` and Claude Code sessions running in it. Optional: Tailscale (to reach the
+board from other devices), `ttyd` (the web terminal), `git` and `gh` (repository pills).
+
+```sh
+git clone https://github.com/neil-bh/claude-control-core
+cd claude-control-core
+server/bin/board --serve 127.0.0.1:8787     # then open http://127.0.0.1:8787/?demo=1 for sample data
 ```
-server/bin/board --serve 127.0.0.1:8787      # then open http://127.0.0.1:8787/?demo=1 for sample data
-tools/check                                  # fast checks, about 20 s
+
+To keep it running as a `systemd --user` service: `./install.sh` (safe to re-run; it touches only
+`~/.config/claude-board` and `~/.config/systemd/user`). Your settings live in `~/.config/claude-board/board.json`:
+`owner_name`, `server_name`, `server_short`, `url`, `groups`, `hosts`, `auth`. See `docs/template-inputs.md`.
+
+Reach it from other devices only through an authenticated tunnel, for example
+`tailscale serve --bg --https=443 http://127.0.0.1:8787`. Read [SECURITY.md](SECURITY.md) first.
+
+## The apps
+
+| | |
+|---|---|
+| **Windows** (`windows/`) | A Go and Wails app: Claude Control in a window of its own, your usage in the notification area, detachable views, Wake. Build with `windows/tools/build` (runs on Linux or Windows); see [`windows/README.md`](windows/README.md). |
+| **Android** (`android-auto/`) | A Kotlin app: the board on your phone, widgets, alerts, Android Auto, an optional built-in Tailscale, Wake. Build with `./gradlew assembleDebug`; see [`android-auto/README.md`](android-auto/README.md). |
+
+Both apps ask for your board's address the first time (or open a `cccc://setup?board=https://your-board` link) and check
+a release feed for newer builds; the feed is a build-time setting.
+
+## Checks
+
+```sh
+tools/check                  # the fast gate, about 20 s: syntax of every file, invariants, the quick board suites
+tools/selftest-board         # every board suite including the browser ones (about 10 minutes; needs Node 20+, playwright-core)
+windows/tools/test           # the Windows app: vet, test, cross-compile
+cd android-auto && ./gradlew test
 ```
-Settings live in `~/.config/claude-board/board.json` (`BOARD_CONFIG_DIR` overrides): `url`, `owner_name`,
-`server_name`, `server_short`, `groups`, `hosts`, `auth`. See `docs/template-inputs.md`.
 
 ## Security
+
 The board can type into your Claude sessions, so it is fenced: loopback only, owner identity from Tailscale, device
-tokens and a second step for sensitive actions (`docs/board.md`). Read `SECURITY.md` before exposing it.
+tokens and a second step for sensitive actions (`docs/board.md`). Read [SECURITY.md](SECURITY.md) before exposing it.
+
+## Contributing
+
+Patches that make it work on other setups are welcome: configuration instead of hard-coded names, graceful behaviour
+when an optional tool is missing, tests. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SUPPORT.md](SUPPORT.md).
 
 ## Licence
-MIT. See `LICENSE`.
+
+MIT, see [LICENSE](LICENSE). Third-party components: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

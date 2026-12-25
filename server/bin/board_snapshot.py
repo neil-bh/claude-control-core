@@ -963,7 +963,7 @@ def rows(sessions, now, all_time, tokens=True, extra=None):
             # prompt does
             s = dict(s, state="needs-input", wait_what="asked: " + ask, wait_start=s["since"], asked=True)
         who = (s["sid"] if s["tmux"] in ("", s["project"]) else f"{s['tmux']}·{s['sid'][:4]}")
-        base = on_baseline(s["project"]) if not demo else s["project"] not in ("home-assistant", "claude-bridge")
+        base = on_baseline(s["project"]) if not demo else s["project"] not in ("web-shop", "legacy-bridge")
         dname, renamed = board_names.display(s["tmux"], s["project"])  # the owner's rename, else the tmux session name
         out.append({**s, "label": ("◆ " if base else "· ") + dname, "display": dname, "renamed": renamed,
                     "default_name": board_names.default_name(s["tmux"], s["project"]), "who": who,
@@ -1344,7 +1344,7 @@ def finished_tokens(tp, aid):
 
 
 def demo_meta(proj):
-    base = proj not in ("home-assistant", "claude-bridge")
+    base = proj not in ("web-shop", "legacy-bridge")
     return {"path": f"~/projects/{proj.replace('--', '/')}", "exists": True, "gaps_known": True,
             "baseline": {"version": "0.6.0", "profile": "game" if "game" in proj else "python",
                          "created": "2026-11-15"} if base else None,
@@ -1384,8 +1384,8 @@ DEMO = [  # project, sid, cycle seconds, chance a cycle has work, model, base co
     ("my-game--visual", "65ddffdc", 480, 0.70, "claude-sonnet-5", 58000),
     ("my-game--director", "63a1cabc", 900, 0.35, "claude-sonnet-5", 31000),
     ("card-game", "f00dbabe", 600, 1.0, "claude-fable-5-2", 322000),
-    ("home-assistant", "0ddba11c", 780, 1.0, "claude-opus-5-5", 214000),
-    ("claude-bridge", "c1a0b21d", 1200, 0.15, "claude-haiku-5-5", 12000),
+    ("web-shop", "0ddba11c", 780, 1.0, "claude-opus-5-5", 214000),
+    ("legacy-bridge", "c1a0b21d", 1200, 0.15, "claude-haiku-5-5", 12000),
 ]
 DEMO_TASKS = ["Add the daily-reward streak and its save migration", "Why does the stage light flicker on respawn?",
               "Review the diff before release", "Tidy the dashboard cards for the phone", "Port the score screen to the new layout",
@@ -1399,7 +1399,7 @@ DEMO_STORY = [
     {"who": "director", "at": 0, "ev": "UserPromptSubmit", "what": "Ship the daily-reward streak today"},
     {"who": "director", "at": 2, "ev": "Tool", "tool": "Read", "what": "STATUS.md"},
     {"who": "director", "at": 3.5, "ev": "Tool", "tool": "Skill", "what": "plan"},
-    {"who": "director", "at": 5, "ev": "Msg", "to": "my-game--integrator", "what": "Ship SKRG-412: daily-reward streak", "ok": 1},
+    {"who": "director", "at": 5, "ev": "Msg", "to": "my-game--integrator", "what": "Ship TASK-412: daily-reward streak", "ok": 1},
     {"who": "director", "at": 7, "ev": "Stop"},
     {"who": "integrator", "at": 6.5, "ev": "UserPromptSubmit", "sys": 1, "what": "cross-session-message"},
     {"who": "integrator", "at": 7.5, "ev": "Tool", "tool": "Read", "what": "DECISIONS.md"},
@@ -1414,7 +1414,7 @@ DEMO_STORY = [
     {"who": "integrator", "at": 29, "ev": "SubagentStop", "h": "b", "atype": "baseline:verifier"},
     {"who": "integrator", "at": 29.2, "ev": "AgentDone", "atype": "baseline:verifier", "what": "fast gate green, 212 checks", "ok": 1},
     {"who": "integrator", "at": 31, "ev": "Tool", "tool": "Bash", "what": "Merge to master and publish"},
-    {"who": "integrator", "at": 34, "ev": "Msg", "to": "my-game--director", "what": "SKRG-412 merged, gate green, published", "ok": 1},
+    {"who": "integrator", "at": 34, "ev": "Msg", "to": "my-game--director", "what": "TASK-412 merged, gate green, published", "ok": 1},
     {"who": "integrator", "at": 39, "ev": "Stop"},
     {"who": "director", "at": 34.5, "ev": "UserPromptSubmit", "sys": 1, "what": "cross-session-message"},
     {"who": "director", "at": 36, "ev": "Tool", "tool": "Edit", "what": "DECISIONS.md"},
@@ -1478,7 +1478,7 @@ def demo_data(now):
             end = min(end, t0 + cycle - 4)
             if proj == "card-game":  # the long step: one tool call that runs for most of the cycle
                 end = t0 + cycle - 20
-            if proj == "home-assistant":
+            if proj == "web-shop":
                 wait = ask + (end - ask) * 0.35
                 recs.append({"ts": wait, "ev": "Notification", "sid": sid, "tmux": proj, "ntype": "permission_prompt",
                              "what": "Claude needs your permission to use Bash"})
@@ -1516,9 +1516,9 @@ def demo_data(now):
             "card-game": [{"ts": drop - 9000 * k, "trigger": "auto", "pre": 471000 + 2400 * k, "post": 21000,
                                    "saved": True} for k in (2, 1, 0)],
             "my-game--integrator": [{"ts": drop, "trigger": "manual", "pre": 228000, "post": 17000, "saved": True}],
-            "home-assistant": [{"ts": drop - 9000, "trigger": "auto", "pre": 468000, "post": 24000, "saved": True},
+            "web-shop": [{"ts": drop - 9000, "trigger": "auto", "pre": 468000, "post": 24000, "saved": True},
                                {"ts": drop, "trigger": "idle", "pre": 266000, "post": 23000, "nostate": True}],
-            "claude-bridge": [{"ts": now - now % 60 - 4, "trigger": "auto", "pre": 244000, "post": 12000, "saved": True}],
+            "legacy-bridge": [{"ts": now - now % 60 - 4, "trigger": "auto", "pre": 244000, "post": 12000, "saved": True}],
         }.get(proj, [])
         s["demo"] = {"ctx": saw(now), "out": sum(buckets.values()), "model": model, "b": buckets,
                      "c": {bk: saw(bk * BUCKET) for bk in buckets}, "doing": doing, "say": {"ts": now - 5, "text": say},

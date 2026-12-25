@@ -1,3 +1,0 @@
-#!/bin/sh
-# Old name of `claude-control` (renamed 19 Nov 2026), kept so existing scripts and sessions keep working.
-exec "$(dirname "$(readlink -f "$0")")/claude-control" "$@"

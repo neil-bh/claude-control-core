@@ -36,8 +36,8 @@ def check(name, cond, extra=""):
     fails += 0 if cond else 1
 
 NOW = 1_800_000_000.0
-IDS = ("ad-hoc my-app claude-bridge claude-control homelab remote-browser my-game--integrator my-game--director "
-       "my-game--visual my-game--tooling my-game--a176 new-project-template home-assistant project-improver").split()
+IDS = ("ad-hoc my-app claude-docs claude-control homelab remote-browser my-game--integrator my-game--director "
+       "my-game--visual my-game--tooling my-game--a176 new-project-template web-shop project-improver").split()
 def S(project, state, **kw):
     d = {"project": project, "tmux": project, "state": state, "since": NOW - 1500, "task": "Fix the tunnel retry", "live": True, "last": NOW}
     d.update(kw)
@@ -48,8 +48,8 @@ SNAP = {"sessions": [
     S("my-game--integrator", "working", since=NOW - 600, task="verify-fast"),
     S("my-game--director", "needs-input", since=NOW - 100, wait_what="Claude has a question: which track?"),
     S("my-app", "working", since=NOW - 100, task="daily reward", progress={"set": NOW - 60, "kind": "run", "eta": NOW + 420, "step": "2/4", "text": "dev all"}),
-    S("claude-bridge", "working", since=NOW - 900, task="rotate", progress={"set": NOW - 60, "kind": "run", "eta": NOW - 200, "step": "1/3", "text": "migrate"}),
-    S("home-assistant", "idle", since=NOW - 7200, task="old", progress={"set": NOW - 3000, "kind": "done", "eta": None, "step": "-", "text": "automation tidy"}),
+    S("claude-docs", "working", since=NOW - 900, task="rotate", progress={"set": NOW - 60, "kind": "run", "eta": NOW - 200, "step": "1/3", "text": "migrate"}),
+    S("web-shop", "idle", since=NOW - 7200, task="old", progress={"set": NOW - 3000, "kind": "done", "eta": None, "step": "-", "text": "automation tidy"}),
     S("my-game--tooling", "idle", since=NOW - 120, task="audit", progress={"set": NOW - 600, "kind": "run", "eta": NOW + 900, "step": "3/5", "text": "audit sweep"}),
     S("new-project-template", "ended", since=NOW - 9000, live=False),
 ], "limits": {"fh_pct": 59, "fh_reset": NOW + 3400, "sd_pct": 43, "sd_reset": NOW + 4 * 86400, "record_age_sec": 2}}
@@ -77,13 +77,13 @@ check("sentence 3: homelab is idle and live, so it is typed into the session", r
 # ------------------------------------------------------------------ ETA and status answers
 r = R("ETA for my-app?")
 check("the session's own ETA is used, with the step and when it was set", r["kind"] == "answer" and "ETA" in r["text"] and "in 7 min" in r["text"] and "2/4" in r["text"] and "progress line" in r["evidence"], r["text"])
-r = R("when will claude-bridge finish")
+r = R("when will claude-docs finish")
 check("an ETA in the past says so and does not invent a new one", "ago" in r["text"] and "still working" in r["text"], r["text"])
 r = R("when will my-game director finish")
 check("a session waiting on Nell has no ETA and says what it waits on", "waiting on you" in r["text"] and "no eta" in r["text"].lower() and "which track" in r["text"], r["text"])
-r = R("what is home-assistant doing")
+r = R("what is web-shop doing")
 check("an idle session says it is idle and what it last finished", "idle" in r["text"] and "old" in r["text"], r["text"])
-r = R("ETA for home-assistant")
+r = R("ETA for web-shop")
 check("a finished progress line is reported as finished, not as an ETA", "marked" in r["text"] and "done" in r["text"] and "automation tidy" in r["text"], r["text"])
 r = R("what is remote browser doing")
 check("status: working, for how long, on what, no ETA", "working 25 min" in r["text"] and "No ETA recorded" in r["text"] and r["session"] == "remote-browser", r["text"])
@@ -141,7 +141,7 @@ check("a normal request is not strong", not R("tell homelab to run the tests")["
 
 # ------------------------------------------------------------------ ambiguity, unknown, nonsense
 r = R("run the tests in claude")
-check("two projects share a word: asks which", r["kind"] == "clarify" and len(r["options"]) == 2 and {o["project"] for o in r["options"]} == {"claude-bridge", "claude-control"}, str(r))
+check("two projects share a word: asks which", r["kind"] == "clarify" and len(r["options"]) == 2 and {o["project"] for o in r["options"]} == {"claude-docs", "claude-control"}, str(r))
 ids2 = ["my-game--integrator", "my-game--director"]
 reg2 = ba.Registry([{"id": i, "running": True} for i in ids2 + ["homelab"]], {"sessions": []})
 reg3 = ba.Registry([{"id": i, "running": True} for i in ["my-game--director", "my-game--visual", "homelab"]], {"sessions": []})
@@ -200,7 +200,7 @@ for t in benign:
 # a clarify choice drops the words typed for the project
 r = R("tell claude to run the tests", project="claude-control")
 check("clarify choice strips the project words from the message", r["kind"] == "confirm" and r["session"] == "claude-control" and r["message"] == ba.PREFIX + "Run the tests.", r.get("message"))
-r = R("in the claude project run the tests", project="claude-bridge")
+r = R("in the claude project run the tests", project="claude-docs")
 check("clarify choice strips 'in the claude project'", r["kind"] == "confirm" and r["message"] == ba.PREFIX + "Run the tests.", r.get("message"))
 # unknown project: never unrelated running sessions
 SNAP_NR = {"sessions": [x for x in SNAP["sessions"] if x["project"] != "remote-browser"]}

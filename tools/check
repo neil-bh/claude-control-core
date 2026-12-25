@@ -88,15 +88,11 @@ fi
 #     VERSION, windows/VERSION and the Android version each have a changelog entry). The full run is tools/selftest-board.
 run_suite() {   # one throwaway config + auth dir each, so parallel suites never share state; prints FAIL lines or nothing
   t="$1"; d="$(mktemp -d "$iso/suite.XXXXXX")"
-  if [ "$t" = brand-icons ]; then
-    :
-  else
-    out="$(BOARD_CONFIG_DIR="$d/cfg" BOARD_AUTH_DIR="$d/auth" TMPDIR="${TMPDIR:-/tmp}" timeout 120 python3 "tools/test-board-$t.py" 2>&1)" && ! grep -q '  FAIL' <<<"$out" \
-      || { echo "FAIL tools/test-board-$t.py:"; grep '  FAIL' <<<"$out" | head -5; }
-  fi
+  out="$(BOARD_CONFIG_DIR="$d/cfg" BOARD_AUTH_DIR="$d/auth" TMPDIR="${TMPDIR:-/tmp}" timeout 120 python3 "tools/test-board-$t.py" 2>&1)" && ! grep -q '  FAIL' <<<"$out" \
+    || { echo "FAIL tools/test-board-$t.py:"; grep '  FAIL' <<<"$out" | head -5; }
 }
 export -f run_suite; export iso
-res="$(printf '%s\n' control shares store scan-index secrets-app auth auth-http auth-profile biometric settings names http static themes answer ask notify telegram term upload bg-fold helper-dead owner-config github-pill wake power-hold token-lint | xargs -P 6 -I{} bash -c 'run_suite {}' 2>&1)"
+res="$(printf '%s\n' control shares store scan-index changelog secrets-app auth auth-http auth-profile biometric settings names http static themes answer ask notify telegram term upload bg-fold helper-dead owner-config github-pill wake power-hold token-lint | xargs -P 6 -I{} bash -c 'run_suite {}' 2>&1)"
 [ -z "$res" ] || { echo "$res"; fail=1; }
 
 [ "$fail" -eq 0 ] || { echo "check: FAIL"; exit 1; }

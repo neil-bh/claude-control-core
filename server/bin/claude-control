@@ -27,7 +27,7 @@ that item, and /s/<slug> always opens the newest. The project defaults to `proji
 its name). Board URL: BOARD_URL, else `url` in board.json, else this machine's Tailscale name. Writes the store directly; no HTTP.
 
 The running board (board_notify.py) tells the owner once the file has settled: --notify picks how (default push: his
-phone's Claude Control alerts; telegram: the claude-bridge bot; none). With --wait (60 s unless SECS is given) put
+phone's Claude Control alerts; telegram: the legacy-bridge bot; none). With --wait (60 s unless SECS is given) put
 waits for that receipt and adds one line: `DELIVERED: <title>` when at least one way got it to him, or
 `NOT DELIVERED: <title> (<reason>)`. `status` prints an item's receipts (notified per backend, and seen: when the owner
 opened it or his drawer showed it).
@@ -54,7 +54,7 @@ the default keeps everything, and then prune removes nothing). Pinned items are 
 it says keep_pinned: false). --dry-run lists what it would remove and removes nothing. The running board applies the
 config once a day by itself, only when it sets a limit.
 
-`import-bridge` (0.40.0) brings the claude-bridge gallery into the store: the outbox as sent items, the inbox as
+`import-bridge` (0.40.0) brings the legacy-bridge gallery into the store: the outbox as sent items, the inbox as
 received ones, with their captions and original times, marked seen and already notified (nothing pings). Since 0.70.0
 files are COPIED in (a reflink where the disk has them), so the store owns its bytes (--link opts back in to hard links:
 link or refuse). A second run imports nothing new, and a file imported once is never imported again even after its item
@@ -253,7 +253,7 @@ def import_bridge(a):
             return 2
     mode = "link" if a.link else "copy" if a.copy else "auto"
     if not any(board_import.bridge_dirs()):
-        print("nothing to import: claude-bridge was deleted on 3 Dec 2026 (set BOARD_BRIDGE_OUTBOX / BOARD_BRIDGE_INBOX to import a copy)")
+        print("nothing to import: legacy-bridge was deleted on 3 Dec 2026 (set BOARD_BRIDGE_OUTBOX / BOARD_BRIDGE_INBOX to import a copy)")
         return 0
     p = board_import.plan(since, mode, reimport=a.reimport)
     for line in board_import.summary(p):
@@ -331,7 +331,7 @@ def main(argv):
     p_h.add_argument("--json", action="store_true")
     p_lg = sub.add_parser("logs", help="the newest claude-control / notifier log lines")
     p_lg.add_argument("n", nargs="?", type=int, default=40)
-    p_im = sub.add_parser("import-bridge", help="bring the claude-bridge gallery outbox and inbox into the store")
+    p_im = sub.add_parser("import-bridge", help="bring the legacy-bridge gallery outbox and inbox into the store")
     p_im.add_argument("--dry-run", action="store_true")
     p_im.add_argument("--since", metavar="YYYY-MM-DD")
     g_im = p_im.add_mutually_exclusive_group()
