@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser test: how a session's terminal panel opens and re-opens (20 Nov 2026). Throwaway board (fake HOME, demo data,
-// ?demo=1&p=web-shop is synthetic, never a real project); the web terminal (ttyd /term) is stubbed in the browser by
+// ?demo=1&p=web-shop-storefront is synthetic, never a real project); the web terminal (ttyd /term) is stubbed in the browser by
 // a page with a FAKE xterm that behaves like the real one where it matters here: it re-fits on a window resize (a second
 // "tmux resize" whenever the column count changes), loads fonts, and replays scrollback in bursts after load.
 // Proves (1) no jitter: the frame is laid out at its final size from the start but invisible (opacity 0, skeleton showing)
@@ -76,7 +76,7 @@ setTimeout(function(){for(var i=0;i<30;i++)lines.push('late line '+i);cbs.forEac
         if(!b&&!window.__rec.reveal)window.__rec.reveal=Date.now()}).observe(document,{subtree:true,attributes:true,attributeFilter:['class']});
       var ro=new ResizeObserver(es=>{es.forEach(e=>window.__rec.rects.push({t:Date.now(),w:Math.round(e.contentRect.width),h:Math.round(e.contentRect.height)}))});
       new MutationObserver(()=>{var f=document.querySelector('.ctl-term iframe');if(f&&!f.__ro){f.__ro=1;ro.observe(f)}}).observe(document,{subtree:true,childList:true})});
-    await page.goto(base+'/?demo=1&p=web-shop');
+    await page.goto(base+'/?demo=1&p=web-shop-storefront');
     check('the owner gets the controls',await until(page,()=>!!(window.boardControl&&window.boardTerm),null,20000));
     // the session's page opens its terminal by itself (the deep link)
     check('the session page auto-opens its terminal, once',await until(page,()=>document.querySelectorAll('.ctl-term').length===1,null,8000));
@@ -140,7 +140,7 @@ setTimeout(function(){for(var i=0;i<30;i++)lines.push('late line '+i);cbs.forEac
     await page.$eval('.card .r1 .bot',b=>b.click());
     check('the card’s robot reopens it',await until(page,()=>document.querySelectorAll('.ctl-term').length===1,null,4000));
     await page.click('.ctl-term .ctl-term-bar [data-a=x]');await until(page,()=>!document.querySelector('.ctl-term'),null,3000);
-    await page.evaluate(()=>{window.boardControl.term('web-shop');window.boardControl.term('web-shop')});await sleep(300);
+    await page.evaluate(()=>{window.boardControl.term('web-shop-storefront');window.boardControl.term('web-shop-storefront')});await sleep(300);
     check('the palette’s boardControl.term fronts the open one: still one panel',await panels()===1);
     const n0=attached.length;await page.click('#sky',{position:{x:5,y:5}});
     check('no panel was opened twice (one frame load per open)',attached.length>=1&&n0===attached.length);
@@ -148,7 +148,7 @@ setTimeout(function(){for(var i=0;i<30;i++)lines.push('late line '+i);cbs.forEac
     await ctx.close();
     // 3. reduced motion: nothing animates, still revealed
     const rm=await newPage({reducedMotion:'reduce'});
-    await rm.page.goto(base+'/?demo=1&p=web-shop');
+    await rm.page.goto(base+'/?demo=1&p=web-shop-storefront');
     check('reduced motion: the terminal opens',await until(rm.page,()=>document.querySelectorAll('.ctl-term').length===1,null,10000));
     check('reduced motion: no transition on the frame, no animation on the panel or the skeleton',await rm.page.evaluate(()=>{const p=document.querySelector('.ctl-term');return getComputedStyle(p.querySelector('iframe')).transitionDuration==='0s'&&getComputedStyle(p).animationName==='none'&&getComputedStyle(p.querySelector('.ctl-tboot s')).animationName==='none'}));
     check('reduced motion: it is revealed all the same',await until(rm.page,()=>!document.querySelector('.ctl-term').classList.contains('booting'),null,4000));
@@ -159,7 +159,7 @@ setTimeout(function(){for(var i=0;i<30;i++)lines.push('late line '+i);cbs.forEac
     const sl=await newPage({viewport:{width:700,height:900}});
     await sl.ctx.route('**/pwa/fonts/**',async r=>{await sleep(900);r.continue()});
     await sl.page.addInitScript(()=>{window.__rev=0;new MutationObserver(()=>{var p=document.querySelector('.ctl-term');if(p&&!p.classList.contains('booting')&&!window.__rev)window.__rev=Date.now()}).observe(document,{subtree:true,attributes:true,attributeFilter:['class']})});
-    await sl.page.goto(base+'/?demo=1&p=web-shop');
+    await sl.page.goto(base+'/?demo=1&p=web-shop-storefront');
     check('slow font: the terminal opens and is revealed',await until(sl.page,()=>window.__rev>0,null,12000));
     await sleep(900);
     const sr=await sl.page.evaluate(()=>{const f=document.querySelector('.ctl-term iframe').contentWindow;return {rev:window.__rev,rs:f.__resizes,fs:f.term.options.fontFamily}});
@@ -169,7 +169,7 @@ setTimeout(function(){for(var i=0;i<30;i++)lines.push('late line '+i);cbs.forEac
     await sl.ctx.close();
     // 5. 0.106.0: a closed socket shows the friendly failure after about 4 s (not 12-15 s), replacing ttyd's raw overlay; a slow but healthy one does not
     {const cl=await newPage({},{body:CLOSED});await cl.page.addInitScript(()=>{window.__t0=Date.now();window.__f=0;new MutationObserver(()=>{var p=document.querySelector('.ctl-term');if(p&&p.classList.contains('failed')&&!window.__f)window.__f=Date.now()}).observe(document,{subtree:true,attributes:true,attributeFilter:['class']})});
-      await cl.page.goto(base+'/?demo=1&p=web-shop');
+      await cl.page.goto(base+'/?demo=1&p=web-shop-storefront');
       check('closed socket: the friendly "Can\u2019t connect" panel appears',await until(cl.page,()=>{const e=document.querySelector('.ctl-term.failed .ctl-tfail');return !!e&&getComputedStyle(e).display!=='none'&&/connect to the terminal/.test(e.textContent)},null,12000));
       const dt=await cl.page.evaluate(()=>window.__f-window.__t0);
       check('closed socket: it came after about 4 s of the closed overlay (3 to 9 s from the page opening, not 12 to 15)',dt>=3000&&dt<=9000,String(dt));
@@ -177,24 +177,24 @@ setTimeout(function(){for(var i=0;i<30;i++)lines.push('late line '+i);cbs.forEac
       const n=await cl.page.evaluate(()=>1);await sleep(1800);
       check('closed socket: it stays up (no more automatic reconnects once it shows)',await cl.page.evaluate(()=>!!document.querySelector('.ctl-term.failed')));
       check('closed socket: no page errors',cl.errs.length===0,cl.errs.join(' | '));await cl.ctx.close()}
-    {const sw=await newPage({},{body:SLOW});await sw.page.goto(base+'/?demo=1&p=web-shop');
+    {const sw=await newPage({},{body:SLOW});await sw.page.goto(base+'/?demo=1&p=web-shop-storefront');
       await until(sw.page,()=>!!document.querySelector('.ctl-term iframe[src]'),null,8000);await sleep(6800);
       check('slow healthy connection (first output after 6 s): not called a failure',await sw.page.evaluate(()=>!document.querySelector('.ctl-term.failed')));
       check('slow healthy connection: it is revealed once the output arrives',await until(sw.page,()=>!document.querySelector('.ctl-term').classList.contains('booting'),null,5000));
       check('slow healthy connection: no page errors',sw.errs.length===0,sw.errs.join(' | '));await sw.ctx.close()}
     {// 0.109.1: a terminal the person closed stays closed when they come back to the page
-      const cs=await newPage({},{});await cs.page.goto(base+'/?demo=1&p=web-shop');
+      const cs=await newPage({},{});await cs.page.goto(base+'/?demo=1&p=web-shop-storefront');
       check('closed stays closed: it opens by itself the first time',await until(cs.page,()=>document.querySelectorAll('.ctl-term').length===1,null,8000));
-      await cs.page.evaluate(()=>window.boardTerm.close('web-shop'));
+      await cs.page.evaluate(()=>window.boardTerm.close('web-shop-storefront'));
       check('closed stays closed: it is closed',await until(cs.page,()=>document.querySelectorAll('.ctl-term').length===0,null,3000));
       await cs.page.goto(base+'/files?demo=1');await sleep(600);await cs.page.goBack();await sleep(1800);
       check('closed stays closed: coming back to the page does not reopen it',await cs.page.evaluate(()=>document.querySelectorAll('.ctl-term').length===0));
-      await cs.page.goto(base+'/?demo=1&p=web-shop');await sleep(1800);
+      await cs.page.goto(base+'/?demo=1&p=web-shop-storefront');await sleep(1800);
       check('closed stays closed: nor does reloading the page',await cs.page.evaluate(()=>document.querySelectorAll('.ctl-term').length===0));
-      await cs.page.evaluate(()=>window.boardTerm.open('web-shop'));
+      await cs.page.evaluate(()=>window.boardTerm.open('web-shop-storefront'));
       check('closed stays closed: opening it by hand works',await until(cs.page,()=>document.querySelectorAll('.ctl-term').length===1,null,3000));
-      await cs.page.evaluate(()=>window.boardTerm.close('web-shop'));
-      await cs.page.evaluate(()=>window.boardTerm.open('web-shop'));await cs.page.evaluate(()=>window.boardTerm.close('web-shop'));
+      await cs.page.evaluate(()=>window.boardTerm.close('web-shop-storefront'));
+      await cs.page.evaluate(()=>window.boardTerm.open('web-shop-storefront'));await cs.page.evaluate(()=>window.boardTerm.close('web-shop-storefront'));
       check('closed stays closed: no page errors',cs.errs.length===0,cs.errs.join(' | '));await cs.ctx.close()}
   }finally{try{await browser.close()}catch(e){}}
   console.log(fails?`FAIL: ${fails} check(s)`:'OK: all terminal-open checks passed');process.exit(fails?1:0);

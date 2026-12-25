@@ -201,7 +201,7 @@ const FAKE='<html><body style="margin:0;background:#111"><div id=t></div><script
     }
     // ---- 3b. 0.110.4: a short desktop screen with the terminal docked: the Helpers card keeps its header and two rows ----
     for(const [w,h] of [[1280,720],[1366,768]]){
-      const {ctx,page}=await open(w,'/?demo=1&p=web-shop','dark',h);
+      const {ctx,page}=await open(w,'/?demo=1&p=web-shop-storefront','dark',h);
       await until(page,()=>!!document.querySelector('.ctl-term')&&!!document.querySelector('#p-runs .runs, #p-runs tr'),null,15000);await sleep(1200);
       const R=await page.evaluate(()=>{const e=document.getElementById('p-runs'),r=e.getBoundingClientRect(),h=e.querySelector('.ph').getBoundingClientRect();const t=document.querySelector('html.solo:not(.dvmore) #app>.dvtop');return {h:Math.round(r.height),head:Math.round(h.height),rows:e.querySelectorAll('tbody tr, .runs tr').length,bottom:Math.round(r.bottom),vh:innerHeight,top:Math.round(r.top),colBottom:t?Math.round(t.getBoundingClientRect().bottom):0}});
       check('Helpers card at '+w+'x'+h+' docked: header plus two rows (card '+R.h+' px, header '+R.head+')',R.h>=R.head+2*26+10,R);
@@ -249,7 +249,7 @@ const FAKE='<html><body style="margin:0;background:#111"><div id=t></div><script
         await ctx.close();
       }
       {
-        const {ctx,page}=await open(w,'/?demo=1&p=web-shop','dark',h,mob);
+        const {ctx,page}=await open(w,'/?demo=1&p=web-shop-storefront','dark',h,mob);
         await until(page,()=>!!document.querySelector('.ctl-term-bar b'),null,15000);await sleep(1200);
         const tt=await page.evaluate(()=>{const b=document.querySelector('.ctl-term-bar b'),pen=document.querySelector('.ctl-term-bar .ctl-term-note'),nar=document.querySelector('.ctl-term-menu .nar'),r=b.getBoundingClientRect();
           return {title:b.textContent,w:Math.round(r.width),clip:b.scrollWidth>b.clientWidth+1,penShown:!!pen&&getComputedStyle(pen).display!=='none',narDisplay:nar?getComputedStyle(nar).display:'none'}});
@@ -258,7 +258,7 @@ const FAKE='<html><body style="margin:0;background:#111"><div id=t></div><script
       }
     }
     {
-      const {ctx,page}=await open(1440,'/?demo=1&p=web-shop');
+      const {ctx,page}=await open(1440,'/?demo=1&p=web-shop-storefront');
       await until(page,()=>!!document.querySelector('.ctl-term-bar b'),null,15000);await sleep(1000);
       const d=await page.evaluate(()=>{const pen=document.querySelector('.ctl-term-bar .ctl-term-note'),nar=document.querySelector('.ctl-term-menu .nar');return {pen:!!pen&&getComputedStyle(pen).display!=='none',nar:nar?getComputedStyle(nar).display:'none',w:document.querySelector('.ctl-term').getBoundingClientRect().width}});
       check('Desktop 1440: the wide terminal keeps its pencil in the bar and no extra Note menu row ('+Math.round(d.w)+' px)',d.pen&&d.nar==='none',d);
@@ -266,7 +266,7 @@ const FAKE='<html><body style="margin:0;background:#111"><div id=t></div><script
     }
     // ---- 22 Nov: on a phone the open terminal never covers the session page's pinned row (#crumb), light and dark, portrait and landscape ----
     for(const [w,h] of [[278,700],[360,740],[390,844],[412,915],[436,800],[844,390]]) for(const th of ['dark','light']){
-      const {ctx,page,errs}=await open(w,'/?demo=1&p=web-shop',th,h);
+      const {ctx,page,errs}=await open(w,'/?demo=1&p=web-shop-storefront',th,h);
       const T='Terminal open '+w+'x'+h+' '+th+': ';
       await until(page,()=>document.querySelector('.ctl-term iframe[src]'),null,15000);await sleep(700);
       const probe=()=>page.evaluate(()=>{const c=document.getElementById('crumb'),t=document.querySelector('.ctl-term');if(!c||!t)return {missing:1};
@@ -294,13 +294,13 @@ const FAKE='<html><body style="margin:0;background:#111"><div id=t></div><script
     }
     // desktop and tablet layouts are untouched: the row stays in the flow (sticky) with a terminal open
     for(const [w,h] of [[1440,900],[1100,800],[900,800]]){
-      const {ctx,page}=await open(w,'/?demo=1&p=web-shop','dark',h);
+      const {ctx,page}=await open(w,'/?demo=1&p=web-shop-storefront','dark',h);
       await until(page,()=>document.querySelector('.ctl-term iframe[src]'),null,15000);await sleep(600);
       check('Terminal open '+w+': the pinned row is not lifted out of the flow',await page.evaluate(()=>!document.documentElement.classList.contains('ctl-pfix')&&getComputedStyle(document.getElementById('crumb')).position==='sticky'));
       await ctx.close();
     }
     // ---- 6. 0.110.3: desktop cards show no half-cut row or header (a scrolling card carries the fade affordance) ----
-    for(const [w,h] of [[1440,900],[1920,1080]]) for(const th of ['dark','light']) for(const [u,ready] of [['/?demo=1','#p-list .srow'],['/?demo=1&p=web-shop','#runs table']]){
+    for(const [w,h] of [[1440,900],[1920,1080]]) for(const th of ['dark','light']) for(const [u,ready] of [['/?demo=1','#p-list .srow'],['/?demo=1&p=web-shop-storefront','#runs table']]){
       const {ctx,page}=await open(w,u,th,h);
       await until(page,r=>!!document.querySelector(r),ready,15000);await sleep(1800);
       const T='Desktop '+w+'x'+h+' '+th+(u.includes('p=')?' project': ' Overview')+': ';

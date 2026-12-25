@@ -240,12 +240,12 @@ async function until(p,fn,ms,arg){const t0=Date.now();for(;;){try{if(await p.eva
   check('small tower: a needs-input robot has a name tag',!small||small2.has,JSON.stringify(small2));
 
   /* ---- a session page (one session): the style carries over and still draws ---- */
-  p=await open('&sky=tower&static=1&p=web-shop');
+  p=await open('&sky=tower&static=1&p=web-shop-storefront');
   check('a session\'s own page: the tower draws its one robot',await until(p,()=>!!window.boardTower&&window.boardTower.ready()&&Object.keys(window.boardTower.bots()).length===1,15000)&&p.__errs.length===0,p.__errs.join('|'));
 
   /* ---- 0.106.0: name tags never cover each other (wide and tall, demo data and ~8 sessions, at rest and while robots ride the lift) ---- */
   const overlaps=()=>{const R=window.boardTower.tagRects(),o=[];for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){const a=R[i],b=R[j],w=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0),h=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0);if(w>0.5&&h>0.5)o.push(a.id+'/'+a.txt+' x '+b.id+'/'+b.txt)}return {n:R.length,o}};
-  const more=(k)=>{const A=window.boardApp,S=A.state(),T=window.boardTower,names=['my-game--integrator','my-game--director','my-game--visual','card-game','my-app','web-shop','claude-control','new-project-template'],st=['needs-input','working','idle','working','needs-input','idle','working','idle'],base=S.sessions[0];
+  const more=(k)=>{const A=window.boardApp,S=A.state(),T=window.boardTower,names=['my-game--integrator','my-game--director','my-game--visual','card-game','my-app','web-shop-storefront','claude-control','new-project-template'],st=['needs-input','working','idle','working','needs-input','idle','working','idle'],base=S.sessions[0];
     S.sessions.length=0;for(let i=0;i<k;i++){const n=names[i%names.length];S.sessions.push(Object.assign({},base,{id:n+'/z'+i,project:n,label:'◆ '+n,display:n,renamed:false,state:st[i%st.length],since:A.now()-(st[i%st.length]==='idle'?60:3000),helpers:[]}))}T.render();return S.sessions.length};
   for(const [w,h,k,nm] of [[1440,900,0,'wide demo'],[1440,900,8,'wide 8 sessions'],[390,844,0,'tall demo'],[390,844,8,'tall 8 sessions']]){
     p=await open('&sky=tower&theme=dark&static=1',{w,h,touch:w<700});await until(p,READY,15000);await sleep(300);

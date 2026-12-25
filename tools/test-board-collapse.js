@@ -95,7 +95,7 @@ const FAKE='<html><body style="margin:0;background:#111"><div id=t></div><script
     await ctx.close();
     // session page has its own state
     ({ctx,page,errs}=await newPage());
-    await page.goto(base+'/?demo=1&p=web-shop');
+    await page.goto(base+'/?demo=1&p=web-shop-storefront');
     check('session page: its panels have chevrons',await until(page,()=>!!document.querySelector('#p-sky .pchev')&&!!document.querySelector('#metas .facts .pchev')&&!!document.querySelector('#p-runs .pchev'),null,15000));
     check('the Overview\'s folds do not leak to the session page (separate keys)',await page.evaluate(()=>!document.getElementById('p-sky').classList.contains('cc')));
     await page.click('#metas .facts .pchev');
@@ -108,7 +108,7 @@ const FAKE='<html><body style="margin:0;background:#111"><div id=t></div><script
     for(const [w,h,touch] of [[1440,900,false],[436,900,true]]){
       const T='session card ('+w+'): ';
       ({ctx,page,errs}=await newPage({viewport:{width:w,height:h},hasTouch:touch}));
-      await page.goto(base+'/?demo=1&p=web-shop');
+      await page.goto(base+'/?demo=1&p=web-shop-storefront');
       await page.evaluate(()=>{try{localStorage.clear()}catch(e){}});await page.reload();
       check(T+'starts unfolded (no fold left over from the scenario before)',await until(page,()=>{const p=document.getElementById('p-session');return !!p&&!!p.querySelector(':scope>.ph .pchev')&&!p.classList.contains('cc')},null,15000));
       check(T+'has a SESSION heading like Live feed and Helpers (same .ph h2, accent tick) and a chevron',await until(page,()=>{const p=document.getElementById('p-session'),h=p&&p.querySelector(':scope>.ph h2'),f=document.querySelector('#p-runs .ph h2');return !!h&&/^session$/i.test(h.textContent.trim())&&!!p.querySelector(':scope>.ph .pchev')&&getComputedStyle(h).textTransform==='uppercase'&&getComputedStyle(h,'::before').width===getComputedStyle(f,'::before').width&&getComputedStyle(h).fontSize===getComputedStyle(f).fontSize&&p.classList.contains('panel')},null,15000));
@@ -175,7 +175,7 @@ const FAKE='<html><body style="margin:0;background:#111"><div id=t></div><script
     const target=NOW-3*3600+40;   // 18 messages x 10 min = 3 h: this is between the oldest (-3 h) and the next, so lands on the oldest "exact"
     const mid=NOW-95*60;          // between -100 min and -90 min
     ({ctx,page,errs}=await newPage());
-    await page.goto(base+'/?demo=1&p=web-shop');
+    await page.goto(base+'/?demo=1&p=web-shop-storefront');
     check('session page: the owner gets the controls and the terminal opens',await until(page,()=>!!(window.boardControl&&window.boardControl.termAt)&&!!document.querySelector('.ctl-term'),null,20000));
     await sleep(600);
     await page.evaluate(m=>{window.boardControl.termAt(TM(),m)},mid);
@@ -196,15 +196,15 @@ const FAKE='<html><body style="margin:0;background:#111"><div id=t></div><script
 
     // clicking an old feed item on the session page opens History at that item's time; a recent one just fronts the terminal
     ({ctx,page,errs}=await newPage());
-    await ctx.route(/\/\?demo=1&p=web-shop$/,async r=>{const res=await r.fetch();let b=await res.text();
+    await ctx.route(/\/\?demo=1&p=web-shop-storefront$/,async r=>{const res=await r.fetch();let b=await res.text();
       b=b.replace(/(<script id="boot" type="application\/json">)([\s\S]*?)(<\/script>)/,(m,a,j,z)=>{const d=JSON.parse(j);(d.events||[]).forEach((e,i)=>{e.ts=i===0?NOW-5:NOW-(95*60)});return a+JSON.stringify(d).replace(/</g,'\\u003c')+z});
       r.fulfill({response:res,body:b})});
-    await page.goto(base+'/?demo=1&p=web-shop');
+    await page.goto(base+'/?demo=1&p=web-shop-storefront');
     check('session page: feed items are links',await until(page,()=>document.querySelectorAll('#feed a.feed-l[data-ts]').length>1,null,15000));
     await until(page,()=>!!(window.boardControl&&window.boardControl.termAt)&&!!document.querySelector('.ctl-term'),null,20000);await sleep(600);
     await page.click('#feed li:nth-child(2) a.feed-l');
     check('clicking an old item opens History at its moment, highlighted',await until(page,()=>!!document.querySelector('.ctl-term-hist.on .hlat'),null,8000));
-    check('and the address does not change',/\?demo=1&p=web-shop$/.test(page.url()));
+    check('and the address does not change',/\?demo=1&p=web-shop-storefront$/.test(page.url()));
     await page.evaluate(()=>{document.querySelector('.ctl-term-hist').classList.remove('on')});
     await page.click('#feed li:nth-child(1) a.feed-l');await sleep(500);
     check('clicking a recent item does not open History',await page.evaluate(()=>!document.querySelector('.ctl-term-hist.on')&&document.querySelectorAll('.ctl-term').length===1));
@@ -213,7 +213,7 @@ const FAKE='<html><body style="margin:0;background:#111"><div id=t></div><script
 
     // the deep link
     ({ctx,page,errs}=await newPage());
-    await page.goto(base+'/?demo=1&p=web-shop&at='+mid);
+    await page.goto(base+'/?demo=1&p=web-shop-storefront&at='+mid);
     check('deep link ?at=: History opens by itself, at that moment',await until(page,()=>!!document.querySelector('.ctl-term-hist.on .hlat')||(document.querySelector('.ctl-term-hist')&&document.querySelector('.ctl-term-hist').__land),null,20000));
     await sleep(300);
     r=await page.evaluate(()=>{const h=document.querySelector('.ctl-term-hist');return {on:h.classList.contains('on'),land:h.__land,top:h.querySelector('pre').scrollTop,max:h.querySelector('pre').scrollHeight-h.querySelector('pre').clientHeight}});

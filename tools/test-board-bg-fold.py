@@ -21,7 +21,7 @@ def check(name, ok, extra=""):
 now = time.time()
 
 
-def ent(sid, kind, cwd="/home/user/projects/web-shop", name="web-shop", tmux="web-shop"):
+def ent(sid, kind, cwd="/home/user/projects/web-shop-storefront", name="web-shop-storefront", tmux="web-shop-storefront"):
     return {"pid": 1, "sid": sid + "-0000-0000", "cwd": cwd, "name": name, "kind": kind, "status": "idle", "status_at": now,
             "started": now, "tmux": tmux if kind == "interactive" else "", "sock": ""}
 

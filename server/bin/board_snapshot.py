@@ -963,7 +963,7 @@ def rows(sessions, now, all_time, tokens=True, extra=None):
             # prompt does
             s = dict(s, state="needs-input", wait_what="asked: " + ask, wait_start=s["since"], asked=True)
         who = (s["sid"] if s["tmux"] in ("", s["project"]) else f"{s['tmux']}·{s['sid'][:4]}")
-        base = on_baseline(s["project"]) if not demo else s["project"] not in ("web-shop", "legacy-bridge")
+        base = on_baseline(s["project"]) if not demo else s["project"] not in ("web-shop-storefront", "legacy-bridge")
         dname, renamed = board_names.display(s["tmux"], s["project"])  # the owner's rename, else the tmux session name
         out.append({**s, "label": ("◆ " if base else "· ") + dname, "display": dname, "renamed": renamed,
                     "default_name": board_names.default_name(s["tmux"], s["project"]), "who": who,
@@ -1344,7 +1344,7 @@ def finished_tokens(tp, aid):
 
 
 def demo_meta(proj):
-    base = proj not in ("web-shop", "legacy-bridge")
+    base = proj not in ("web-shop-storefront", "legacy-bridge")
     return {"path": f"~/projects/{proj.replace('--', '/')}", "exists": True, "gaps_known": True,
             "baseline": {"version": "0.6.0", "profile": "game" if "game" in proj else "python",
                          "created": "2026-11-15"} if base else None,
@@ -1384,7 +1384,7 @@ DEMO = [  # project, sid, cycle seconds, chance a cycle has work, model, base co
     ("my-game--visual", "65ddffdc", 480, 0.70, "claude-sonnet-5", 58000),
     ("my-game--director", "63a1cabc", 900, 0.35, "claude-sonnet-5", 31000),
     ("card-game", "f00dbabe", 600, 1.0, "claude-fable-5-2", 322000),
-    ("web-shop", "0ddba11c", 780, 1.0, "claude-opus-5-5", 214000),
+    ("web-shop-storefront", "0ddba11c", 780, 1.0, "claude-opus-5-5", 214000),
     ("legacy-bridge", "c1a0b21d", 1200, 0.15, "claude-haiku-5-5", 12000),
 ]
 DEMO_TASKS = ["Add the daily-reward streak and its save migration", "Why does the stage light flicker on respawn?",
@@ -1478,7 +1478,7 @@ def demo_data(now):
             end = min(end, t0 + cycle - 4)
             if proj == "card-game":  # the long step: one tool call that runs for most of the cycle
                 end = t0 + cycle - 20
-            if proj == "web-shop":
+            if proj == "web-shop-storefront":
                 wait = ask + (end - ask) * 0.35
                 recs.append({"ts": wait, "ev": "Notification", "sid": sid, "tmux": proj, "ntype": "permission_prompt",
                              "what": "Claude needs your permission to use Bash"})
@@ -1516,7 +1516,7 @@ def demo_data(now):
             "card-game": [{"ts": drop - 9000 * k, "trigger": "auto", "pre": 471000 + 2400 * k, "post": 21000,
                                    "saved": True} for k in (2, 1, 0)],
             "my-game--integrator": [{"ts": drop, "trigger": "manual", "pre": 228000, "post": 17000, "saved": True}],
-            "web-shop": [{"ts": drop - 9000, "trigger": "auto", "pre": 468000, "post": 24000, "saved": True},
+            "web-shop-storefront": [{"ts": drop - 9000, "trigger": "auto", "pre": 468000, "post": 24000, "saved": True},
                                {"ts": drop, "trigger": "idle", "pre": 266000, "post": 23000, "nostate": True}],
             "legacy-bridge": [{"ts": now - now % 60 - 4, "trigger": "auto", "pre": 244000, "post": 12000, "saved": True}],
         }.get(proj, [])

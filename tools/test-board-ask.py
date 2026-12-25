@@ -37,7 +37,7 @@ def check(name, cond, extra=""):
 
 NOW = 1_800_000_000.0
 IDS = ("ad-hoc my-app claude-docs claude-control homelab remote-browser my-game--integrator my-game--director "
-       "my-game--visual my-game--tooling my-game--a176 new-project-template web-shop project-improver").split()
+       "my-game--visual my-game--tooling my-game--a176 new-project-template web-shop-storefront project-improver").split()
 def S(project, state, **kw):
     d = {"project": project, "tmux": project, "state": state, "since": NOW - 1500, "task": "Fix the tunnel retry", "live": True, "last": NOW}
     d.update(kw)
@@ -49,7 +49,7 @@ SNAP = {"sessions": [
     S("my-game--director", "needs-input", since=NOW - 100, wait_what="Claude has a question: which track?"),
     S("my-app", "working", since=NOW - 100, task="daily reward", progress={"set": NOW - 60, "kind": "run", "eta": NOW + 420, "step": "2/4", "text": "dev all"}),
     S("claude-docs", "working", since=NOW - 900, task="rotate", progress={"set": NOW - 60, "kind": "run", "eta": NOW - 200, "step": "1/3", "text": "migrate"}),
-    S("web-shop", "idle", since=NOW - 7200, task="old", progress={"set": NOW - 3000, "kind": "done", "eta": None, "step": "-", "text": "automation tidy"}),
+    S("web-shop-storefront", "idle", since=NOW - 7200, task="old", progress={"set": NOW - 3000, "kind": "done", "eta": None, "step": "-", "text": "automation tidy"}),
     S("my-game--tooling", "idle", since=NOW - 120, task="audit", progress={"set": NOW - 600, "kind": "run", "eta": NOW + 900, "step": "3/5", "text": "audit sweep"}),
     S("new-project-template", "ended", since=NOW - 9000, live=False),
 ], "limits": {"fh_pct": 59, "fh_reset": NOW + 3400, "sd_pct": 43, "sd_reset": NOW + 4 * 86400, "record_age_sec": 2}}
@@ -81,9 +81,9 @@ r = R("when will claude-docs finish")
 check("an ETA in the past says so and does not invent a new one", "ago" in r["text"] and "still working" in r["text"], r["text"])
 r = R("when will my-game director finish")
 check("a session waiting on Nell has no ETA and says what it waits on", "waiting on you" in r["text"] and "no eta" in r["text"].lower() and "which track" in r["text"], r["text"])
-r = R("what is web-shop doing")
+r = R("what is web-shop-storefront doing")
 check("an idle session says it is idle and what it last finished", "idle" in r["text"] and "old" in r["text"], r["text"])
-r = R("ETA for web-shop")
+r = R("ETA for web-shop-storefront")
 check("a finished progress line is reported as finished, not as an ETA", "marked" in r["text"] and "done" in r["text"] and "automation tidy" in r["text"], r["text"])
 r = R("what is remote browser doing")
 check("status: working, for how long, on what, no ETA", "working 25 min" in r["text"] and "No ETA recorded" in r["text"] and r["session"] == "remote-browser", r["text"])

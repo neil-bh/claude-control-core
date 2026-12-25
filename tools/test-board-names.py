@@ -42,7 +42,7 @@ def check(name, cond, extra=""):
 
 # ------------------------------------------------------------------ 1. the module
 check("default name = the tmux session name", N.display("my-app", "x") == ("my-app", False))
-check("a session with no tmux name falls back to its project id, never to nothing", N.display("", "web-shop") == ("web-shop", False) and N.default_name("", "") == "session")
+check("a session with no tmux name falls back to its project id, never to nothing", N.display("", "web-shop-storefront") == ("web-shop-storefront", False) and N.default_name("", "") == "session")
 check("a pane id suffix is dropped (tmux 'name:@1.%1')", N.default_name("claude-control:@1352.%1352") == "claude-control")
 code, out = N.set_name("my-app", "  Sam's ‮game\n\tbox  ")
 check("a name is cleaned of control and bidi characters", code == 200 and out["name"]["name"] == "Sam's game box", str(out))
