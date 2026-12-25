@@ -91,7 +91,7 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("androidx.work:work-runtime-ktx:2.10.5")
     implementation("androidx.webkit:webkit:1.12.1") // ProxyController, for the built-in Tailscale
     implementation(files("libs/tailnet.aar")) // Tailscale itself: tools/build-tsnet makes it from tsnet/
