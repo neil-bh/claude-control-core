@@ -1,5 +1,5 @@
 # The server is the Python standard library plus these packages.
-cryptography>=41   # Web Push and the Secrets vault
-markdown>=3.4      # the Markdown viewer in Files
-pillow>=10         # profile pictures and Files thumbnails
+cryptography>=51.0.1   # Web Push and the Secrets vault
+markdown>=3.11.4      # the Markdown viewer in Files
+pillow>=13.0.0         # profile pictures and Files thumbnails
 # The optional speech service has its own packages: tools/install-speech.
