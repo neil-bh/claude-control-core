@@ -62,7 +62,7 @@ def state_dir():
 
 
 def spool_dir():
-    return os.environ.get("BOARD_RECONNECT_SPOOL") or os.path.expanduser("~/.config/dell-reconnect/spool")
+    return os.environ.get("BOARD_RECONNECT_SPOOL") or os.path.expanduser("~/.local/state/claude-board/reconnect-spool")
 
 
 def _atomic(path, text):

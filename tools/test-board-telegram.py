@@ -157,7 +157,7 @@ def cli(*args):
 
 
 class Spool(threading.Thread):
-    """Plays dell-reconnect: answers every request dropped in req/ with a canned result in res/."""
+    """Plays the reconnect service: answers every request dropped in req/ with a canned result in res/."""
     def __init__(self):
         super().__init__(daemon=True)
         self.stop, self.seen = False, []
