@@ -1,147 +1,122 @@
 # Claude Control for Windows
 
-Claude Control in a window, and your usage in the Windows notification area as two numbers (5-hour and weekly, like
-[claude-usage-widget](https://github.com/SlavomirDurej/claude-usage-widget); Claude has no monthly limit): one exe,
-no PowerShell. Go + Wails v3
-(WebView2), the same stack as Tunnel Control and RBV Control. Installs per the family contract,
-`docs/specs/windows-app-install.md`.
+A small Windows app for [Claude Control](../README.md): your Claude Control server in a window of its own, plus your
+Claude usage in the notification area as two tray numbers (5-hour and weekly). It shows Windows notifications when a
+session needs you, can pop views out into their own windows (for a second monitor or a TV), and can wake the server
+when it is asleep. One exe, Go + [Wails v3](https://v3.wails.io) (WebView2), no installer needed.
 
-| | |
-|---|---|
-| `tools/build` | cross-compile `build/out/ClaudeControl.exe` on the server (version from `VERSION`, commit linked in) |
-| `tools/publish` | build, then hand it to the board (`~/.local/share/claude-board/windows/`, previous build kept, `CHANGELOG.json` copied beside it as `changelog.json`); `--github` also publishes it to [app-releases](https://github.com/owner/app-releases) (`apps/claude-control-windows/`), where the app updates from first |
-| `CHANGELOG.json` | what changed in each version, for Claude Control's "What's new" (`docs/specs/app-changelog.md`): add an entry with every `VERSION` bump |
-| `tools/test` | Go vet + unit tests + a Windows cross-compile (run by `tools/selftest`) |
-| `internal/` | the pure parts, tested on Linux: `icon` (the two tray icons), `usage` (readings, tooltips, alerts), `install` (paths, registry values, uninstall plan, swap, downgrade check), `oldtray` (every remnant of the PowerShell tray), `update`, `settings` (incl. the on-screen check), `report` (what to send, when), `board` (the HTTP client) |
-| `assets/` | `appicon.ico` and `appicon-256.png` are copies of the board's own app icon (`server/bin/pwa/favicon.ico`, `icon-256.png`), which `tools/make-brand` generates from `branding/claude-control-mark.svg`; a test fails if they drift |
-| `main_windows.go` (start-up, window), `tray_windows.go`, `poll_windows.go`, `window_windows.go`, `winsys_windows.go`, `uninstall_windows.go`, `shim.go` | the app: window, tray, polling, update, report; Windows plumbing; the page script |
+## Requirements
 
-Board side: `server/bin/board_windows.py` (`/api/windows/latest.json`, `/api/windows/ClaudeControl.exe`, owner only).
+- To run: Windows 10 or 11, 64-bit, with the WebView2 runtime (part of Windows 11 and current Windows 10).
+- To build or test: Go (the version in `go.mod`; built and tested here with Go 1.27) and, for `tools/build` only,
+  `wails3` v3.1.0 (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`). Linux, macOS or Windows (Git
+  Bash/WSL) all work: the exe is cross-compiled with `CGO_ENABLED=0`.
 
-## Command line
+## Build and test
 
-`ClaudeControl.exe [-tray] [-board URL] [-portable] [-force] [-uninstall [-quiet] [-purge]]`. `-tray` starts hidden
-(what Start with Windows uses). `-force` lets an older download replace a newer install (otherwise it says so and
-starts the installed one). `-portable` (or `CLAUDE_CONTROL_PORTABLE=1`) runs without installing. Settings:
-`%APPDATA%\Claude Control\settings.json` (`board` changes the address; `quiet_hours` `{"start":"22:00","end":"07:00"}` holds toasts back); log and WebView2 data:
-`%LOCALAPPDATA%\Claude Control\`.
+```
+windows/tools/test      # go vet, go test ./..., and a cross-compile for Windows; one PASS/FAIL/SKIP line each
+windows/tools/build     # -> windows/build/out/ClaudeControl.exe, prints size and SHA-256 (--out FILE to choose)
+```
 
-## What it does on its own
+Both find Go as `$GO`, else `go` on `PATH` (`tools/build` finds `wails3` the same way, as `$WAILS3`). `tools/test`
+skips, rather than fails, when there is no Go or the modules cannot be downloaded. Most packages under `internal/`
+are pure Go and tested on any OS; the Windows-only files carry the `_windows.go` suffix.
 
-- **Two tray icons**: the 5-hour % (blue under 70%) and the weekly % (violet under 70%), both amber from 70%, red
-  from 90%, grey when the reading is old or Claude Control is out of reach (with a dash when there is no number);
-  "!!" at 100%. Each has its own tooltip (its %, reset time in Europe/London and how long until then); left-click
-  raises the window, right-click gives the same menu on both. Previews: `CCW_PREVIEW_DIR=dir go test ./internal/icon`.
-- **User agent**: WebView2's user agent ends `ClaudeControlWindows/<version>`, so Claude Control's menu knows it is
-  inside the app.
-- **Installed apps**: the HKCU Uninstall entries of Tunnel Control and RBV Control are read every 5 minutes and when
-  the window is shown; Claude Control gets `POST /api/control/apps/report` when anything changed, and everything again
-  at least every 6 hours.
-- **Clean-up**: the old PowerShell tray is removed at start-up: its folders under `%LOCALAPPDATA%`, its Start menu and
-  Startup shortcuts, a taskbar pin or desktop shortcut named "Claude Control Tray", the same names under
-  `%ProgramData%`, HKCU Run values and scheduled tasks that start `ClaudeControlTray.ps1/.vbs`, and a running copy.
-  Everything removed is logged with its full path (`%LOCALAPPDATA%\Claude Control\claudecontrol.log`).
-- **Sign-in (1.4.0; only when the board's sign-in is on)**: the device token is kept sealed with Windows DPAPI
-  (current user) in `%LOCALAPPDATA%\Claude Control\device.dpapi.json` (`internal/devtoken`); every call to the board
-  sends it as `X-Board-Device`, and the window gets it as the `board_device` cookie (set from the page script, so it
-  is not HttpOnly there; WebView2 stores its cookies encrypted itself). On 401 `device_required`, or when the window
-  reaches `/signin`, a small sign-in window opens: the first device types the server's bootstrap code
-  (`claude-control auth bootstrap`) and is shown the ten recovery codes once; later devices see a short code to
-  approve from a signed-in device or on the server, and the app collects the token once. A 403 `stepup_required` on
-  the app's own calls (for example the update download) asks for the 6-digit code, posts `/api/auth/stepup`, and
-  retries once. The tray menu shows "Signed in on this PC" and "Sign out of Claude Control" (deletes the token), or
-  "Sign in to Claude Control…". With sign-in off none of this appears. The authenticator itself is still set up in
-  Claude Control's Settings, Security. Not tested on a real PC.
+The version is in `VERSION` (numbers and dots) and the commit comes from git, with `-dirty` when `windows/` has
+uncommitted changes; both are stamped into the exe's Windows details and shown in About. Builds use `-trimpath` and
+no timestamps, so the same source, options and Go version give the same exe.
 
-## Detached views (1.7.0)
+### Build-time options
 
-The board's pop-out buttons (`.wpop`) call `window.open('/wall?view=orbits|office|tower|sessions|feed[&p=<project>]')`.
-In the app that no longer goes to the default browser: the page script still posts it as `ccw:open:<url>`, and the
-host (`window_windows.go`, `message`) asks `ClassifyWall` (`detach.go`) whether it is a same-origin board `/wall`
-address (same scheme, host and port, no user-info, an exact `/wall` path, view and project names of plain characters
-only). If so it opens a **window of its own** (`detach_windows.go`); everything else, and any failure to make the
-window, goes to the default browser exactly as before. The shim's own safety rules are unchanged (only the board's
-origin may ask, http/https/mailto only).
+Environment variables for `tools/build`, all optional. They become `-ldflags -X` values, so a fork or a private
+distribution can brand and point the app elsewhere without editing code.
 
-- **A real top-level window**: its own WebView2, no parent, its own taskbar button, title `Claude Control: Tower`
-  (also Orbits, Office, Sessions, Live feed), the app icon. It shares the app's WebView2 profile, so the device
-  sign-in cookie applies. Minimising, hiding or closing the main window does not touch it.
-- **Full screen**: F11, or the small button that appears when the mouse moves (the board may bring its own button
-  marked `data-ccw-fs`, or call `window.claudeControlWindows.fullscreen()`, or post `ccw:wall:fullscreen` /
-  `ccw:wall:exitfs` / `ccw:wall:togglefs`). It fills the monitor the window is on (Wails: MonitorFromWindow); **Esc**
-  leaves it. A double-click on the native title bar is Windows' own maximise (it cannot be intercepted without
-  subclassing the window), so the button and F11 are the toggles.
-- **In full screen** the mouse pointer hides after 3 idle seconds and returns on any movement, and the display and
-  system are kept awake (`SetThreadExecutionState`, on one pinned OS thread) until the last full-screen view leaves
-  full screen or closes.
-- **Remembered per view** in `settings.json` under `walls` (key = view name: `tower`, `feed`, ...): normal bounds,
-  monitor name, full-screen state, saved 2 s after a move or resize and on close and quit. On opening, a saved place
-  whose title bar is still on a screen is kept (trimmed to that screen's work area); if the monitor has gone or the
-  layout or scaling changed it is centred on the monitor it was on if that still exists, else on the primary one, at
-  its saved size trimmed to fit, and full screen is kept (it fills whichever monitor it lands on). The rules are
-  `internal/settings/wall.go`, unit-tested.
-- **One window per view**: opening a view that is already open brings it to the front (minimised: restored) and, if
-  the address names another project, loads that in it.
-- **Tray menu, Detached views**: one "bring to front" and one "close" row per open view (up to 8; a ninth goes to
-  the browser), "Close all detached views", and an **Always on top** check (applies to all, remembered as
-  `wall_on_top`).
-- **Quitting**: Quit in the tray closes everything, saving each place first. Closing the main window while any
-  detached view is open always hides it to the tray (even with "Closing the window keeps it in the tray" off), so the
-  views stay up; with none open that setting applies as before. If the board becomes reachable again after an
-  outage, the views reload with the main window.
-- **High DPI**: the app is per-monitor DPI aware (Wails manifest); positions are in the same device-independent units
-  as the main window's.
+| Variable | What it sets | Default |
+|---|---|---|
+| `FEED_REPO` | GitHub `owner/repo` whose Releases carry `latest.json` and the exe | none (no feed) |
+| `FEED_LATEST_URL` | where `latest.json` is read, if the feed is not plain GitHub Releases | with `FEED_REPO`: `https://github.com/<FEED_REPO>/releases/latest/download/latest.json` |
+| `FEED_DOWNLOADS` | the only URL prefix a download may come from | with `FEED_REPO`: `https://github.com/<FEED_REPO>/releases/download/` |
+| `PUBLISHER` | Start menu folder, Add/Remove Programs publisher, exe company name | `One Development` |
+| `DISPLAY_ZONE` | time zone for reset times and quiet hours, such as `Europe/London` | the PC's own zone |
 
-Manual test (a second monitor or a TV; none of this can be tested on the server):
+## Updates
 
-1. Open Claude Control, find a card with the pop-out button (Robot Tower, Live feed). Click it: a new window titled
-   `Claude Control: Tower` appears with its own taskbar button and the app icon; your browser does not open.
-2. Drag the Tower window to monitor 2, press F11: it fills monitor 2 only. Wait 3 s: the mouse pointer hides; move
-   the mouse: it returns, with a small "Exit full screen (Esc)" button at the top right.
-3. Pop out the Live feed. Drag it to monitor 1 and press Win+Right: it snaps to the right edge. (Also Win+Left, and
-   drag to a screen edge.)
-4. Minimise the main window, and click its X as well (it goes to the tray). Both detached windows stay up and keep
-   updating. Work in another app on the left of monitor 1.
-5. Tray, right-click either icon, Detached views: both listed. "Tower: bring to front" raises it; "Always on top"
-   keeps the feed above other windows; "Feed: close" closes it; "Close all detached views" closes the rest.
-6. With Tower full screen on monitor 2 and the monitor's sleep timer set to 1 minute (Settings, System, Power), leave
-   the PC alone for 3 minutes: the screen stays on. Esc, wait: it may sleep again.
-7. Pop out Tower again while it is open: the existing window is raised, no second one. Minimise Tower and pop it
-   out again from the main window: the same window is restored.
-8. Quit from the tray and start the app again; open Tower and Live feed: Tower is back full screen on monitor 2, the
-   feed snapped on the right of monitor 1, in the same places.
-9. Quit, unplug monitor 2 (or disconnect the TV), start again, open Tower: it opens full screen on monitor 1 (or
-   centred, if it was not full screen). Plug monitor 2 back in and change its scaling to 150%: the feed still opens
-   on screen and usable.
-10. Pop-out of something that is not a wall page (a link to another site) still opens the default browser.
+**A build from source has no update feed**, so it never replaces itself with somebody else's build. Whoever
+publishes builds (this project's official ones, or a fork) sets the feed when building, with `FEED_REPO` (a GitHub
+repository's Releases) or `FEED_LATEST_URL` plus `FEED_DOWNLOADS` for any other place, for example
+`FEED_REPO=you/your-repo windows/tools/build`. With no feed, "Check for updates" says "no update feed is configured
+for this build; the board can offer one", and the app asks only your Claude Control server
+(`/api/windows/latest.json`, `/api/windows/ClaudeControl.exe`, served by `server/bin/board_windows.py` when its
+operator has published a build).
 
-Check in the log (`%LOCALAPPDATA%\Claude Control\claudecontrol.log`): `detached view tower opened at ...`.
+With a feed, the app reads its `latest.json` on start and every few hours:
+`{app, version, tag, asset, url, sha256, size, date, notes_title, min_os?}` with `app` equal to
+`claude-control-windows` and `url` equal to `<downloads prefix><tag>/<asset>` (an `.exe`). A newer version is
+downloaded, its size and SHA-256 are checked, and it replaces the installed copy and restarts. If the feed cannot be
+reached or has nothing published, the server is asked instead. A feed answer that is present but wrong stops the
+update and says so; it never falls back quietly. To publish a release: build with the feed set, upload the exe to a
+release with the tag you name in `latest.json`, and attach that `latest.json`. The maintainer's own release step is
+outside this repository.
 
-## Trying it on Windows (none of this can be tested on the server)
+`CHANGELOG.json` holds what changed in each version for Claude Control's "What's new": add an entry for every `VERSION`
+bump (the newest entry must match `VERSION`).
 
-1. Download from Claude Control (`/api/windows/ClaudeControl.exe`) and run it. SmartScreen will warn (unsigned):
-   More info, Run anyway. It should copy itself to `%LOCALAPPDATA%\Programs\Claude Control`, start from there, and
-   say it is installed. The PowerShell tray should vanish, with a notification listing what was removed.
-2. The window shows "Connecting…" then Claude Control. Its title bar and taskbar button show its orange app icon
-   (the same as the web app had), not a generic one. Click a link to another site: it opens in your browser. The
-   the menu should recognise the app (its Windows row says this app is the one in use).
-3. Two tray icons, weekly then 5-hour, each a coloured square with a number: check they read at your scaling
-   (Settings, Display, 100/125/150/200%) on a light and a dark taskbar (Settings, Personalisation, Colours). Hover
-   each: its own tooltip with the reset time. Right-click either: the same menu; left-click: the window.
-4. Installed apps: install Tunnel Control while this runs; within 5 minutes (or on opening the window) Claude Control's
-   menu shows it as installed.
-5. Close the window: it stays in the tray. Quit from the menu; start again from Start, One Development.
-6. Window position: move the window to a second monitor, quit, unplug that monitor, start again: it opens centred
-   on the remaining screen. Same if the monitor goes while the window is hidden in the tray.
-7. Downgrade: with 1.1.0 installed and running, run a downloaded 1.0.0: 1.1.0 puts itself back and says "Claude
-   Control 1.1.0 kept" (1.0.0 has no check of its own, so it is the running copy that undoes it). From 1.1.0 on, an
-   older download also refuses by itself when the newer one is not running ("…is installed… starts instead").
-   `-force` installs the older one anyway (quit Claude Control first). Settings, Apps should show 1.1.0 throughout.
-8. Settings, Apps: Claude Control by One Development, with Uninstall.
-9. Updates: publish a higher `VERSION` (`tools/publish --github`), then Check for updates: it comes from GitHub
-    (the log says `from GitHub`). With GitHub blocked (e.g. a hosts entry for raw.githubusercontent.com), it comes
-    from Claude Control instead (`from Claude Control`).
+## Install and uninstall
 
-**Every new `VERSION` needs its entry in `CHANGELOG.json`** (version, date, title, plain-English notes for the owner;
-`docs/specs/app-changelog.md`). `tools/publish` copies it beside the exe for Claude Control's "What's new", and
-`tools/test-board-changelog.py` fails while the version has no entry.
+Run `ClaudeControl.exe`. It copies itself to `%LOCALAPPDATA%\Programs\Claude Control`, adds a Start menu shortcut
+under the publisher folder and an Add/Remove Programs entry (per user, no administrator rights), starts with Windows
+(changeable in the tray menu), and removes the old PowerShell tray if one is there. An older download never replaces a
+newer install. Remove it from Settings, Apps, or `ClaudeControl.exe -uninstall [-quiet] [-purge]` (`-purge` also
+deletes its settings and logs).
+
+Command line: `ClaudeControl.exe [-tray] [-board URL] [-portable] [-force] [-uninstall [-quiet] [-purge]]`. `-tray`
+starts hidden; `-portable` (or `CLAUDE_CONTROL_PORTABLE=1`) runs without installing; `-force` lets an older build
+replace a newer one. Settings are `%APPDATA%\Claude Control\settings.json` (`board`, `quiet_hours`
+`{"start":"22:00","end":"07:00"}`, and more); the log and WebView2 data are in `%LOCALAPPDATA%\Claude Control\`.
+
+The server address starts as the placeholder `https://cc.example.com`. Set yours with the tray menu, More, "Claude
+Control address..." (a Change or Cancel box, Cancel by default), then the app restarts on it.
+
+## The tray
+
+Two number icons: the 5-hour and the weekly usage (blue and violet under 70%, amber from 70%, red from 90%, grey when
+the reading is old or the server is out of reach; a dot when a session waits on you). Left-click raises the window;
+right-click opens the menu:
+
+- Open Claude Control, Usage details, Files, a row for each session waiting on you, and Wake (shown only when the
+  server cannot be reached).
+- Detached views: bring to front or close each open pop-out, close all, and an Always on top option.
+- More: alert and start-up options, the server address, sign in or out (only when the server's sign-in is on), links to
+  Tunnel Control and RBV Control when those apps are installed, Check for updates, About.
+- Quit.
+
+Alerts (off for usage, on for waiting sessions by default) arrive as Windows notifications and can be held back in
+quiet hours.
+
+## Detached views
+
+The pop-out buttons on Claude Control's cards open a window of their own (own taskbar button) instead of the browser.
+Drag it to another monitor, snap it with Win+arrow, press F11 for full screen on its monitor (Esc leaves; the pointer
+hides and the display stays awake). Each view remembers its place, monitor and full-screen state. Closing the main
+window keeps the app in the tray while any view is open. Only same-origin `/wall` addresses open this way; any other
+link goes to your browser.
+
+## Wake
+
+When the server cannot be reached the launcher page and tray menu offer Wake: it sends a Wake-on-LAN packet over the
+local network, or, when away and set up, through Home Assistant. Connect once at home first so the app learns how.
+
+## Signing
+
+The exe is not code-signed, so SmartScreen warns on first run: More info, then Run anyway. Verify a download against the
+SHA-256 in `latest.json`.
+
+## Layout
+
+`main_windows.go` (start-up), `tray_windows.go`, `poll_windows.go` (polling, update, report), `window_windows.go`,
+`detach*.go`, `wake_windows.go`, `shim.go` (the page script and launcher page), `internal/` (`icon`, `usage`,
+`install`, `oldtray`, `update`, `settings`, `report`, `board`, `devtoken`, `wake`), `assets/` (`appicon.ico`,
+`appicon-256.png`, rendered from `../branding/claude-control-mark.svg`), `build/wails.exe.manifest`.
+
+Third-party licences: `THIRD_PARTY_NOTICES.md`. The project's own licence is `../LICENSE`.

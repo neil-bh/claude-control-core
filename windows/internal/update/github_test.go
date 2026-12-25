@@ -94,14 +94,14 @@ func TestGitHubDownloadMustMatch(t *testing.T) {
 		t.Fatal("an oversized download must be refused")
 	}
 	l.URL = "https://example.com/ClaudeControl.exe"
-	if _, err := g.Download(context.Background(), l); err == nil || !strings.Contains(err.Error(), "not from app-releases") {
-		t.Fatalf("a URL outside app-releases must never be fetched, got %v", err)
+	if _, err := g.Download(context.Background(), l); err == nil || !strings.Contains(err.Error(), "not from the release feed") {
+		t.Fatalf("a URL outside the release feed must never be fetched, got %v", err)
 	}
 }
 
 func TestParseReleaseRefuses(t *testing.T) {
 	b := exe(1000)
-	base := "https://github.com/owner/app-releases"
+	base := "https://github.com/neil-bh/claude-control-core"
 	for name, mod := range map[string]func(*Release){
 		"other app":     func(r *Release) { r.App = "tunnel-control" },
 		"bad version":   func(r *Release) { r.Version = "9.0.0-beta" },
@@ -115,11 +115,11 @@ func TestParseReleaseRefuses(t *testing.T) {
 		},
 		"dotdot": func(r *Release) { r.Tag = ".."; r.URL = base + "/releases/download/../" + r.Asset },
 	} {
-		if _, err := ParseRelease([]byte(releaseJSON(base, b, mod)), GitHubDownloads); err == nil {
+		if _, err := ParseRelease([]byte(releaseJSON(base, b, mod)), testDownloads); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	if l, err := ParseRelease([]byte(releaseJSON(base, b, nil)), GitHubDownloads); err != nil || l.URL != GitHubDownloads+"claude-control-windows-v9.0.0/ClaudeControl-9.0.0.exe" {
+	if l, err := ParseRelease([]byte(releaseJSON(base, b, nil)), testDownloads); err != nil || l.URL != testDownloads+"claude-control-windows-v9.0.0/ClaudeControl-9.0.0.exe" {
 		t.Errorf("the real shape must pass: %v %+v", err, l)
 	}
 }
@@ -158,7 +158,7 @@ func TestPickFallsBackOnlyWhenUnavailable(t *testing.T) {
 		t.Errorf("GitHub's answer must win: %v %v board asked %d", src, err, board.n)
 	}
 	// GitHub answers wrongly: stop, never quietly use the board
-	bad := &fakeSource{err: errors.New("GitHub's latest.json names a download outside app-releases")}
+	bad := &fakeSource{err: errors.New("GitHub's latest.json names a download outside the release feed")}
 	if _, _, err := Pick(ctx, nil, bad, board); err == nil || board.n != 0 {
 		t.Errorf("a bad GitHub answer must stop the update, got %v, board asked %d", err, board.n)
 	}
@@ -179,5 +179,47 @@ func TestRedirectStaysHTTPS(t *testing.T) {
 	}
 	if httpsOnly(https, []*http.Request{https}) != nil {
 		t.Error("an HTTPS redirect must be followed")
+	}
+}
+
+const testDownloads = "https://github.com/neil-bh/claude-control-core/releases/download/"
+
+func setFeed(t *testing.T, repo, latest, downloads string) {
+	t.Helper()
+	r, l, d := FeedRepo, FeedLatestURL, FeedDownloads
+	FeedRepo, FeedLatestURL, FeedDownloads = repo, latest, downloads
+	t.Cleanup(func() { FeedRepo, FeedLatestURL, FeedDownloads = r, l, d })
+}
+
+func TestNoFeedByDefault(t *testing.T) {
+	if FeedRepo != "" || FeedLatestURL != "" || FeedDownloads != "" {
+		t.Fatal("a source build must have no update feed")
+	}
+	if Configured() || LatestURL() != "" || Downloads() != "" {
+		t.Fatal("no feed configured: URLs must be empty")
+	}
+	board := &fakeSource{l: Latest{Version: "2.0.0", From: FromBoard}}
+	if s := Sources("1.0.0", board); len(s) != 1 || s[0] != Source(board) {
+		t.Fatalf("with no feed only the board is asked, got %d sources", len(s))
+	}
+}
+
+func TestFeedFromRepoOrURLs(t *testing.T) {
+	setFeed(t, "acme/app", "", "")
+	if !Configured() || LatestURL() != "https://github.com/acme/app/releases/latest/download/latest.json" ||
+		Downloads() != "https://github.com/acme/app/releases/download/" {
+		t.Fatalf("repo feed wrong: %q %q", LatestURL(), Downloads())
+	}
+	board := &fakeSource{}
+	if s := Sources("1.0.0", board); len(s) != 2 {
+		t.Fatalf("feed then board, got %d", len(s))
+	}
+	setFeed(t, "", "https://feed.example/apps/x/latest.json", "https://feed.example/dl/")
+	if !Configured() || LatestURL() != "https://feed.example/apps/x/latest.json" || Downloads() != "https://feed.example/dl/" {
+		t.Fatal("explicit URLs not used")
+	}
+	setFeed(t, "", "https://feed.example/latest.json", "")
+	if Configured() {
+		t.Fatal("a latest.json URL without a downloads prefix is not a usable feed")
 	}
 }

@@ -106,9 +106,9 @@ func TestSettingsReplyAndPageScript(t *testing.T) {
 
 func TestBoardChange(t *testing.T) {
 	ok := map[string]string{
-		"https://cc.example.com":      "https://cc.example.com",
-		" cc.example.com/ ":           "https://cc.example.com",
-		"HTTPS://MY-server.tail1.ts.net/": "https://my-server.example.ts.net",
+		"https://cc.example.com":         "https://cc.example.com",
+		" cc.example.com/ ":              "https://cc.example.com",
+		"HTTPS://MY-server.example.net/": "https://my-server.example.net",
 	}
 	for in, want := range ok {
 		if got, err := BoardChange(in); err != nil || got != want {

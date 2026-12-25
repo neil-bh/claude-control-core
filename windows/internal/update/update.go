@@ -1,6 +1,5 @@
-// Package update is the self-update. Since 1.2.0 it comes from app-releases on GitHub first (github.go); the board
-// is the fallback, as it was the only source before. The board serves the newest published build (windows/tools/publish puts it in
-// ~/.local/share/claude-board/windows/, server/bin/board_windows.py serves it, owner only):
+// Package update is the self-update. it comes from the release feed first (github.go); the board
+// is the fallback. The board serves the newest build its operator published (server/bin/board_windows.py, owner only):
 //
 //	GET /api/windows/latest.json     {version, sha256, size, built, url}
 //	GET /api/windows/ClaudeControl.exe

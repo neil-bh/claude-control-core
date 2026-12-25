@@ -64,7 +64,7 @@ document.addEventListener('click',function(e){
 document.addEventListener('auxclick',function(e){if(e.button!==1)return;var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(a&&out(a.href))e.preventDefault()},true);
 var wo=window.open;
 window.open=function(u){if(u&&String(u)!=='about:blank'&&out(String(u)))return null;return wo.apply(window,arguments)};
-`+settingsPageJS+`
+` + settingsPageJS + `
 })();`
 }
 

@@ -11,7 +11,7 @@ import (
 	"claudecontrol/internal/usage"
 )
 
-// DefaultBoard is Claude Control on the server (the TLS front on the tailnet address; the ts.net name works too).
+// DefaultBoard is only a placeholder: the first-run page asks for the real address of your Claude Control server.
 const DefaultBoard = "https://cc.example.com"
 
 // Window is where the main window was.

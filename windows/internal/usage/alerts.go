@@ -160,14 +160,14 @@ func minutes(hhmm string) (int, bool) {
 	return t.Hour()*60 + t.Minute(), true
 }
 
-// In says whether t (any zone: it is read as Europe/London) falls inside the quiet hours.
+// In says whether t (any zone: it is read in the display zone, see Zone) falls inside the quiet hours.
 func (q Quiet) In(t time.Time) bool {
 	a, ok1 := minutes(q.Start)
 	b, ok2 := minutes(q.End)
 	if !ok1 || !ok2 || a == b {
 		return false
 	}
-	l := t.In(london)
+	l := t.In(zone)
 	m := l.Hour()*60 + l.Minute()
 	if a < b {
 		return m >= a && m < b

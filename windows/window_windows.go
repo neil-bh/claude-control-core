@@ -322,7 +322,7 @@ func (c *ccw) about() {
 		built += " (" + commit + ")"
 	}
 	c.app.Dialog.Info().SetTitle("About Claude Control").SetMessage(
-		"Claude Control for Windows " + built + "\nby One Development\n\n" +
+		"Claude Control for Windows " + built + "\nby " + install.Publisher + "\n\n" +
 			"Address: " + c.origin + "\nProgram: " + where + "\nSettings: " + c.setPath + "\n\n" +
 			"The window is Claude Control on the server; the two notification-area icons are your 5-hour and weekly usage " +
 			"(Claude has no monthly limit).").Show()

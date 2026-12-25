@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// At is a clock time in London: "14:30", or with the day when it is not within the next 20 hours ("Fri 09:00").
+// At is a clock time in the display zone: "14:30", or with the day when it is not within the next 20 hours ("Fri 09:00").
 func At(t, now float64) string {
 	if t-now > 20*3600 || t < now-3600 {
 		return epoch(t).Format("Mon 15:04")
@@ -41,7 +41,7 @@ func plural(n int, one, many string) string {
 	return many
 }
 
-// LimitTooltip is the tooltip of one limit's tray icon: what it is, its %, when it resets (Europe/London, with how
+// LimitTooltip is the tooltip of one limit's tray icon: what it is, its %, when it resets (in the display zone, with how
 // long until then), and the same warnings as Tooltip. Under Windows' 127-character cap.
 func LimitTooltip(s State, l Limit) string {
 	lines := []string{"Claude " + l.Name() + " usage"}

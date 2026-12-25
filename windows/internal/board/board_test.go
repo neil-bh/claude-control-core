@@ -20,7 +20,7 @@ func TestNormaliseBase(t *testing.T) {
 		"my-server.example.ts.net":                  "https://my-server.example.ts.net",
 		"https://my-server.example.ts.net/":         "https://my-server.example.ts.net",
 		" https://my-server.example.ts.net/?p=x#u ": "https://my-server.example.ts.net",
-		"http://127.0.0.1:8787":                       "http://127.0.0.1:8787",
+		"http://127.0.0.1:8787":                     "http://127.0.0.1:8787",
 	} {
 		if got, err := NormaliseBase(in); err != nil || got != want {
 			t.Errorf("NormaliseBase(%q) = %q, %v; want %q", in, got, err, want)
@@ -116,9 +116,9 @@ func struct2report() report.Report {
 
 func TestNormaliseBaseMatchesPageOrigin(t *testing.T) {
 	for in, want := range map[string]string{
-		"https://MY-server.tail1.ts.net:443/x": "https://my-server.example.ts.net",
-		"http://Box:80":   "http://box",
-		"box.ts.net:8443": "https://box.ts.net:8443",
+		"https://MY-server.example.net:443/x": "https://my-server.example.net",
+		"http://Box:80":                       "http://box",
+		"box.ts.net:8443":                     "https://box.ts.net:8443",
 	} {
 		if got, err := NormaliseBase(in); err != nil || got != want {
 			t.Errorf("NormaliseBase(%q) = %q, %v; want %q", in, got, err, want)

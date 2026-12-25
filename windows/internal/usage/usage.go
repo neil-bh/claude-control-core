@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"math"
 	"time"
-	_ "time/tzdata" // Europe/London on a Windows PC, whatever its own zone database holds
+	_ "time/tzdata" // a zone database on a Windows PC, whatever its own holds
 )
 
 // Window is one limit window as the board reports it (board_usage.window, the light shape without "hist").
@@ -158,19 +158,26 @@ func (s State) BandOf(l Limit) Band {
 
 // ---------------------------------------------------------------------------------------------- time and words
 
-var london = mustLondon()
+// Zone names the time zone every time is shown in (reset times, quiet hours), for example "Europe/London".
+// Empty (the default) means this PC's own zone. Build-time setting:
+// -ldflags "-X claudecontrol/internal/usage.Zone=Europe/London".
+var Zone = ""
 
-func mustLondon() *time.Location {
-	if l, err := time.LoadLocation("Europe/London"); err == nil {
-		return l
+var zone = loadZone()
+
+func loadZone() *time.Location {
+	if Zone != "" {
+		if l, err := time.LoadLocation(Zone); err == nil {
+			return l
+		}
 	}
-	return time.UTC
+	return time.Local
 }
 
-// London is the zone every time is shown in (the server's, and the owner's).
-func London() *time.Location { return london }
+// London is kept as the name of the display zone (see Zone); it is the PC's own zone unless Zone is set.
+func London() *time.Location { return zone }
 
-func epoch(f float64) time.Time { return time.Unix(int64(math.Floor(f)), 0).In(london) }
+func epoch(f float64) time.Time { return time.Unix(int64(math.Floor(f)), 0).In(zone) }
 
 // ---------------------------------------------------------------------------------------------- alerts
 

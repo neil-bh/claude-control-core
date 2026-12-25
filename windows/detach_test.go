@@ -7,10 +7,10 @@ import (
 
 func TestClassifyWallAccepts(t *testing.T) {
 	ok := map[string]WallTarget{
-		origin + "/wall?view=tower":                                                   {View: "tower", Key: "tower", URL: origin + "/wall?view=tower"},
-		origin + "/wall?view=feed&p=claude-control":                                   {View: "feed", Project: "claude-control", Key: "feed", URL: origin + "/wall?p=claude-control&view=feed"},
-		origin + "/wall/?view=orbits#x":                                               {View: "orbits", Key: "orbits", URL: origin + "/wall?view=orbits"},
-		origin + "/wall?view=office&p=my-game--visual":                           {View: "office", Project: "my-game--visual", Key: "office", URL: origin + "/wall?p=my-game--visual&view=office"},
+		origin + "/wall?view=tower":                                                 {View: "tower", Key: "tower", URL: origin + "/wall?view=tower"},
+		origin + "/wall?view=feed&p=claude-control":                                 {View: "feed", Project: "claude-control", Key: "feed", URL: origin + "/wall?p=claude-control&view=feed"},
+		origin + "/wall/?view=orbits#x":                                             {View: "orbits", Key: "orbits", URL: origin + "/wall?view=orbits"},
+		origin + "/wall?view=office&p=my-game--visual":                              {View: "office", Project: "my-game--visual", Key: "office", URL: origin + "/wall?p=my-game--visual&view=office"},
 		strings.ToUpper("HTTPS://") + "MY-SERVER.example.ts.net/wall?view=sessions": {View: "sessions", Key: "sessions", URL: origin + "/wall?view=sessions"},
 		origin + "/wall":                 {View: "wall", Key: "wall", URL: origin + "/wall"},
 		origin + "/wall?view=tower&fs=1": {View: "tower", Key: "tower", URL: origin + "/wall?fs=1&view=tower"},

@@ -56,6 +56,12 @@ func TestBands(t *testing.T) {
 	}
 }
 
+func init() { // the tests' expectations are written in London time
+	if l, err := time.LoadLocation("Europe/London"); err == nil {
+		zone = l
+	}
+}
+
 func TestTimesAreLondon(t *testing.T) {
 	// 1781872200 = 2026-06-19 12:30 UTC = 13:30 BST; a winter time must not be shifted
 	if got := At(1781872200, 1781866800); got != "13:30" {

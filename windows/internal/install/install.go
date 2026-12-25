@@ -1,7 +1,7 @@
 // Package install is where Claude Control for Windows lives and how it is registered, per the family's shared
 // contract (new-project-template docs/specs/windows-app-install.md): one per-user copy at
 // %LOCALAPPDATA%\Programs\Claude Control\ClaudeControl.exe, an Add/Remove Programs entry under HKCU, a Start menu
-// entry under "One Development", an optional "start with Windows" Run value, and -uninstall to take it all away.
+// entry under the publisher folder, an optional "start with Windows" Run value, and -uninstall to take it all away.
 // Nothing needs admin rights.
 //
 // The plan (paths, registry values, what an uninstall removes) is pure and tested on Linux; the Windows-only file
@@ -20,10 +20,13 @@ import (
 	"claudecontrol/internal/update"
 )
 
+// Publisher is the Start menu folder and the "Publisher" of the Add/Remove Programs entry. Build-time setting:
+// -ldflags "-X claudecontrol/internal/install.Publisher=Your Name".
+var Publisher = "One Development"
+
 const (
 	AppID       = "OneDevelopment.ClaudeControl"
 	DisplayName = "Claude Control"
-	Publisher   = "One Development"
 	ExeName     = "ClaudeControl.exe"
 
 	UninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\` + AppID
@@ -117,7 +120,7 @@ type Step struct {
 }
 
 // UninstallPlan is what -uninstall removes, in order: the other running copies, the start-with-Windows value, the
-// Start menu entry (and the "One Development" folder if no family app is left in it), the Add/Remove Programs entry,
+// Start menu entry (and the publisher folder if no family app is left in it), the Add/Remove Programs entry,
 // the toast registration, the settings and data only with purge, and last the install folder (after this copy exits).
 func UninstallPlan(e Env, purge bool, toastCLSID string) []Step {
 	steps := []Step{

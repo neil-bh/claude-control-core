@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"os/exec"
@@ -199,7 +200,7 @@ func (c *ccw) report() {
 	c.sched.Done(now, cur, due, ok)
 }
 
-// checkUpdate looks for a newer build (app-releases on GitHub, else the board); a newer one is downloaded, checked, swapped in and started.
+// checkUpdate looks for a newer build (the release feed, else the board); a newer one is downloaded, checked, swapped in and started.
 // manual: from the menu, so the outcome is always said.
 func (c *ccw) checkUpdate(manual bool) {
 	if !c.updating.CompareAndSwap(false, true) {
@@ -218,9 +219,12 @@ func (c *ccw) checkUpdate(manual bool) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	// app-releases on GitHub first; the board only when GitHub cannot be reached or has nothing published (1.2.0)
-	l, src, err := update.Pick(ctx, board.Unreachable, update.NewGitHub(version), c.client)
+	// the release feed first; the board only when it cannot be reached or has nothing published
+	l, src, err := update.Pick(ctx, board.Unreachable, update.Sources(version, c.client)...)
 	if err != nil {
+		if !update.Configured() {
+			err = fmt.Errorf("%s (%v)", update.NoFeedNote, err)
+		}
 		say("Couldn't check for updates", err.Error())
 		return
 	}

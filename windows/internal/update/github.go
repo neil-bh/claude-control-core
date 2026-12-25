@@ -1,16 +1,19 @@
 package update
 
-// Since 1.2.0 the app updates from app-releases on GitHub first (the owner, 18 Nov 2026: one public repo every app checks
-// and updates from; the contract is that repo's docs/RELEASES.md), and from the board only when GitHub cannot be
-// reached or has nothing published yet:
+// The app updates from a release feed first, and from the board only when the feed cannot be reached or has nothing
+// published yet. The feed is a latest.json plus the release files it names:
 //
-//	GET https://raw.githubusercontent.com/owner/app-releases/main/apps/claude-control-windows/latest.json
-//	    {app, version, tag, asset, url, sha256, size, date, notes_title, min_os?}
-//	GET <url>   https://github.com/owner/app-releases/releases/download/<tag>/<asset> (redirects to GitHub's storage)
+//	GET <latest.json URL>   {app, version, tag, asset, url, sha256, size, date, notes_title, min_os?}
+//	GET <url>               <downloads prefix><tag>/<asset> (redirects to GitHub's storage)
+//
+// There is NO default feed: a build from source never updates itself to somebody else's build. Whoever publishes
+// builds sets the feed at build time (windows/tools/build: FEED_REPO, FEED_LATEST_URL, FEED_DOWNLOADS), for example
+// a GitHub Releases repository, or one repository that several apps share. Without one the board is the only source.
 //
 // The bytes are checked exactly as the board's are (size, SHA-256, a Windows program) before anything is swapped.
-// No token: the repo is public. A GitHub answer that is there but wrong (bad JSON, another app, a URL outside the
-// repo, a download that fails its checksum) stops the update and is said; it never quietly falls back to the board.
+// No token: the feed must be public. A feed answer that is there but wrong (bad JSON, another app, a URL outside
+// the downloads prefix, a download that fails its checksum) stops the update and is said; it never quietly falls
+// back to the board.
 
 import (
 	"context"
@@ -23,14 +26,52 @@ import (
 	"time"
 )
 
-const (
-	// AppID is this app's folder in app-releases.
-	AppID = "claude-control-windows"
-	// GitHubLatest is where its latest.json is read (raw.githubusercontent.com: a CDN, no API rate limit).
-	GitHubLatest = "https://raw.githubusercontent.com/owner/app-releases/main/apps/" + AppID + "/latest.json"
-	// GitHubDownloads is the only place a download may come from.
-	GitHubDownloads = "https://github.com/owner/app-releases/releases/download/"
+// AppID is this app's id inside latest.json ("app").
+const AppID = "claude-control-windows"
+
+// Build-time settings (go build -ldflags "-X claudecontrol/internal/update.FeedRepo=owner/repo ..."). All empty by
+// default: no feed. FeedRepo alone derives both URLs; FeedLatestURL and FeedDownloads override them.
+var (
+	FeedRepo      = "" // GitHub "owner/repo" whose Releases carry latest.json and the exe
+	FeedLatestURL = "" // where latest.json is read; with FeedRepo: the newest release's latest.json asset
+	FeedDownloads = "" // the only prefix a download may come from; with FeedRepo: the repo's release downloads
 )
+
+// LatestURL is where latest.json is read ("" when no feed is configured).
+func LatestURL() string {
+	switch {
+	case FeedLatestURL != "":
+		return FeedLatestURL
+	case FeedRepo != "":
+		return "https://github.com/" + FeedRepo + "/releases/latest/download/latest.json"
+	}
+	return ""
+}
+
+// Downloads is the only place a download may come from ("" when no feed is configured).
+func Downloads() string {
+	switch {
+	case FeedDownloads != "":
+		return FeedDownloads
+	case FeedRepo != "":
+		return "https://github.com/" + FeedRepo + "/releases/download/"
+	}
+	return ""
+}
+
+// Configured says whether this build has an update feed (both URLs known).
+func Configured() bool { return LatestURL() != "" && Downloads() != "" }
+
+// Sources is the update sources to ask, in order: the feed only when this build has one, then the fallbacks.
+func Sources(version string, fallbacks ...Source) []Source {
+	if !Configured() {
+		return fallbacks
+	}
+	return append([]Source{NewGitHub(version)}, fallbacks...)
+}
+
+// NoFeedNote is said when an update check finds nothing because this build has no feed.
+const NoFeedNote = "no update feed is configured for this build; the board can offer one"
 
 // Sources: where a Latest came from (Latest.From), said in the tray's words.
 const (
@@ -73,7 +114,7 @@ func Pick(ctx context.Context, fallback func(error) bool, sources ...Source) (La
 	return Latest{}, nil, ErrUnavailable{strings.Join(tried, "; ")}
 }
 
-// Release is app-releases' latest.json.
+// Release is the feed's latest.json.
 type Release struct {
 	App        string `json:"app"`
 	Version    string `json:"version"`
@@ -87,7 +128,7 @@ type Release struct {
 	MinOS      string `json:"min_os,omitempty"`
 }
 
-// ParseRelease reads and checks app-releases' latest.json against the download prefix it must point into.
+// ParseRelease reads and checks the feed's latest.json against the download prefix it must point into.
 func ParseRelease(b []byte, downloads string) (Latest, error) {
 	var r Release
 	if err := json.Unmarshal(b, &r); err != nil {
@@ -109,22 +150,22 @@ func ParseRelease(b []byte, downloads string) (Latest, error) {
 	case !strings.HasSuffix(strings.ToLower(r.Asset), ".exe"):
 		return Latest{}, errors.New("GitHub's latest.json names a file that is not a Windows program")
 	case r.URL != want:
-		return Latest{}, errors.New("GitHub's latest.json names a download outside app-releases")
+		return Latest{}, errors.New("GitHub's latest.json names a download outside the release feed")
 	}
 	return Latest{Version: r.Version, SHA256: r.SHA256, Size: r.Size, Built: r.Date, URL: r.URL, From: FromGitHub, Title: r.NotesTitle}, nil
 }
 
-// GitHub is app-releases as an update source. The fields are there so tests can point it at a local server.
+// GitHub is the release feed as an update source. The fields are there so tests can point it at a local server.
 type GitHub struct {
-	LatestURL string // GitHubLatest
-	Downloads string // GitHubDownloads
+	LatestURL string // LatestURL()
+	Downloads string // Downloads()
 	UA        string
 	HTTP      *http.Client
 }
 
 // NewGitHub is the real one.
 func NewGitHub(version string) *GitHub {
-	return &GitHub{LatestURL: GitHubLatest, Downloads: GitHubDownloads, UA: "ClaudeControlWindows/" + version + " (Windows)",
+	return &GitHub{LatestURL: LatestURL(), Downloads: Downloads(), UA: "ClaudeControlWindows/" + version + " (Windows)",
 		HTTP: &http.Client{CheckRedirect: httpsOnly}}
 }
 
@@ -182,7 +223,7 @@ func (g *GitHub) Latest(ctx context.Context) (Latest, error) {
 // Download fetches the release asset latest.json named and checks it before it is returned.
 func (g *GitHub) Download(ctx context.Context, l Latest) ([]byte, error) {
 	if !strings.HasPrefix(l.URL, g.Downloads) {
-		return nil, errors.New("that download is not from app-releases")
+		return nil, errors.New("that download is not from the release feed")
 	}
 	b, err := g.get(ctx, l.URL, l.Size, 10*time.Minute)
 	if err != nil {

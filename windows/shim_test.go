@@ -12,8 +12,8 @@ const origin = "https://my-server.example.ts.net"
 
 func TestOpenTarget(t *testing.T) {
 	ok := map[string]string{
-		"ccw:open:https://claude.ai/artifact/abc":               "https://claude.ai/artifact/abc",
-		"ccw:open:mailto:someone@example.com":                   "mailto:someone@example.com",
+		"ccw:open:https://claude.ai/artifact/abc":             "https://claude.ai/artifact/abc",
+		"ccw:open:mailto:someone@example.com":                 "mailto:someone@example.com",
 		"ccw:open:https://my-server.example.ts.net/flow-test": "https://my-server.example.ts.net/flow-test",
 	}
 	for msg, want := range ok {

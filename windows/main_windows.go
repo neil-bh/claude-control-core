@@ -4,7 +4,7 @@
 // notification area. The window is the board's own page, unchanged, in WebView2; two tray icons show the 5-hour and
 // the weekly usage as numbers (like claude-usage-widget), each with its own tooltip, and one menu carries both
 // limits, their resets and who is waiting on the owner; optional alerts arrive as Windows notifications. It installs
-// itself per user (the family contract, docs/specs/windows-app-install.md), updates itself from app-releases on GitHub (the board as fallback), removes
+// itself per user (the family contract, docs/specs/windows-app-install.md), updates itself from its release feed (the board as fallback), removes
 // the old PowerShell tray and the board's browser web-app installs it replaces, and tells the board what is
 // installed here, again whenever that changes.
 // Go + Wails v3, like Tunnel Control and RBV Control.
