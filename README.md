@@ -26,7 +26,7 @@ Linux machine and shows them on one page you can open from your laptop or phone:
 - **Notifications**: web push and Telegram when a session is blocked on you.
 - **Windows and Android apps** that show the same page natively, with a tray icon, widgets, Android Auto and a Wake button.
 
-The server is Python's standard library plus inline JavaScript: no build step, no database, no packages to install.
+The server is Python's standard library plus inline JavaScript and one package, `cryptography` (Web Push and the Secrets vault): no build step, no database. Install it with `pip install -r requirements.txt` or `apt install python3-cryptography`.
 
 <p align="center"><img src="docs/images/overview-phone.png" alt="The same Overview on a phone" width="300"></p>
 

@@ -1,6 +1,6 @@
 # Quick start
 
-1. Needs Linux with systemd, Python 3.10+, and `tmux` with Claude Code sessions running in it.
+1. Needs Linux with systemd, Python 3.10+ with the `cryptography` package (`pip install -r requirements.txt`), and `tmux` with Claude Code sessions running in it.
 2. `./install.sh` installs a `systemd --user` service on 127.0.0.1:8787 and writes `~/.config/claude-board/board.json`.
 3. Open `http://127.0.0.1:8787/?demo=1` for sample data, or `/` for your own sessions.
 4. Install the activity hook so the board sees what each session is doing: copy `hooks/activity-log` somewhere on your

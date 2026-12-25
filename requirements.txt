@@ -1,0 +1,2 @@
+# The server is the Python standard library plus this one package (Web Push and the Secrets vault).
+cryptography>=41

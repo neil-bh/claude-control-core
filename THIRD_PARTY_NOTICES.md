@@ -10,7 +10,7 @@ is modified.
 | DejaVu Sans / Sans Mono 2.37 (subset WOFF2) | `server/bin/pwa/fonts/` | Bitstream Vera Fonts licence, DejaVu changes public domain |
 | Noto Sans Symbols, Symbols 2, Math (subset WOFF2) | `server/bin/pwa/fonts/` | SIL Open Font License 1.1 |
 
-The server itself is Python standard library only and the pages are hand-written HTML/JS: there is no bundled
+The server is the Python standard library plus `cryptography` (Apache-2.0 or BSD-3-Clause, installed separately from `requirements.txt`, not bundled), and the pages are hand-written HTML/JS: there is no bundled
 JavaScript framework. The QR encoder (`server/bin/board_qr.js`) is this project's own.
 
 ## Used at run time, installed separately (not bundled)

@@ -22,7 +22,7 @@ his hosts and notes) and installs a pinned commit of this one. **Nothing persona
    `.env`. Read `git status` before every commit.
 2. **Values that differ per installation are configuration or build-time settings** (`board.json`, env vars, Gradle
    properties, `-ldflags -X`), never constants. The overlay supplies the maintainer's.
-3. **Server stays dependency-free** (Python standard library, no build step).
+3. **Server stays nearly dependency-free** (Python standard library plus `cryptography`, listed in `requirements.txt`; no build step). Add no other package without a decision.
 4. **Evidence levels** on every claim: E0 assumed · E1 read the code · E2 a test · E3 the gate or full check ·
    E4 seen running · E5 a person used it.
 5. Commit by explicit path, never `git add -A`; commit and push only when asked.
