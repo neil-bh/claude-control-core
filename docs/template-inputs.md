@@ -81,7 +81,7 @@ must supply an equivalent that writes this format, or run with only the registry
 | input | need | when missing | setting |
 |---|---|---|---|
 | **`usage-weekly-warn --json`** (`sd_pct`, `sd_reset`, `fh_pct`, `fh_reset`, `record_age_sec`, `verdict`) | optional but it is the 5-hour and weekly rings and the Usage history | rings read "no reading" | `BOARD_LIMITS_FILE` (a JSON file of the same shape), `BOARD_USAGE_PLAN` |
-| **Server Auto Sleep snapshot** `/run/server-autosleep/{holds/,status}` | optional: the power/keep-awake pill | no pill | `DELL_POWER_DIR` |
+| **Server Auto Sleep snapshot** `/run/server-autosleep/{holds/,status}` | optional: the power/keep-awake pill | no pill | `BOARD_POWER_DIR` |
 | **`agy-worker`** (Gemini) and its home `~/.config/claude-gemini` (`logs/runs.jsonl`) | optional | no Gemini tile, runs list or Usage section | `BOARD_GEMINI_DIR` |
 | **`~/.claude/skills/colab-gpu/colab-gpu`** (`stats --json`) | optional | no Colab tile or Usage section | none (path fixed) |
 

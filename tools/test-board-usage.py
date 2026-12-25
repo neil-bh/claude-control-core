@@ -158,12 +158,12 @@ try:
         except Exception:
             time.sleep(0.2)
     for path in ("/api/usage", "/api/usage?detail=1", "/api/usage/tray.ps1", "/api/usage/install.ps1"):
-        code, _h, body = get(path, owner=False, host="nbh.tail.ts.net")
+        code, _h, body = get(path, owner=False, host="srv.tail.ts.net")
         check(f"a visitor gets 403 from {path}", code == 403 and b"Board" not in body, str(code))
-    code, _h, body = get("/api/usage", owner=True, host="nbh.tail.ts.net")
+    code, _h, body = get("/api/usage", owner=True, host="srv.tail.ts.net")
     d = json.loads(body)
     check("the owner gets the reading from the limits file", code == 200 and d["fh"]["pct"] == 33 and d["sd"]["pct"] == 61 and not d["stale"] and "hist" not in d["fh"], str(d)[:300])
-    check("the tray checksum is for this board's address", d["tray"]["sha256"] == hashlib.sha256(bu.tray_script("https://nbh.tail.ts.net")).hexdigest())
+    check("the tray checksum is for this board's address", d["tray"]["sha256"] == hashlib.sha256(bu.tray_script("https://srv.tail.ts.net")).hexdigest())
     for _ in range(30):
         if os.path.exists(env["BOARD_USAGE_SAMPLES"]):
             break
@@ -171,18 +171,18 @@ try:
     sam = bu.load(0, env["BOARD_USAGE_SAMPLES"])
     check("the sampler recorded the reading", len(sam) == 1 and sam[0]["fh"] == 33 and sam[0]["sd"] == 61, str(sam))
     bu._SCAN["at"] = 0
-    code, _h, body = get("/api/usage?detail=1", host="nbh.tail.ts.net")
+    code, _h, body = get("/api/usage?detail=1", host="srv.tail.ts.net")
     d = json.loads(body)
     check("detail: history from the samples, token shares from the fake HOME's transcripts",
           code == 200 and len(d["fh"]["hist"]) == 1 and d["tokens"]["day"]["total"] == 1550 and d["tokens"]["fh"]["projects"][0]["name"] == "alpha"
           and isinstance(d["ctx"], list), str(d.get("tokens"))[:300])
-    code, h, body = get("/api/usage/tray.ps1", host="nbh.tail.ts.net")
-    check("the owner gets the tray script, written for this board, as a download", code == 200 and b"$Board = 'https://nbh.tail.ts.net'" in body and "attachment" in h.get("Content-Disposition", ""))
-    code, h, body = get("/api/usage/install.ps1", host="nbh.tail.ts.net")
+    code, h, body = get("/api/usage/tray.ps1", host="srv.tail.ts.net")
+    check("the owner gets the tray script, written for this board, as a download", code == 200 and b"$Board = 'https://srv.tail.ts.net'" in body and "attachment" in h.get("Content-Disposition", ""))
+    code, h, body = get("/api/usage/install.ps1", host="srv.tail.ts.net")
     check("0.54.0: the PowerShell tray installer is retired (410, no script, no irm|iex)", code == 410 and b"iex" not in body and b"Claude Control for Windows" in body)
     code, _h, _b = get("/api/usage/tray.ps1", host="evil host")
     check("a malformed Host gets no script", code == 400)
-    code, _h, _b = get("/api/usage/nope", host="nbh.tail.ts.net")
+    code, _h, _b = get("/api/usage/nope", host="srv.tail.ts.net")
     check("an unknown usage route is 404", code == 404)
     with open(os.environ["BOARD_CONTROL_AUDIT"]) as f:
         audit = f.read()

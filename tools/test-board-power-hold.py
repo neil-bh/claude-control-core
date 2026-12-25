@@ -7,7 +7,7 @@ fails = 0
 def check(name, cond, extra=""):
     global fails
     print(("  PASS " if cond else "  FAIL ") + name + (f"  ({extra})" if extra and not cond else "")); fails += 0 if cond else 1
-d = tempfile.mkdtemp(prefix="power-"); os.environ["DELL_POWER_DIR"] = d
+d = tempfile.mkdtemp(prefix="power-"); os.environ["BOARD_POWER_DIR"] = d
 open(os.path.join(d, "status"), "w").write("awake|in use|0|0|1800|0|0|%d\n" % time.time())
 check("no hold files: no hold", bs.power()["hold"] is False)
 os.makedirs(os.path.join(d, "holds")); now = int(time.time())

@@ -887,7 +887,7 @@ def limits():
 
 def power():
     """server power state from the snapshot autosleepd publishes world-readable in /run (no sudo needed)."""
-    d = os.environ.get("DELL_POWER_DIR") or "/run/server-autosleep"
+    d = os.environ.get("BOARD_POWER_DIR") or "/run/server-autosleep"
     out = {}
     # Holds are one file per owner in holds/<owner> (content: expiry epoch, 0 = none) since 23 Dec 2026; the old single
     # file keepawake is still honoured. Any live hold counts; "until" is the latest expiry, or None if one never expires.
