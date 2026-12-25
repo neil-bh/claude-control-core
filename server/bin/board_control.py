@@ -33,7 +33,7 @@ ID_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 PROFILE_ORDER = ("python", "web", "game", "game", "flutter", "ops-config", "docs")
 # The project template lives in its own project (19 Nov 2026 split): profiles, PROJECT_FILES_VERSION and the
 # baseline-check fallback are read from it, never from this repo.
-TEMPLATE_DIR = os.path.realpath(os.environ.get("BOARD_TEMPLATE_DIR") or os.path.expanduser("~/projects/new-project-template"))
+TEMPLATE_DIR = os.path.realpath(os.environ.get("BOARD_TEMPLATE_DIR") or os.path.expanduser("~/.local/share/claude-control/template"))
 
 
 def profiles():

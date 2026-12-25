@@ -96,7 +96,7 @@ check("flow: History shows the spoken prompt without the instruction, marked spo
 _ad = os.path.join(tmp, "act")
 _proj = os.path.join(tmp, "flowproj")
 os.makedirs(_proj, exist_ok=True)
-subprocess.run([os.path.join(os.environ.get("BOARD_TEMPLATE_DIR") or os.path.expanduser("~/projects/new-project-template"), "plugin", "hooks", "activity-log")], input=json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "ffff0001", "prompt": "Run the tests" + SUF}),
+subprocess.run([os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "activity-log")], input=json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "ffff0001", "prompt": "Run the tests" + SUF}),
                text=True, env=dict(os.environ, CLAUDE_ACTIVITY_DIR=_ad, CLAUDE_PROJECT_DIR=_proj, BASELINE_PING="0"), capture_output=True, timeout=20)
 _acts = "".join(open(os.path.join(_ad, f)).read() for f in os.listdir(_ad)) if os.path.isdir(_ad) else ""
 check("flow: the board's request line is the words said, not the instruction", '"what": "Run the tests"' in _acts or '"what":"Run the tests"' in _acts, _acts[-300:])

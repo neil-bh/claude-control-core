@@ -14,7 +14,7 @@
 # must disappear.
 set -uo pipefail
 tmpl="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"   # this repo (claude-control); the name is kept from the template's selftest
-TEMPLATE="$(readlink -f "${BOARD_TEMPLATE_DIR:-$HOME/projects/new-project-template}")"
+TEMPLATE="$(readlink -f "${BOARD_TEMPLATE_DIR:-$HOME/.local/share/claude-control/template}")"
 [ -x "$TEMPLATE/plugin/hooks/activity-log" ] && [ -x "$TEMPLATE/tools/new-from-template" ] || {
   echo "selftest-board: the project template is not at $TEMPLATE (set BOARD_TEMPLATE_DIR)" >&2; exit 2; }
 work="$(mktemp -d "${TMPDIR:-/tmp}/board-selftest.XXXXXX")"

@@ -71,7 +71,7 @@ must supply an equivalent that writes this format, or run with only the registry
 | input | need | when missing | setting |
 |---|---|---|---|
 | **`projid`** (maps a folder to a project id and lists group children) | optional | the folder's basename is the id; groups need it | on PATH |
-| **Template folder** (`profiles/<name>/profile.json`, `PROJECT_FILES_VERSION`, `tools/baseline-check`) | optional: New-project sheet profiles, the "baseline" badge and its gaps list | the New project sheet has no profile list, no badge | `BOARD_TEMPLATE_DIR` (default `~/projects/new-project-template`) |
+| **Template folder** (`profiles/<name>/profile.json`, `PROJECT_FILES_VERSION`, `tools/baseline-check`) | optional: New-project sheet profiles, the "baseline" badge and its gaps list | the New project sheet has no profile list, no badge | `BOARD_TEMPLATE_DIR` (default `~/.local/share/claude-control/template`) |
 | **`claude-session`** (`ensure`) | optional: opening a closed project, a new terminal panel | those actions answer "claude-session is not installed" | on PATH, or `$HOME/.local/bin/claude-session` |
 | **`handoff`** command and `~/projects/_handoff/*.md` (lines starting `- [YYYY-MM-DD HH:MM]`) | optional: the pending-notes counts, Ask's cross-project message | no counts, Ask cannot hand off | `HANDOFF_DIR` |
 | **`progress` files** `~/.claude/progress/<tmux-session>.txt` (first line `t|kind|eta|step|text`) | optional: the ETA/step on a session row (ignored when over 120 min old) | no progress text | `PROGRESS_DIR` |
