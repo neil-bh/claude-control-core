@@ -1,14 +1,35 @@
 version: 2
+# One grouped pull request per ecosystem, monthly. Major Android/Gradle/Kotlin jumps are done by hand
+# (they change the toolchain); everything else comes grouped for review.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
   - package-ecosystem: gomod
     directory: /windows
     schedule:
       interval: monthly
+    groups:
+      go-modules:
+        patterns: ["*"]
   - package-ecosystem: gradle
     directory: /android-auto
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      android:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
