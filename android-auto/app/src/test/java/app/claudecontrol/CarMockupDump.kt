@@ -106,7 +106,7 @@ class CarMockupDump {
         for (t in listOf("working", "all", "ask")) { pick(root, t); save("sessions-$t", root) }
         save("session-permission", start(SessionScreen(car, h.deps, "home-assistant")))
         save("session-question", start(SessionScreen(car, h.deps, "my-game--visual")))
-        save("session-working", start(SessionScreen(car, h.deps, "family-game-night")))
+        save("session-working", start(SessionScreen(car, h.deps, "demo-project")))
         save("session-idle", start(SessionScreen(car, h.deps, "my-app")))
         // offline, with and without a cache
         h.store.set(SessionStore.View(demoSnapshot(), "Can't reach the server: is Tailscale on?", false))

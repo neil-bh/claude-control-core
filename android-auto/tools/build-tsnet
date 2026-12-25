@@ -5,13 +5,13 @@
 #   android-auto/tools/build-tsnet --emulator arm64 and x86_64 (to try it on the server's emulator)
 #   android-auto/tools/build-tsnet --test     Go vet and unit tests only
 #
-# Needs Go (GO overrides; the default is the isolated toolchain the Windows app is built with, read only) and
-# the Android NDK. gomobile and the caches are this tool's own, on /data.
+# Needs Go (on PATH, or GO=/path/to/go) and the Android NDK (ANDROID_HOME/ndk/<version>, or ANDROID_NDK_HOME).
+# gomobile and the Go caches live under CC_ANDROID_GO (default ~/.cache/claude-control-android-go).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-GO="${GO:-$(command -v go || echo "$HOME/projects/game-dev-lab/toolchains/isolated/tunnel-monitor-go/go-install/bin/go")}"
-[ -x "$GO" ] || { echo "build-tsnet: no Go toolchain (set GO=/path/to/go)" >&2; exit 1; }
-cache="${CC_ANDROID_GO:-/data/dev/claude-control-android-go}"
+GO="${GO:-$(command -v go || true)}"
+[ -n "$GO" ] && [ -x "$GO" ] || { echo "build-tsnet: no Go toolchain (set GO=/path/to/go)" >&2; exit 1; }
+cache="${CC_ANDROID_GO:-$HOME/.cache/claude-control-android-go}"
 export GOPATH="$cache/path" GOMODCACHE="$cache/mod" GOCACHE="$cache/build" GOTOOLCHAIN=auto
 export PATH="$(dirname "$GO"):$GOPATH/bin:$PATH"
 cd "$HERE/tsnet"
@@ -20,8 +20,8 @@ if [ "${1:-}" = "--test" ]; then
 fi
 target=android/arm64
 [ "${1:-}" = "--emulator" ] && target=android/arm64,android/amd64
-export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
-ndk="${ANDROID_NDK_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* /data/dev/android-sdk/ndk/* 2>/dev/null | sort -V | tail -1 || true)}"
+export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+ndk="${ANDROID_NDK_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1 || true)}"
 [ -d "$ndk" ] || { echo "build-tsnet: no Android NDK (set ANDROID_NDK_HOME)" >&2; exit 1; }
 export ANDROID_NDK_HOME="$ndk"
 version="$("$GO" list -m -f '{{.Version}}' golang.org/x/mobile)"

@@ -46,7 +46,11 @@ class PhoneChromeTest {
 
     private fun offer(v: String, ext: String = "apk") = AppReleases.Offer(v, null, "https://github.com/owner/app-releases/releases/download/x-v$v/X-$v.$ext", "ab".repeat(32), 10, AppReleases.FROM_GITHUB)
 
+    private val savedFeed = AppReleases.feed
+    @org.junit.After fun restoreFeed() { AppReleases.feed = savedFeed }
+
     @Before fun fakes() {
+        AppReleases.feed = "https://github.com/owner/app-releases/raw/main/apps" // a feed is set for these tests; the default is none
         BoardActivity.apiFor = { FakeApi() }
         AppsActivity.platform = Family.Platform.ANDROID
         AppsActivity.installed = { c, a -> if (a.self) "1.1.0" else null }
@@ -140,7 +144,7 @@ class PhoneChromeTest {
         assertEquals("Claude Control", names.first())
         for (a in Family.APPS) {
             val onAndroid = Family.state(a, Family.Platform.ANDROID, true, "9.0.0", null)
-            if (a.key in listOf("windows", "tunnel", "rbv")) assertEquals(a.name, Family.State.NOT_HERE, onAndroid)
+            if (a.key in listOf("windows")) assertEquals(a.name, Family.State.NOT_HERE, onAndroid)
             else assertEquals(a.name, Family.State.INSTALL, onAndroid)
         }
         assertEquals(Family.State.NOT_HERE, Family.state(Family.APPS.first { it.key == "claude_control" }, Family.Platform.WINDOWS, true, "9.0.0", null))
@@ -164,15 +168,15 @@ class PhoneChromeTest {
         assertEquals("1.2.0", l.offer?.version)
         // nothing published, and a latest.json for another app is refused in words
         assertNull(Family.latest(me) { null }.offer)
-        val wrong = Family.latest(me) { u -> if (u.contains("/claude-control-android/")) latestJson("tunnel-control", "9.0.0") else null }
+        val wrong = Family.latest(me) { u -> if (u.contains("/claude-control-android/")) latestJson("some-other-app", "9.0.0") else null }
         assertNull(wrong.offer)
         assertTrue(wrong.why, wrong.why!!.contains("another app"))
         // a Windows app's exe is accepted for it, and an APK is not
-        val tunnel = Family.APPS.first { it.key == "tunnel" }
-        val exe = JSONObject(latestJson("tunnel-control", "1.8.0")).put("asset", "TunnelControl-1.8.0.exe")
-            .put("url", "https://github.com/owner/app-releases/releases/download/tunnel-control-v1.8.0/TunnelControl-1.8.0.exe").toString()
+        val tunnel = Family.APPS.first { it.key == "windows" }
+        val exe = JSONObject(latestJson("claude-control-windows", "1.8.0")).put("asset", "ClaudeControl-1.8.0.exe")
+            .put("url", "https://github.com/owner/app-releases/releases/download/claude-control-windows-v1.8.0/ClaudeControl-1.8.0.exe").toString()
         assertEquals("1.8.0", Family.latest(tunnel) { exe }.offer?.version)
-        assertNull(Family.latest(tunnel) { latestJson("tunnel-control", "1.8.0") }.offer)
+        assertNull(Family.latest(tunnel) { latestJson("claude-control-windows", "1.8.0") }.offer)
     }
 
     @Test fun theUpdaterAsksEveryIdAndTakesTheHighestVersion() = runBlocking {
@@ -207,8 +211,8 @@ class PhoneChromeTest {
         val t = texts(a)
         assertTrue(t, t.contains("Current version: 1.1.0") && t.contains("Latest version: 1.2.0"))
         assertFalse(t, t.contains("Family Game Night"))
-        for (n in listOf("Claude Control for Windows", "Tunnel Control", "RBV Control")) assertTrue(t, t.contains(n))
-        assertEquals(3, Regex("Not for this device").findAll(t).count())
+        for (n in listOf("Claude Control for Windows")) assertTrue(t, t.contains(n))
+        assertEquals(1, Regex("Not for this device").findAll(t).count())
         assertFalse(t, t.contains("CC Companion"))
         // What's new reads the app's changelog
         val buttons = allViews(a.window.decorView).filterIsInstance<Button>()
@@ -265,7 +269,7 @@ class PhoneChromeTest {
             val back = all.first { it.contentDescription == a.getString(app.claudecontrol.R.string.back) }
             assertTrue(back.layoutParams.width >= 48 * dp - 1 && back.layoutParams.height >= 48 * dp - 1)
             // N/A cards say so to a screen reader; the decorative icon tile is hidden from it
-            assertEquals(3, all.count { (it.contentDescription ?: "").toString().endsWith("not available on Android") })
+            assertEquals(1, all.count { (it.contentDescription ?: "").toString().endsWith("not available on Android") })
             assertTrue(all.filterIsInstance<TextView>().any { it.text == "C" && it.importantForAccessibility == View.IMPORTANT_FOR_ACCESSIBILITY_NO })
             // What's new expands, announces its state and collapses again
             val notes = all.filterIsInstance<Button>().first { it.text == "Details" }
@@ -297,8 +301,8 @@ class PhoneChromeTest {
             override suspend fun notes(a: Family.App) = emptyList<Family.Entry>()
         } }
         val a = Robolectric.buildActivity(AppsActivity::class.java).setup().get()
-        waitFor { texts(a).contains("Could not reach app-releases") }
-        assertTrue(texts(a), texts(a).contains("Could not reach app-releases"))
+        waitFor { texts(a).contains("Could not reach the update feed") }
+        assertTrue(texts(a), texts(a).contains("Could not reach the update feed"))
     }
 
     @Test fun settingsLeadsToTheAppsScreen() {

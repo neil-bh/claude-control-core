@@ -66,8 +66,8 @@
     <string name="apps_expanded">Expanded</string>
     <string name="apps_downloading_pct">Downloading %1$d%%</string>
     <string name="apps_no_notes">No release notes published.</string>
-    <string name="apps_offline">Could not reach app-releases on GitHub. Check the connection, then pull down to try again.</string>
-    <string name="apps_none_published">Nothing is published on app-releases yet.</string>
+    <string name="apps_offline">Could not reach the update feed on GitHub. Check the connection, then pull down to try again.</string>
+    <string name="apps_none_published">Nothing is published on the update feed yet.</string>
     <string name="apps_allow_install">First allow Claude Control to install apps (Android asks once, on the screen that opens now), then tap again.</string>
     <string name="apps_downloading">Downloading %1$s %2$s …</string>
     <string name="apps_downloaded">Downloaded %1$s %2$s and checked its SHA-256. Android will ask you to confirm.</string>

@@ -85,7 +85,7 @@ class CarLinesTest {
         assertEquals("Step 3/5 · ~18 min left", CarLines.workingClock(f, snap.now))
         assertEquals("verify-offline on the release candidate", CarLines.doingLine(f))
         // no progress line: time in state, and the tool/task for the words; never over 40 characters
-        val g = s("family-game-night")
+        val g = s("demo-project")
         assertEquals("", CarLines.left(g, snap.now))
         assertTrue(CarLines.workingClock(g, snap.now).let { it.startsWith("Working") || it.startsWith("Just") })
         assertTrue(CarLines.doingLine(f.copy(progress = f.progress!!.copy(text = "x".repeat(90)))).length <= 40)
@@ -121,12 +121,12 @@ class CarLinesTest {
         // what the old word list let through (re-score 19 Nov) and other things not on the list
         for (bad in listOf("git checkout -- .", "git restore .", "mv a b", "echo x > CLAUDE.md", "sed -i s/a/b/ f", "git branch -D main",
             "curl -X POST http://x", "gh pr merge 3", "git status; ls", "ls && ls", "cat a | tee b", "git add .", "git branch -d x",
-            "touch ~/x", "touch /home/user/x", "find . -delete", "find . -exec ls {}", "ls $(pwd)", "ls `pwd`", "ls *", "cat ../x",
+            "touch ~/x", "touch /usr/user/x", "find . -delete", "find . -exec ls {}", "ls $(pwd)", "ls `pwd`", "ls *", "cat ../x",
             "git log \u21b5 --since=x", "echo aaa\u2026", "python3 script.py", "npm run build", "tools/check; rm x",
             // found by the independent re-score: allowed commands carrying harmful options or paths
             "pytest --basetemp=server", "rg --pre bash x tools", "git diff --output=CLAUDE.md", "git log -p --output=x", "find . -fls F", "find . -fprintf F x",
             "tree -o F", "git remote prune origin", "git remote rename origin old", "git branch wip", "git branch -u origin/main",
-            "cat /home/user/.config/gh/hosts.yml", "cat /home/user/.netrc", "cat .netrc", "tools/check", "pytest", "echo hi", "grep -r x .", "ls /etc", "cat /etc/passwd",
+            "cat /usr/user/.config/gh/hosts.yml", "cat /usr/user/.netrc", "cat .netrc", "tools/check", "pytest", "echo hi", "grep -r x .", "ls /etc", "cat /etc/passwd",
             "git -C /tmp status", "ls -R", "head -c 99999999 x"))
             assertFalse(bad, CarLines.approval(x.copy(command = bad)).ok)
         assertFalse(CarLines.approval(x.copy(command = "a".repeat(170))).ok)

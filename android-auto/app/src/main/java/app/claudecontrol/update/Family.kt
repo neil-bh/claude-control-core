@@ -13,22 +13,20 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * The Claude Control family as app-releases lists it, for the Apps screen: which apps there are, which of them
+ * The Claude Control family as the update feed lists it, for the Apps screen: which apps there are, which of them
  * can run on THIS platform (the others are "N/A here", never offered), and their latest published versions, read from
  * each app's raw latest.json. The platform is a parameter, so the table is tested for Android and Windows alike.
  */
 object Family {
     enum class Platform { ANDROID, WINDOWS }
 
-    /** [ids]: the app-releases ids it may be published under, first one preferred (the Android app is renamed from
+    /** [ids]: the update feed ids it may be published under, first one preferred (the Android app is renamed from
      *  cc-companion, so more than one is tried and the highest version wins). [exts]: the file kinds it ships as. */
     data class App(val key: String, val name: String, val about: String, val ids: List<String>, val platform: Platform, val exts: List<String>, val self: Boolean = false)
 
     val APPS = listOf(
         App("claude_control", "Claude Control", "This app: Claude Control, alerts, usage and the car.", AppReleases.APP_IDS, Platform.ANDROID, listOf(".apk"), self = true),
         App("windows", "Claude Control for Windows", "Claude Control in its own window, usage in the tray.", listOf("claude-control-windows"), Platform.WINDOWS, listOf(".exe")),
-        App("tunnel", "Tunnel Control", "SSH forwards for Rojo, Studio and MCP.", listOf("tunnel-control"), Platform.WINDOWS, listOf(".exe")),
-        App("rbv", "RBV Control", "Remote Browser View: lets Claude see your browser.", listOf("rbv-control"), Platform.WINDOWS, listOf(".exe")),
     )
 
     /** Apps that run on [here] first, the rest (N/A here) after; order inside each kept. */
@@ -39,7 +37,7 @@ object Family {
     enum class State { NOT_HERE, UNKNOWN, NOT_PUBLISHED, UP_TO_DATE, UPDATE, INSTALL }
 
     /** What to show for [a]: [latest] the newest published version (null: none), [installed] the version on this
-     *  device (null: not installed or not known), [asked] whether app-releases has been asked yet. */
+     *  device (null: not installed or not known), [asked] whether the update feed has been asked yet. */
     fun state(a: App, here: Platform, asked: Boolean, latest: String?, installed: String?): State = when {
         !runsHere(a, here) -> State.NOT_HERE
         !asked -> State.UNKNOWN
@@ -54,6 +52,7 @@ object Family {
 
     /** The newest version published for [a] under any of its ids; [fetch] gets a URL's text (null: not there). */
     fun latest(a: App, fetch: (String) -> String?): Latest {
+        if (!AppReleases.enabled) return Latest(null, AppReleases.NO_FEED)
         var best: AppReleases.Offer? = null
         var problem: String? = null
         for (id in a.ids) {
@@ -89,7 +88,7 @@ interface FamilyFeed {
     suspend fun notes(a: Family.App): List<Family.Entry>
 }
 
-/** Reads app-releases' small text files (3 s each, in parallel). */
+/** Reads the update feed's small text files (3 s each, in parallel). */
 class FamilySource(http: OkHttpClient) : FamilyFeed {
     private val quick = http.newBuilder().callTimeout(3, TimeUnit.SECONDS).build()
 
@@ -107,12 +106,13 @@ class FamilySource(http: OkHttpClient) : FamilyFeed {
             async(Dispatchers.IO) {
                 var reached = false
                 val l = Family.latest(a) { u -> probe(u).let { (ok, body) -> if (ok) reached = true; body } }
-                a.key to (if (reached) l else l.copy(unreachable = true))
+                a.key to (if (reached || !AppReleases.enabled) l else l.copy(unreachable = true))
             }
         }.awaitAll().toMap()
     }
 
     override suspend fun notes(a: Family.App): List<Family.Entry> = withContext(Dispatchers.IO) {
+        if (!AppReleases.enabled) return@withContext emptyList()
         for (id in a.ids) get(Family.changelogUrl(id))?.let { j -> Family.changelog(j).takeIf { it.isNotEmpty() }?.let { return@withContext it } }
         emptyList()
     }

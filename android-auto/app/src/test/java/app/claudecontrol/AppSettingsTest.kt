@@ -94,7 +94,7 @@ class AppSettingsTest {
 
     @Test fun boardAddressesAreValidated() {
         assertEquals("https://my-dell.example.ts.net/", AppSettings.checkBoardUrl("my-dell.example.ts.net"))
-        assertEquals("https://my-dell.example.ts.net/", AppSettings.checkBoardUrl(" https://My-server.example.ts.net "))
+        assertEquals("https://my-server.example.ts.net/", AppSettings.checkBoardUrl(" https://My-server.example.ts.net "))
         assertNull(AppSettings.checkBoardUrl("http://192.168.1.5:8787")) // 1.7.0: no cleartext at all
         assertNull(AppSettings.checkBoardUrl("http://10.0.2.2:8788/"))
         for (bad in listOf("", "http://evil.example.com", "ftp://x.example.com", "javascript:alert(1)", "https://user:pw@x.example.com/", "https://x.example.com/path",

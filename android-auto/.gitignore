@@ -5,5 +5,15 @@ local.properties
 *.iml
 .idea/
 
+# Signing material: never committed (point CC_KEYSTORE_PROPERTIES at a properties file kept elsewhere)
+*.jks
+*.keystore
+*.p12
+keystore.properties
+*.pem
+
 # Built by tools/build-tsnet (tsnet/)
 app/libs/tailnet.aar
+app/libs/*.jar
+*.apk
+*.aab

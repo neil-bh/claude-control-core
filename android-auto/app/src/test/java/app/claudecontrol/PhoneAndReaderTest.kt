@@ -110,7 +110,7 @@ class PhoneAndReaderTest {
     }
 
     @Test fun aBadAnswerFromGitHubStopsTheUpdateAndTheBoardIsNotUsedQuietly() {
-        releases.check = app.claudecontrol.update.AppReleases.Check.Bad("GitHub's latest.json names a download outside app-releases")
+        releases.check = app.claudecontrol.update.AppReleases.Check.Bad("GitHub's latest.json names a download outside the update feed")
         fake.companionInfo = fake.companionInfo!!.copy(latestVersion = "9.0.0", latestCode = 900, apkSize = 4321)
         val a = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
         waitFor { text(a).contains("Updates from GitHub are stopped") }

@@ -25,7 +25,7 @@ class SetupLinkTest {
     }
 
     @Test fun caseATrailingSlashAndThePortAreTidied() {
-        assertEquals("https://dell.example.ts.net/", ok("CCCC://SETUP?board=HTTPS://server.Example.ts.net/").url)
+        assertEquals("https://server.example.ts.net/", ok("CCCC://SETUP?board=HTTPS://server.Example.ts.net/").url)
         assertEquals("https://dell.example.ts.net/", ok("cccc://setup?board=https://dell.example.ts.net:443").url)
         assertEquals("https://dell.example.ts.net:8443/", ok("cccc://setup?board=https://dell.example.ts.net:8443/").url)
         assertEquals("https://dell.example.ts.net/", ok("cccc://setup?x=1&board=https://dell.example.ts.net&y=2").url)
@@ -47,7 +47,7 @@ class SetupLinkTest {
     }
 
     @Test fun aTailscaleAddressOnSomeoneElsesNetworkIsFlaggedToo() {
-        val mine = "https://my-server.example.ts.net/"
+        val mine = "https://my-server.tail1.ts.net/"
         val w = ok("cccc://setup?board=https://board.tail99zz99.ts.net").words(mine)
         assertTrue(w, w.contains("different Tailscale network (tail99zz99.ts.net)") && w.contains("(tail1.ts.net)"))
         assertFalse(ok("cccc://setup?board=https://other-box.tail1.ts.net").words(mine).contains("Careful"))

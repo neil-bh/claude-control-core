@@ -33,11 +33,11 @@ import app.claudecontrol.api.HttpBoardApi
 import java.io.File
 
 /**
- * The Claude Control family on this phone: every app in app-releases, what runs here and what does not.
- * Tunnel Control, RBV Control and Claude Control for Windows are Windows apps, so on Android each says "N/A on
+ * The Claude Control family on this phone: every app in the update feed, what runs here and what does not.
+ * Claude Control for Windows is a Windows app, so on Android it says "N/A on
  * Android" and offers nothing; Claude Control (this app) can be installed or updated here, from
  * the newest published build, checked (size and SHA-256) before Android is asked to install it. Each app has a
- * "What's new" that reads its changelog from app-releases.
+ * "What's new" that reads its changelog from the update feed.
  */
 class AppsActivity : ComponentActivity() {
     private lateinit var list: LinearLayout
@@ -129,7 +129,7 @@ class AppsActivity : ComponentActivity() {
         var skeleton: View? = null
         var progress: ProgressBar? = null
         if (here) {
-            // a quiet pulsing placeholder until app-releases answers (opacity only; still when animations are off)
+            // a quiet pulsing placeholder until the update feed answers (opacity only; still when animations are off)
             version.visibility = View.GONE
             skeleton = skeleton(a)
             c.addView(skeleton)
@@ -177,6 +177,7 @@ class AppsActivity : ComponentActivity() {
             for ((key, r) in rows) draw(r, got)
             stopShimmer()
             status.text = when {
+                !app.claudecontrol.update.AppReleases.enabled -> app.claudecontrol.update.AppReleases.NO_FEED + "."
                 got == null || got.values.all { it.unreachable } -> getString(R.string.apps_offline)
                 got.values.all { it.offer == null } -> getString(R.string.apps_none_published)
                 else -> ""
@@ -334,7 +335,7 @@ class AppsActivity : ComponentActivity() {
         var platform: Family.Platform = Family.Platform.ANDROID
         private val platformName get() = if (platform == Family.Platform.ANDROID) "Android" else "Windows"
 
-        /** Where the family's versions come from (app-releases on GitHub). Tests put a fake here: never GitHub. */
+        /** Where the family's versions come from (the update feed on GitHub). Tests put a fake here: never GitHub. */
         @androidx.annotation.VisibleForTesting
         var feedFor: () -> FamilyFeed = { FamilySource(HttpBoardApi.defaultClient()) }
         private fun feed() = feedFor()

@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import app.claudecontrol.BuildConfig
 import app.claudecontrol.CompanionInfo
 import app.claudecontrol.Compat
 import java.io.File
@@ -16,12 +17,15 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /**
- * Updates from app-releases on GitHub (one public repo every app checks and updates from;
- * the contract is that repo's docs/RELEASES.md), with the board on the server as the fallback it always was:
+ * Updates from a GitHub update feed ([BuildConfig.FEED_URL], set at build time with -PfeedUrl=; EMPTY by default, so a
+ * build made from source never replaces itself with someone else's build), with the board on the server as the
+ * fallback it always was. With no feed configured the GitHub check is skipped and says so. The feed is either one
+ * latest.json URL, or a base URL holding <id>/latest.json (and <id>/CHANGELOG.json) for each app; its releases
+ * repo is read from the github.com / raw.githubusercontent.com address:
  *
- *   GET https://raw.githubusercontent.com/owner/app-releases/main/apps/cc-companion/latest.json
+ *   GET <feed>/<id>/latest.json   (or the one latest.json URL)
  *       {app, version, tag, asset, url, sha256, size, date, notes_title, min_os?}
- *   GET <url>  (https://github.com/owner/app-releases/releases/download/<tag>/<asset>; GitHub redirects to its storage)
+ *   GET <url>  (https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>; GitHub redirects to its storage)
  *
  * The board is asked only when GitHub cannot be reached or has nothing published; a GitHub answer that is there but
  * wrong stops the update and says so. Whichever source, the APK is written to the app's cache while its SHA-256 is
@@ -32,12 +36,20 @@ object AppReleases {
     /** The id this app was first published under ("CC Companion"; on GitHub). */
     const val APP_ID = "cc-companion"
     /** the ids this app may be published under, newest name first. The Android app is "Claude Control" now;
-     *  app-releases may rename the entry, so every one is asked and the highest version wins (see [Updater.check]). */
+     *  the feed may rename the entry, so every one is asked and the highest version wins (see [Updater.check]). */
     val APP_IDS = listOf("claude-control-android", "claude-control", APP_ID)
-    const val RAW = "https://raw.githubusercontent.com/owner/app-releases/main/apps/"
-    fun latestUrlFor(id: String) = "$RAW$id/latest.json"
-    const val LATEST_URL = "https://raw.githubusercontent.com/owner/app-releases/main/apps/$APP_ID/latest.json"
-    const val DOWNLOADS = "https://github.com/owner/app-releases/releases/download/"
+    /** BuildConfig.FEED_URL; "" = no feed. A var so tests can switch one on. */
+    @JvmStatic var feed: String = BuildConfig.FEED_URL.trim()
+    val enabled: Boolean get() = feed.isNotEmpty()
+    const val NO_FEED = "No update feed is configured for this build"
+    private val single get() = feed.substringBefore('?').endsWith(".json")
+    /** The folder holding <id>/latest.json and <id>/CHANGELOG.json (or the folder of the one latest.json). */
+    val RAW: String get() = if (!enabled) "" else if (single) feed.substringBeforeLast('/') + "/" else feed.trimEnd('/') + "/"
+    fun latestUrlFor(id: String) = if (!enabled) "" else if (single) feed else "$RAW$id/latest.json"
+    val LATEST_URL: String get() = latestUrlFor(APP_ID)
+    /** Where GitHub serves this feed's release assets, read from the feed's own github address ("" when it is not one). */
+    val DOWNLOADS: String get() = Regex("^https://(?:github\\.com|raw\\.githubusercontent\\.com)/([^/]+)/([^/]+)").find(feed)
+        ?.let { "https://github.com/${it.groupValues[1]}/${it.groupValues[2]}/releases/download/" } ?: ""
     const val MAX_SIZE = 200L * 1048576
 
     private val VER = Regex("^\\d{1,9}(\\.\\d{1,6}){0,3}$")
@@ -71,7 +83,7 @@ object AppReleases {
         require(size in 1..MAX_SIZE) { "GitHub's latest.json: the size is not believable" }
         require(PLAIN.matches(tag) && PLAIN.matches(asset) && !(tag + asset).contains("..")) { "GitHub's latest.json: the tag or file name is not plain" }
         require(exts.any { asset.endsWith(it) }) { "GitHub's latest.json names a file that is not " + (if (exts == listOf(".apk")) "an APK" else "the kind this app expects") }
-        require(url == "$downloads$tag/$asset") { "GitHub's latest.json names a download outside app-releases" }
+        require(url == "$downloads$tag/$asset") { "GitHub's latest.json names a download outside the update feed" }
         return Offer(ver, null, url, sha, size, FROM_GITHUB, o.optString("notes_title").ifBlank { null }?.take(200))
     }
 
@@ -135,6 +147,7 @@ class Updater(
 
     /** Every place this app may be published, the highest version winning; a bad answer only matters when there is no good one. */
     override suspend fun check(): AppReleases.Check {
+        if (latestUrl.isEmpty()) return AppReleases.Check.Unavailable(AppReleases.NO_FEED)
         // in parallel: each has its own 3 s call timeout, so the whole check is still 3 s, not 3 s per id
         val all = coroutineScope { (listOf(latestUrl) + alsoTry).map { async { checkOne(it) } }.awaitAll() }
         val found = all.filterIsInstance<AppReleases.Check.Found>()
@@ -165,7 +178,7 @@ class Updater(
 
     /** Downloads [o] into [dir] (one file, replaced each time) and returns it only if its size and SHA-256 match. */
     override suspend fun download(o: AppReleases.Offer, dir: File, progress: (Long) -> Unit): File = withContext(Dispatchers.IO) {
-        if (o.from == AppReleases.FROM_GITHUB && !o.url.startsWith(downloads)) throw UpdateError("That download is not from app-releases.")
+        if (o.from == AppReleases.FROM_GITHUB && !o.url.startsWith(downloads)) throw UpdateError("That download is not from the update feed.")
         dir.mkdirs()
         val out = File(dir, "update.apk")
         out.delete()

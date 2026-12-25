@@ -9,6 +9,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import app.claudecontrol.update.Family
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -27,8 +28,32 @@ class AppReleasesTest {
     private lateinit var server: MockWebServer
     private val apk = ByteArray(5000) { (it * 7).toByte() }.also { it[0] = 'P'.code.toByte(); it[1] = 'K'.code.toByte() }
 
-    @Before fun up() { server = MockWebServer(); server.start() }
-    @After fun down() { server.shutdown() }
+    private val savedFeed = AppReleases.feed
+    @Before fun up() { server = MockWebServer(); server.start(); AppReleases.feed = "https://github.com/owner/app-releases/raw/main/apps" }
+    @After fun down() { server.shutdown(); AppReleases.feed = savedFeed }
+
+    @Test fun withNoFeedConfiguredTheGitHubCheckIsSkippedAndSaysSo() = runBlocking {
+        AppReleases.feed = ""
+        assertFalse(AppReleases.enabled)
+        val r = Updater(OkHttpClient()).check()
+        assertTrue(r is Check.Unavailable && r.why == AppReleases.NO_FEED)
+        assertEquals(0, server.requestCount)
+        val p = AppReleases.pick(r, null, "https://box.example.ts.net/", "1.0.0", 1)
+        assertNull(p.offer)
+        assertTrue(p.words, p.words.startsWith("No update feed is configured for this build"))
+        assertTrue(Family.latest(Family.APPS.first { it.self }) { error("must not fetch") }.why == AppReleases.NO_FEED)
+    }
+
+    @Test fun aFeedUrlGivesTheLatestJsonAndDownloadAddresses() {
+        AppReleases.feed = "https://github.com/o/r/raw/main/apps/"
+        assertEquals("https://github.com/o/r/raw/main/apps/claude-control/latest.json", AppReleases.latestUrlFor("claude-control"))
+        AppReleases.feed = "https://github.com/o/r/releases/latest/download/latest.json"
+        assertEquals(AppReleases.feed, AppReleases.latestUrlFor("claude-control"))
+        assertEquals("https://github.com/o/r/releases/download/", AppReleases.DOWNLOADS)
+        AppReleases.feed = "https://raw.githubusercontent.com/o/r/main/apps"
+        assertEquals("https://github.com/o/r/releases/download/", AppReleases.DOWNLOADS)
+        assertEquals("https://raw.githubusercontent.com/o/r/main/apps/cc-companion/latest.json", AppReleases.LATEST_URL)
+    }
 
     private fun downloads() = server.url("/releases/download/").toString()
     private fun updater() = Updater(OkHttpClient(), server.url("/apps/cc-companion/latest.json").toString(), downloads())
@@ -70,8 +95,8 @@ class AppReleasesTest {
         try { updater().download(o, dir); fail("an oversized download was accepted") } catch (e: UpdateError) {
             assertTrue(e.message!!, e.message!!.contains("larger than it said"))
         }
-        try { updater().download(o.copy(url = "https://example.com/x.apk"), dir); fail("a URL outside app-releases was fetched") } catch (e: UpdateError) {
-            assertTrue(e.message!!.contains("not from app-releases"))
+        try { updater().download(o.copy(url = "https://example.com/x.apk"), dir); fail("a URL outside the update feed was fetched") } catch (e: UpdateError) {
+            assertTrue(e.message!!.contains("not from the update feed"))
         }
     }
 
@@ -86,7 +111,7 @@ class AppReleasesTest {
 
     @Test fun aWrongAnswerIsBadNotUnavailable() = runBlocking {
         for (mod in listOf<(JSONObject) -> Unit>(
-            { it.put("app", "tunnel-control") },
+            { it.put("app", "some-other-app") },
             { it.put("url", "https://evil.example/ClaudeControlCompanion-0.6.0.apk") },
             { it.put("sha256", "nope") },
             { it.put("version", "0.6.0-beta") },

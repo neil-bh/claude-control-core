@@ -419,7 +419,7 @@ class ScreensTest {
     }
 
     @Test fun workingSessionShowsHowLongAndWhat() {
-        val t = host(start(SessionScreen(car, h.deps, "family-game-night")).onGetTemplate() as PaneTemplate)
+        val t = host(start(SessionScreen(car, h.deps, "demo-project")).onGetTemplate() as PaneTemplate)
         assertTrue(t.text().startsWith("Working · "))
         assertTrue(t.text().contains("\nAdd the daily-reward streak"))
     }

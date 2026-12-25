@@ -230,7 +230,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="family-game-night"
+            android:text="demo-project"
             android:textColor="@color/usage_fg"
             android:textSize="17sp"
             android:textStyle="bold" />

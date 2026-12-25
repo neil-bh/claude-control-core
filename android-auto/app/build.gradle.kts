@@ -1,14 +1,28 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// Build-time settings: -P<name>=... on the command line, or a line in gradle.properties / ~/.gradle/gradle.properties.
+//   appId    the Android application id (default app.claudecontrol; also read from env CC_APP_ID; a debug build adds ".debug")
+//   feedUrl  where this app looks for newer builds (also env CC_FEED_URL): a latest.json URL, or a base URL holding <id>/latest.json. Default: none, so the check is off
+//   keystoreProperties (or env CC_KEYSTORE_PROPERTIES): path to a properties file with storeFile, storePassword,
+//            keyAlias, keyPassword, used to sign release builds. Never committed. Without it, release is unsigned
+//            and debug uses the default debug key.
+val ccAppId: String = (findProperty("appId") as String?) ?: System.getenv("CC_APP_ID") ?: "app.claudecontrol"
+val ccFeedUrl: String = (findProperty("feedUrl") as String?) ?: System.getenv("CC_FEED_URL") ?: ""
+val ccKeystoreProps: Properties? = ((findProperty("keystoreProperties") as String?) ?: System.getenv("CC_KEYSTORE_PROPERTIES"))
+    ?.takeIf { it.isNotBlank() }?.let { path -> Properties().apply { file(path).inputStream().use { load(it) } } }
 
 android {
     namespace = "app.claudecontrol"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.claudecontrol"
+        applicationId = ccAppId
+        buildConfigField("String", "FEED_URL", "\"$ccFeedUrl\"")
         minSdk = 29
         targetSdk = 36
         versionCode = 51
@@ -16,15 +30,28 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    buildFeatures { buildConfig = true }
+
+    signingConfigs {
+        if (ccKeystoreProps != null) create("cc") {
+            storeFile = file(ccKeystoreProps.getProperty("storeFile"))
+            storePassword = ccKeystoreProps.getProperty("storePassword")
+            keyAlias = ccKeystoreProps.getProperty("keyAlias")
+            keyPassword = ccKeystoreProps.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            signingConfigs.findByName("cc")?.let { signingConfig = it } // same key as release when given: the phone updates in place
             // The published APK is this variant (same id + debug key so the phone updates in place): R8 it like release.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         release {
+            signingConfigs.findByName("cc")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

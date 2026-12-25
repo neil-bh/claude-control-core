@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Android 13+: the usage notification and alerts, asked for only when one of them is switched on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- 0.5.0: "Get the update" installs a checked APK from app-releases on GitHub (or the board) itself. -->
+    <!-- 0.5.0: "Get the update" installs a checked APK from the update feed on GitHub (or the board) itself. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- 1.6.1: without this BiometricManager.canAuthenticate() throws SecurityException, so the phone looked as if it had no fingerprint. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
@@ -100,7 +100,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 1.2.0: the Claude Control family from app-releases (what runs here, what is N/A, updates). From Settings
+        <!-- 1.2.0: the Claude Control family from the update feed (what runs here, what is N/A, updates). From Settings
              and the page's ClaudeControlAndroid.openApps(). -->
         <activity
             android:name=".phone.AppsActivity"

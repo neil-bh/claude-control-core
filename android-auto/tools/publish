@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# publish: put an APK where the board serves it to its owner (Claude Control's "Android app" sheet).
+#
+#   tools/publish                    build the debug APK (./gradlew assembleDebug) and publish it
+#   tools/publish --apk F --version V [--code N]   publish a ready-made APK instead (no build)
+#
+# Goes to $BOARD_COMPANION_DIR (default ~/.local/share/claude-board/companion): the APK as
+# ClaudeControlCompanion-<version>.apk, companion.json (file, version, version_code, sha256, size, built) and
+# CHANGELOG.json as changelog.json. The build published before is kept as one step back. Extra Gradle options
+# (-PappId=..., -PfeedUrl=...) go after --gradle.
+set -euo pipefail
+here="$(cd "$(dirname "$0")/.." && pwd)"
+dest="${BOARD_COMPANION_DIR:-$HOME/.local/share/claude-board/companion}"
+apk="" ver="" code=""
+gradle_args=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --apk) apk="$2"; shift 2;;
+    --version) ver="$2"; shift 2;;
+    --code) code="$2"; shift 2;;
+    --gradle) shift; gradle_args=("$@"); break;;
+    *) echo "publish: unknown option $1" >&2; exit 2;;
+  esac
+done
+if [ -z "$apk" ]; then
+  (cd "$here" && ./gradlew -q assembleDebug "${gradle_args[@]}")
+  apk="$(ls -t "$here"/app/build/outputs/apk/debug/*.apk | head -1)"
+  ver="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' "$here/app/build.gradle.kts" | head -1)"
+  code="$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' "$here/app/build.gradle.kts" | head -1)"
+fi
+[ -f "$apk" ] && [ -n "$ver" ] || { echo "publish: need an APK and a version" >&2; exit 2; }
+mkdir -p "$dest"
+name="ClaudeControlCompanion-$ver.apk"
+if [ -f "$dest/companion.json" ]; then mkdir -p "$dest/previous"; cp -f "$dest/companion.json" "$dest/previous/" 2>/dev/null || true; fi
+cp -f "$apk" "$dest/$name"
+python3 - "$dest" "$name" "$ver" "${code:-0}" <<'EOF'
+import hashlib, json, os, sys, time
+d, name, ver, code = sys.argv[1:5]
+data = open(os.path.join(d, name), "rb").read()
+json.dump({"file": name, "version": ver, "version_code": int(code), "sha256": hashlib.sha256(data).hexdigest(),
+           "size": len(data), "built": time.strftime("%Y-%m-%d %H:%M")}, open(os.path.join(d, "companion.json"), "w"), indent=1)
+EOF
+[ -f "$here/CHANGELOG.json" ] && cp -f "$here/CHANGELOG.json" "$dest/changelog.json"
+echo "published $name to $dest"

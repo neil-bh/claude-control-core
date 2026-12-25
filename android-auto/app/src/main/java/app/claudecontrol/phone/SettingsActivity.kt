@@ -652,7 +652,7 @@ class SettingsActivity : ComponentActivity() {
                 fit.text = if (reach == "not reachable") "Cannot check whether this app ($ver) and Claude Control fit together until it can be reached."
                 else "Claude Control would not say whether this app ($ver) fits it: " + (e.message ?: "no reason given")
             }
-            // updates come from app-releases on GitHub; the board's build only when GitHub is unavailable
+            // updates come from the update feed on GitHub; the board's build only when GitHub is unavailable
             val gh = try { releasesFor().check() } catch (e: Exception) { AppReleases.Check.Unavailable("GitHub could not be asked") }
             if (asked != prefs.boardUrl) return@launch
             val p = AppReleases.pick(gh, boardInfo, asked, ver, code)

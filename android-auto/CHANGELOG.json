@@ -400,9 +400,9 @@
   {
    "version": "1.2.1",
    "date": "2026-11-19",
-   "title": "Family Game Night is no longer listed here",
+   "title": "A smaller Apps list",
    "notes": [
-    "The Apps screen no longer lists Family Game Night; it now shows Claude Control and the Windows apps only."
+    "The Apps screen now shows Claude Control and Claude Control for Windows only."
    ]
   },
   {
@@ -414,12 +414,12 @@
     "A session is now one glanceable pane: its state in words and colour, one line, a two-sentence summary of its last reply, and a big green Approve.",
     "New in the car: Ask Claude Control. Say what you want (for example an ETA, or to commit a project) and get one short answer; it tells you plainly if your board cannot do that yet.",
     "Offline in the car now keeps the last known list and says so on its first row.",
-    "A new Apps screen lists the Claude Control family from app-releases: Claude Control and Family Game Night install here; Windows-only apps say N/A.",
+    "A new Apps screen lists the Claude Control family from the update feed: Claude Control installs here; Windows-only apps say N/A.",
     "A small 'N agents working' chip over the board, with a buzz when agents finish or one needs you.",
     "Loading and offline screens with motion; the offline page retries by itself when the network returns; pull down from the top to reload.",
     "Settings regrouped into Board, Alerts and usage, Android Auto, Widgets and Advanced, with a first-run 'Get started' card.",
     "A session that needs you now also appears on the car screen as an alert that opens its pane.",
-    "Updates are found whichever name the Android app is published under in app-releases."
+    "Updates are found whichever name the Android app is published under in the update feed."
    ]
   },
   {
@@ -449,7 +449,7 @@
    "title": "Updates from GitHub, installed by the app",
    "notes": [
     "Get the update now downloads the new build itself, checks its size and SHA-256, and hands it to Android to install.",
-    "Updates come from app-releases on GitHub, so they arrive wherever the phone is; the board on the server is used when GitHub cannot be reached.",
+    "Updates come from the update feed on GitHub, so they arrive wherever the phone is; the board on the server is used when GitHub cannot be reached.",
     "The first time, Android asks you to allow CC Companion to install apps."
    ]
   },

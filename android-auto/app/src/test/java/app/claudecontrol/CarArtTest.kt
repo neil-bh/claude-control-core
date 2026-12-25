@@ -99,7 +99,7 @@ class CarArtTest {
             SessionsScreen::class.java.getDeclaredField("picked").also { it.isAccessible = true }.set(root, "all")
             val g = (host(root.onGetTemplate()) as TabTemplate).tabContents.template as GridTemplate
             assertTrue(g.singleList!!.items.isNotEmpty())
-            for (t in listOf("home-assistant", "my-game--visual", "family-game-night", "my-app")) {
+            for (t in listOf("home-assistant", "my-game--visual", "demo-project", "my-app")) {
                 val p = host(start(SessionScreen(car, h.deps, t)).onGetTemplate()) as PaneTemplate
                 assertNotNull(t, p.pane.image)
                 assertTrue("at most two actions plus a short strip", p.pane.actions.size <= 2 && p.actionStrip!!.actions.size <= 2)
