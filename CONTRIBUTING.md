@@ -6,7 +6,7 @@ welcome: configuration instead of hard-coded names, graceful behaviour when an o
 - **Gate:** run `tools/check` before sending anything (about 20 s). Before a release, `tools/selftest-board` runs every
   suite (about 10 minutes; it needs Node 20+ with `playwright-core`, set `RB` to its server folder if the browser suites skip).
 - **Apps:** `windows/tools/test` for the Windows app; `cd android-auto && ./gradlew test` for the Android app.
-- **Keep the server nearly dependency-free:** Python standard library plus `cryptography` (see `requirements.txt`), no build step.
+- **Keep the server nearly dependency-free:** Python standard library plus `cryptography`, `markdown` and `pillow` (see `requirements.txt`), no build step.
 - **No personal data** in code, tests or fixtures: no real hostnames, addresses, names, tokens or paths. Fixtures use
   `my-server.example.ts.net`, `my-app` and the like.
 - Small, focused changes; say what you ran and what you did not. Every version bump needs a `CHANGELOG.md` entry
