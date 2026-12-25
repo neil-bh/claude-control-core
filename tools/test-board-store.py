@@ -238,7 +238,7 @@ try:
               and csp.startswith("sandbox") and "allow-same-origin" not in csp and h["X-Content-Type-Options"] == "nosniff", str((c, h.get("Content-Type"), csp)))
         c, h, body = req(f"/s/{items['readme.md']['id']}", OWNER)
         check("Markdown opens formatted, scripts inert, no script-src", c == 200 and h["Content-Type"].startswith("text/html") and b"<h1" in body
-              and b"<script>alert" not in body and "script-src" not in h.get("Content-Security-Policy", "x") and "sandbox" in h.get("Content-Security-Policy", ""), str(h)[:300])
+              and b"<script>alert" not in body and "script-src" not in h.get("Content-Security-Policy", "x") and "sandbox" in h.get("Content-Security-Policy", ""), str((c, h.get("Content-Type"), h.get("Content-Security-Policy"), body[:300])))
         c, h, body = req(f"/s/{items['readme.md']['id']}?view=raw", OWNER)
         check("…and as written with ?view=raw (text/plain)", c == 200 and h["Content-Type"].startswith("text/plain") and body.startswith(b"# Title"))
         vid = items["clip.mp4"]["id"]
