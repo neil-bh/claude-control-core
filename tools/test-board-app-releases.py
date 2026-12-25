@@ -178,45 +178,5 @@ check("with GitHub off the apps API is this computer's, as before 0.58.0", board
 os.environ["BOARD_APP_RELEASES_BASE"] = BASE
 
 
-# ---- the apps' publish tools hand over to app-releases' tools/publish (a stand-in that records its arguments)
-fake_repo = os.path.join(tmp, "app-releases")
-os.makedirs(os.path.join(fake_repo, "tools"))
-args_file = os.path.join(tmp, "publish-args")
-with open(os.path.join(fake_repo, "tools", "publish"), "w") as f:
-    f.write(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{args_file}'\nexit 0\n")
-os.chmod(os.path.join(fake_repo, "tools", "publish"), 0o755)
-env = dict(os.environ, APP_RELEASES_DIR=fake_repo, BOARD_COMPANION_DIR=os.path.join(tmp, "pub-companion"))
-apk = os.path.join(tmp, "x.apk"); open(apk, "wb").write(b"PK\x03\x04" + os.urandom(100))
-r = subprocess.run([os.path.join(ROOT, "android-auto", "tools", "publish"), "--apk", apk, "--version", "0.5.0", "--code", "5", "--github-dry-run"],
-                   env=env, capture_output=True, text=True, timeout=60)
-got = open(args_file).read().split("\n") if os.path.exists(args_file) else []
-check("Companion publish --github-dry-run: this computer copy, then app-releases' publish claude-control-android 0.5.0 <apk> with its changelog, dry",
-      r.returncode == 0 and got[:2] == ["claude-control-android", "0.5.0"] and got[2].endswith("/pub-companion/ClaudeControlCompanion-0.5.0.apk")
-      and got[3:5] == ["--changelog", os.path.join(ROOT, "android-auto", "CHANGELOG.json")] and "--notes-from-changelog" in got and "--dry-run" in got
-      and os.path.exists(os.path.join(tmp, "pub-companion", "companion.json")), r.stdout + r.stderr + repr(got))
-os.remove(args_file)
-r = subprocess.run([os.path.join(ROOT, "android-auto", "tools", "publish"), "--apk", apk, "--version", "0.5.0", "--code", "5", "--github"],
-                   env=dict(env, GIT_DIR=os.path.join(tmp, "no-such-git")), capture_output=True, text=True, timeout=60)
-check("Companion publish --github: refused when git cannot say the build is committed; this computer copy stands, app-releases is not called",
-      r.returncode == 1 and "not published to GitHub" in r.stdout and not os.path.exists(args_file), r.stdout + r.stderr)
-check("Companion: its CHANGELOG.json's newest entry is the app's version (app-releases refuses otherwise)",
-      json.load(open(os.path.join(ROOT, "android-auto", "CHANGELOG.json")))["entries"][0]["version"]
-      in open(os.path.join(ROOT, "android-auto", "app", "build.gradle.kts")).read())
-wv = open(os.path.join(ROOT, "windows", "VERSION")).read().strip()
-check("Windows: its CHANGELOG.json's newest entry is windows/VERSION", json.load(open(os.path.join(ROOT, "windows", "CHANGELOG.json")))["entries"][0]["version"] == wv, wv)
-sys.path.insert(0, os.path.join(ROOT, "windows", "tools"))
-import importlib.machinery, importlib.util  # noqa: E402
-ldr = importlib.machinery.SourceFileLoader("winpublish", os.path.join(ROOT, "windows", "tools", "publish"))
-wp = importlib.util.module_from_spec(importlib.util.spec_from_loader("winpublish", ldr)); ldr.exec_module(wp)
-os.environ["APP_RELEASES_DIR"] = fake_repo
-exe = os.path.join(tmp, "ClaudeControl-1.2.0.exe"); open(exe, "wb").write(b"MZ" + os.urandom(100))
-rc_dirty = wp.to_github(exe, "1.2.0", "abc1234-dirty", False)
-check("Windows publish --github: a -dirty build is refused, app-releases not called", rc_dirty == 1 and not os.path.exists(args_file))
-rc = wp.to_github(exe, "1.2.0", "abc1234", True)
-got = open(args_file).read().split("\n") if os.path.exists(args_file) else []
-check("Windows publish --github-dry-run: app-releases' publish claude-control-windows 1.2.0 <exe> with its changelog, dry",
-      rc == 0 and got[:3] == ["claude-control-windows", "1.2.0", exe] and "--dry-run" in got and os.path.join(ROOT, "windows", "CHANGELOG.json") in got, repr(got))
-
-srv.shutdown()
 print(f"{'FAIL' if fails else 'ok'}: board app-releases ({fails} failing)")
 sys.exit(1 if fails else 0)

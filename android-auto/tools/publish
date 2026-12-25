@@ -1,44 +1,161 @@
-#!/usr/bin/env bash
-# publish: put an APK where the board serves it to its owner (Claude Control's "Android app" sheet).
-#
-#   tools/publish                    build the debug APK (./gradlew assembleDebug) and publish it
-#   tools/publish --apk F --version V [--code N]   publish a ready-made APK instead (no build)
-#
-# Goes to $BOARD_COMPANION_DIR (default ~/.local/share/claude-board/companion): the APK as
-# ClaudeControlCompanion-<version>.apk, companion.json (file, version, version_code, sha256, size, built) and
-# CHANGELOG.json as changelog.json. The build published before is kept as one step back. Extra Gradle options
-# (-PappId=..., -PfeedUrl=...) go after --gradle.
-set -euo pipefail
-here="$(cd "$(dirname "$0")/.." && pwd)"
-dest="${BOARD_COMPANION_DIR:-$HOME/.local/share/claude-board/companion}"
-apk="" ver="" code=""
-gradle_args=()
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --apk) apk="$2"; shift 2;;
-    --version) ver="$2"; shift 2;;
-    --code) code="$2"; shift 2;;
-    --gradle) shift; gradle_args=("$@"); break;;
-    *) echo "publish: unknown option $1" >&2; exit 2;;
-  esac
-done
-if [ -z "$apk" ]; then
-  (cd "$here" && ./gradlew -q assembleDebug "${gradle_args[@]}")
-  apk="$(ls -t "$here"/app/build/outputs/apk/debug/*.apk | head -1)"
-  ver="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' "$here/app/build.gradle.kts" | head -1)"
-  code="$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' "$here/app/build.gradle.kts" | head -1)"
-fi
-[ -f "$apk" ] && [ -n "$ver" ] || { echo "publish: need an APK and a version" >&2; exit 2; }
-mkdir -p "$dest"
-name="ClaudeControlCompanion-$ver.apk"
-if [ -f "$dest/companion.json" ]; then mkdir -p "$dest/previous"; cp -f "$dest/companion.json" "$dest/previous/" 2>/dev/null || true; fi
-cp -f "$apk" "$dest/$name"
-python3 - "$dest" "$name" "$ver" "${code:-0}" <<'EOF'
-import hashlib, json, os, sys, time
-d, name, ver, code = sys.argv[1:5]
-data = open(os.path.join(d, name), "rb").read()
-json.dump({"file": name, "version": ver, "version_code": int(code), "sha256": hashlib.sha256(data).hexdigest(),
-           "size": len(data), "built": time.strftime("%Y-%m-%d %H:%M")}, open(os.path.join(d, "companion.json"), "w"), indent=1)
-EOF
-[ -f "$here/CHANGELOG.json" ] && cp -f "$here/CHANGELOG.json" "$dest/changelog.json"
-echo "published $name to $dest"
+#!/usr/bin/env python3
+"""publish: build Claude Control Companion and hand the APK to the board, which is where the phone gets it from.
+
+  android-auto/tools/publish              build the debug APK, then publish it
+  android-auto/tools/publish --no-build   publish the APK the last build left behind
+  android-auto/tools/publish --apk FILE --version 0.2.0 --code 2    publish a given file (tests)
+
+Copies the APK to ~/.local/share/claude-board/companion/ (outside git; BOARD_COMPANION_DIR to change) as
+ClaudeControlCompanion-<version>.apk (CCCC-<version>.apk before the 0.4.0 rename; such a file is still served
+and kept as the one step back) and writes companion.json beside it: version, version code, size, SHA-256, when. The board
+(server/bin/board_companion.py) serves only the file companion.json names, to its owner, and only while the
+bytes still match that SHA-256. Both files are written under a temporary name and renamed into place, so the
+board never sees half a file. The build published before this one is kept (one step back); older ones go.
+Nothing is installed on a phone and no service is restarted: the board reads the folder on each request.
+
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+APP = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+OUT = os.path.join(APP, "app", "build", "outputs", "apk", "debug")
+PREFIX = "ClaudeControlCompanion"  # was "CCCC" before app 0.4.0; old files are still recognised as this tool's own
+
+
+def copy_changelog(src, dest, version):
+    """The app's CHANGELOG.json, checked, beside the build as changelog.json (docs/specs/app-changelog.md): the board's
+    menu shows it as "What's new". A missing or broken one is said, never fatal; a build with no entry is warned about."""
+    try:
+        with open(src, encoding="utf-8") as f:
+            doc = json.load(f)
+        if not isinstance(doc, dict) or doc.get("app") != "companion" or not isinstance(doc.get("entries"), list):
+            raise ValueError("not {app: companion, entries: [...]}")
+    except (OSError, ValueError) as e:
+        print(f"  warning: no changelog published ({src}: {e})")
+        return False
+    if not any(isinstance(x, dict) and x.get("version") == str(version) for x in doc["entries"]):
+        print(f"  warning: {os.path.basename(src)} has no entry for {version}: add one (docs/specs/app-changelog.md)")
+    tmp = os.path.join(dest, f".changelog.json.{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(doc, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, os.path.join(dest, "changelog.json"))
+    return True
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--apk")
+    ap.add_argument("--version")
+    ap.add_argument("--code", type=int)
+    ap.add_argument("--dest", default=os.environ.get("BOARD_COMPANION_DIR") or os.path.expanduser("~/.local/share/claude-board/companion"))
+    ap.add_argument("--changelog", default=os.path.join(APP, "CHANGELOG.json"))
+    a = ap.parse_args()
+
+    app_id = ""
+    if a.apk:
+        if not a.version:
+            sys.exit("publish: --apk needs --version")
+        apk, version, code = a.apk, a.version, a.code
+    else:
+        if not a.no_build:
+            env = dict(os.environ)
+            env.setdefault("ANDROID_HOME", os.path.expanduser("~/Android/Sdk"))  # a worktree has no local.properties
+            # the phone's build of the Tailscale library (arm64 only), fresh from tsnet/
+            if subprocess.run([os.path.join(APP, "tools", "build-tsnet")], env=env).returncode:
+                sys.exit("publish: the Tailscale library did not build; nothing was published")
+            r = subprocess.run(["./gradlew", "--no-daemon", "-q", "assembleDebug"], cwd=APP, env=env)
+            if r.returncode:
+                sys.exit("publish: the build failed; nothing was published")
+        try:
+            with open(os.path.join(OUT, "output-metadata.json"), encoding="utf-8") as f:
+                meta = json.load(f)
+            el = meta["elements"][0]
+            apk, version, code, app_id = os.path.join(OUT, el["outputFile"]), el["versionName"], el["versionCode"], meta.get("applicationId", "")
+        except (OSError, ValueError, KeyError, IndexError):
+            sys.exit(f"publish: no build to publish in {OUT} (run without --no-build)")
+    if not re.fullmatch(r"\d{1,4}(\.\d{1,4}){0,3}", str(version)):
+        sys.exit(f"publish: version {version!r} is not numbers and dots")
+    with open(apk, "rb") as f:
+        data = f.read()
+    if data[:2] != b"PK":
+        sys.exit(f"publish: {apk} is not an APK")
+    sha = hashlib.sha256(data).hexdigest()
+
+    os.makedirs(a.dest, mode=0o700, exist_ok=True)
+    name = f"{PREFIX}-{version}.apk"
+    old = {}
+    try:
+        with open(os.path.join(a.dest, "companion.json"), encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        pass
+    tmp = os.path.join(a.dest, f".{name}.{os.getpid()}.tmp")
+    with open(tmp, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, 0o600)
+    record = {"version": str(version), "version_code": code, "file": name, "size": len(data), "sha256": sha,
+              "built": time.strftime("%-d %b %Y %H:%M"), "application_id": app_id,
+              "previous": old.get("file") if isinstance(old, dict) and old.get("file") != name else (old.get("previous") if isinstance(old, dict) else None)}
+    tmpj = os.path.join(a.dest, f".companion.json.{os.getpid()}.tmp")
+    with open(tmpj, "w", encoding="utf-8") as f:
+        json.dump(record, f, indent=1)
+        f.write("\n")
+    os.chmod(tmpj, 0o600)
+    # the file, then its record. In the moment between, the old record may name bytes that have changed: the
+    # board then refuses (it checks the SHA-256 before serving), it never sends bytes the record does not describe
+    os.replace(tmp, os.path.join(a.dest, name))
+    os.replace(tmpj, os.path.join(a.dest, "companion.json"))
+    keep = {name, record["previous"], "companion.json", "changelog.json"}
+    copy_changelog(a.changelog, a.dest, version)
+    # only what this tool itself writes: older builds, and temporary files a dead run left behind
+    for f in os.listdir(a.dest):
+        t = re.fullmatch(r"\.(?:(?:ClaudeControlCompanion|CCCC)-[0-9.]+\.apk|companion\.json)\.(\d+)\.tmp", f)
+        if t and os.path.exists(f"/proc/{t.group(1)}"):
+            continue  # another publish is still running
+        if f not in keep and (t or re.fullmatch(r"(?:ClaudeControlCompanion|CCCC)-[0-9.]+\.apk", f)):
+            try:
+                os.remove(os.path.join(a.dest, f))
+            except OSError:
+                pass
+    print(f"published {name} ({len(data) / 1048576:.1f} MB) to {a.dest}")
+    print(f"  version {version} (code {code})  sha256 {sha}")
+    if record["previous"]:
+        print(f"  kept the one before it: {record['previous']}")
+    rc = 0
+    poke_board()
+    return rc
+
+
+def dirty():
+    """Uncommitted changes in android-auto/ (the build came from them), or None when git cannot say."""
+    try:
+        r = subprocess.run(["git", "status", "--porcelain", "--", "."], cwd=APP, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return bool(r.stdout.strip()) if r.returncode == 0 else None
+
+
+
+def poke_board():
+    """Tell the board a new build is out, so its update bar shows at once (board_releases.refresh_file)."""
+    path = os.environ.get("BOARD_RELEASES_REFRESH") or os.path.expanduser("~/.local/state/claude-board/releases-refresh")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a"):
+            os.utime(path, None)
+    except OSError:
+        pass
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -94,7 +94,7 @@ try:
     c, o, e = sh(["get", tok, "--out", os.path.join(work, "no-such-dir", "f")])
     check("an --out in a missing folder is refused before the entry is touched", c == 2 and "not touched" in e, e)
     c, o, e = sh(["list"])
-    check("list shows the name, direction and expiry, never the value or token", c == 0 and "TEST_KEY" in o and "for Nell" in o
+    check("list shows the name, direction and expiry, never the value or token", c == 0 and "TEST_KEY" in o and "for the owner" in o
           and "expires" in o and v not in o and tok not in o, o)
     dest = os.path.join(outd, "k1")
     c, o, e = sh(["get", tok, "--out", dest])
@@ -229,7 +229,7 @@ try:
         check("…none of those destroyed the sealed secret", bs._load(m8["id"]) is not None)
         c, hd, j = post("/api/control/secrets", {})
         mine = [i for i in j.get("items", []) if i["id"] == m8["id"]]
-        check("the owner's list has the sealed card's name and expiry", c == 200 and mine and mine[0]["name"] == "PUSHED_KEY" and mine[0]["dir"] == "to-nell")
+        check("the owner's list has the sealed card's name and expiry", c == 200 and mine and mine[0]["name"] == "PUSHED_KEY" and mine[0]["dir"] == "to-owner")
         check("…and no value, token or digest anywhere in it", v8 not in json.dumps(j) and t8 not in json.dumps(j) and "token_sha256" not in json.dumps(j))
         check("…Cache-Control: no-store", "no-store" in hd.get("Cache-Control", ""))
         c, hd, j = post("/api/control/secrets/reveal", {"id": m8["id"]})

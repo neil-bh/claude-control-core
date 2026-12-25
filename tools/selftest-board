@@ -72,7 +72,6 @@ js("layout-ui", "layout UI"); js("update-bar-ui", "update bar UI")
 py("apps", "apps", 120); py("app-releases", "app-releases", 120); js("app-releases-ui", "app-releases UI")
 js("menu", "menu UI"); js("modal", "overlay manager UI", 400); js("pane-bar", "pane bar UI", 600)
 js("auth-ui", "sign-in UI", 400); js("signin-next", "sign-in next link", 120)
-py("intro", "intro assets", 120); js("intro-ui", "intro UI")
 py("tower", "tower", 120); js("tower-ui", "tower UI")
 js("wall", "wall UI"); js("collapse", "collapse UI")
 js("bubbles", "map bubbles", 120, 5)
@@ -120,12 +119,12 @@ MAP = [
     (r"^server/(bin/board_theme|fonts/)", ["themes", "themes-ui", "layout-ui", "a11y-ui"]),
     (r"^server/bin/board_ask_client\.js$", ["ask", "ask-ui"]),
     (r"^server/pwa/tower/", ["tower", "tower-ui"]),
-    (r"^server/bin/pwa/", ["static", "intro", "intro-ui", "menu"]),
+    (r"^server/bin/pwa/", ["static", "menu"]),
     (r"^tools/test-board-([a-z0-9-]+)\.(py|js)$", "self"),            # a suite changed: run it
     (r"^tools/(selftest-board|selftest-board-core|lib/)", EVERYTHING),
     (r"^tools/(check|board-fit|fake-dialog-tmux)$", EVERYTHING),
 ]
-PER_MODULE = {"menu": ["menu", "pane-bar", "modal"], "intro": ["intro", "intro-ui"], "tower": ["tower", "tower-ui"],
+PER_MODULE = {"menu": ["menu", "pane-bar", "modal"], "tower": ["tower", "tower-ui"],
               "wall": ["wall", "collapse"], "motion": ["motion-ui"], "work": ["motion-ui", "wall"],
               "pending": ["pending", "pending-ui"], "changelog": ["changelog", "changelog-ui"],
               "names": ["names", "names-ui"], "notes": ["notes"], "settings": ["settings", "settings-ui", "themes", "themes-ui"],

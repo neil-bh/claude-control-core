@@ -83,7 +83,7 @@ try:
     check("search: every word must match, any case, across fields", q(q="SUNSET alex") == [a["id"]] and q(q="sunset my-app") == [])
     check("search: file name and project match too", q(q="level-editor") == [b["id"]] and q(q="integrator") == [c["id"]])
     check("filter kind", q(kind="image") == [a["id"], r["id"]] and q(kind="app") == [d["id"]] and q(kind="page") == [b["id"]], str(q(kind="image")))
-    check("filter project (exact)", q(project="my-app") == [b["id"], d["id"]] and q(project="my-app") == [])
+    check("filter project (exact)", q(project="my-app") == [b["id"], d["id"]] and q(project="my") == [])
     check("filter direction", q(direction="in") == [r["id"]] and r["id"] not in q(direction="out"))
     bs.set_pinned(c["id"], True)
     check("filter pinned", q(pinned=True) == [c["id"]])

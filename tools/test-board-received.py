@@ -219,7 +219,7 @@ try:
         open(tlog, "w").close()
         c, j = post("/api/control/received/send", {"id": it["id"], "session": "demo-sess"})
         calls = open(tlog).read()
-        line = f"Nell sent you a file: {bm['bridge']} — from the board (for demo-sess)"
+        line = f"the owner sent you a file: {bm['bridge']} — from the board (for demo-sess)"
         check("Send to session types one line into the session's (stub) pane, then Enter", c == 200 and f"send-keys -t %77 -l -- {line}" in calls
               and "send-keys -t %77 Enter" in calls, f"{c} {json.dumps(j)[:200]} | {calls[-400:]}")
         check("…and records which session it went to", (j.get("item") or {}).get("sentTo", [{}])[-1].get("s") == "demo-sess" and bs.get(it["id"])["sent_to"][-1]["s"] == "demo-sess")

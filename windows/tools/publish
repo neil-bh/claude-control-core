@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""publish: build Claude Control for Windows and hand the exe to the board, which is where the PC gets it from.
+
+  windows/tools/publish              build (windows/tools/build), then publish
+  windows/tools/publish --no-build   publish what the last build left in windows/build/out/
+  windows/tools/publish --exe FILE --version 1.0.0 [--commit SHA]    publish a given file (tests)
+
+Copies the exe to ~/.local/share/claude-board/windows/ (outside git; BOARD_WINDOWS_DIR or --dest to change) as
+ClaudeControl-<version>.exe and writes windows.json beside it: version, commit, size, SHA-256, when. The board
+(server/bin/board_windows.py) serves only the file windows.json names, to its owner, and only while its bytes
+still match; the app checks the SHA-256 again before it replaces itself. Both files are written under a temporary
+name and renamed into place. The build published before this one is kept (one step back: put its name back in
+windows.json to roll back); older ones go. Nothing is restarted: the board reads the folder on each request, and
+running apps pick the new build up on their next check (on start, every 4 hours, or Check for updates).
+
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+APP = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+BUILT = os.path.join(APP, "build", "out", "ClaudeControl.exe")
+PREFIX = "ClaudeControl"
+_VER = re.compile(r"\d{1,4}(\.\d{1,4}){0,3}")
+
+
+def copy_changelog(src, dest, version):
+    """The app's CHANGELOG.json, checked, beside the build as changelog.json (docs/specs/app-changelog.md): the board's
+    menu shows it as "What's new". A missing or broken one is said, never fatal; a build with no entry is warned about."""
+    try:
+        with open(src, encoding="utf-8") as f:
+            doc = json.load(f)
+        if not isinstance(doc, dict) or doc.get("app") != "windows" or not isinstance(doc.get("entries"), list):
+            raise ValueError("not {app: windows, entries: [...]}")
+    except (OSError, ValueError) as e:
+        print(f"  warning: no changelog published ({src}: {e})")
+        return False
+    if not any(isinstance(x, dict) and x.get("version") == str(version) for x in doc["entries"]):
+        print(f"  warning: {os.path.basename(src)} has no entry for {version}: add one (docs/specs/app-changelog.md)")
+    tmp = os.path.join(dest, f".changelog.json.{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(doc, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, os.path.join(dest, "changelog.json"))
+    return True
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--exe")
+    ap.add_argument("--version")
+    ap.add_argument("--commit", default="")
+    ap.add_argument("--dest", default=os.environ.get("BOARD_WINDOWS_DIR") or os.path.expanduser("~/.local/share/claude-board/windows"))
+    ap.add_argument("--changelog", default=os.path.join(APP, "CHANGELOG.json"))
+    a = ap.parse_args()
+
+    if a.exe:
+        if not a.version:
+            sys.exit("publish: --exe needs --version")
+        exe, version, commit = a.exe, a.version, a.commit
+    else:
+        if not a.no_build:
+            if subprocess.run([os.path.join(APP, "tools", "build"), "--out", BUILT]).returncode:
+                sys.exit("publish: the build failed; nothing was published")
+        exe = BUILT
+        with open(os.path.join(APP, "VERSION"), encoding="utf-8") as f:
+            version = f.read().strip()
+        commit = subprocess.run(["git", "-C", APP, "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True).stdout.strip()
+        if subprocess.run(["git", "-C", APP, "status", "--porcelain", "--", "."], capture_output=True, text=True).stdout.strip():
+            commit += "-dirty"
+    if not _VER.fullmatch(str(version)):
+        sys.exit(f"publish: version {version!r} is not numbers and dots")
+    if not re.fullmatch(r"[0-9a-zA-Z-]{0,40}", commit):
+        sys.exit(f"publish: commit {commit!r} is not a short sha")
+    try:
+        with open(exe, "rb") as f:
+            data = f.read()
+    except OSError as e:
+        sys.exit(f"publish: cannot read {exe}: {e}")
+    if data[:2] != b"MZ" or len(data) < 64:
+        sys.exit(f"publish: {exe} is not a Windows program")
+    if len(data) > 100 * 1048576:
+        sys.exit(f"publish: {exe} is larger than the app will download (100 MB)")
+    sha = hashlib.sha256(data).hexdigest()
+
+    os.makedirs(a.dest, mode=0o700, exist_ok=True)
+    name = f"{PREFIX}-{version}.exe"
+    old = {}
+    try:
+        with open(os.path.join(a.dest, "windows.json"), encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        pass
+    if not isinstance(old, dict):
+        old = {}
+    tmp = os.path.join(a.dest, f".{name}.{os.getpid()}.tmp")
+    with open(tmp, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, 0o600)
+    record = {"version": str(version), "commit": commit, "file": name, "size": len(data), "sha256": sha,
+              "built": time.strftime("%-d %b %Y %H:%M"),
+              "previous": old.get("file") if old.get("file") != name else old.get("previous")}
+    tmpj = os.path.join(a.dest, f".windows.json.{os.getpid()}.tmp")
+    with open(tmpj, "w", encoding="utf-8") as f:
+        json.dump(record, f, indent=1)
+        f.write("\n")
+    os.chmod(tmpj, 0o600)
+    # the file, then its record: between the two the board refuses (it checks the SHA-256), never serves a mismatch
+    os.replace(tmp, os.path.join(a.dest, name))
+    os.replace(tmpj, os.path.join(a.dest, "windows.json"))
+    keep = {name, record["previous"], "windows.json", "changelog.json"}
+    copy_changelog(a.changelog, a.dest, version)
+    for f in os.listdir(a.dest):  # only what this tool writes: older builds, and a dead run's temporary files
+        t = re.fullmatch(r"\.(?:ClaudeControl-[0-9.]+\.exe|windows\.json)\.(\d+)\.tmp", f)
+        if t and os.path.exists(f"/proc/{t.group(1)}"):
+            continue
+        if f not in keep and (t or re.fullmatch(r"ClaudeControl-[0-9.]+\.exe", f)):
+            try:
+                os.remove(os.path.join(a.dest, f))
+            except OSError:
+                pass
+    print(f"published {name} ({len(data) / 1048576:.1f} MB) to {a.dest}")
+    print(f"  version {version}  commit {commit or '-'}  sha256 {sha}")
+    if record["previous"]:
+        print(f"  kept the one before it: {record['previous']}")
+    rc = 0
+    poke_board()
+    return rc
+
+
+
+def poke_board():
+    """Tell the board a new build is out, so its update bar shows at once (board_releases.refresh_file)."""
+    path = os.environ.get("BOARD_RELEASES_REFRESH") or os.path.expanduser("~/.local/state/claude-board/releases-refresh")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a"):
+            os.utime(path, None)
+    except OSError:
+        pass
+
+if __name__ == "__main__":
+    sys.exit(main())

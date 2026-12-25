@@ -99,7 +99,7 @@ async function until(page,fn,arg,ms){const end=Date.now()+(ms||8000);while(Date.
         await page.click('#fsess [data-sh=to][data-s=demo-sess]');
         check(tag+'…says it was sent',await until(page,()=>/Sent to Demo Sess/.test((document.getElementById('fsnack')||{}).textContent||'')));
         const calls=fs.readFileSync(TLOG,'utf8'),pm=meta(pic);
-        check(tag+'…and typed the line into the stub pane, then Enter',calls.indexOf('send-keys -t %77 -l -- Nell sent you a file: '+pm.bridge+' — Two for you '+label+' (for other-proj)')>=0&&/send-keys -t %77 Enter/.test(calls),calls.slice(-300));
+        check(tag+'…and typed the line into the stub pane, then Enter',calls.indexOf('send-keys -t %77 -l -- the owner sent you a file: '+pm.bridge+' — Two for you '+label+' (for other-proj)')>=0&&/send-keys -t %77 Enter/.test(calls),calls.slice(-300));
         check(tag+'the item then knows it was sent to demo-sess',await until(page,id=>(window.boardFilesPage.find(id).sentTo||[]).some(x=>x.s==='demo-sess'),pic,10000));
         if(label==='desktop'){await page.click(row(pic)+' .nm');
           check(tag+'…and its details say so',await until(page,()=>/Sent todemo-sess/.test(document.getElementById('fpane').textContent)))}
