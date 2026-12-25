@@ -33,8 +33,8 @@ each app's own project builds it. Nothing here needs admin rights.
 7. **No downgrade by accident.** An older download does not replace a newer install unless run with `-force`.
 
 ## AppIds
-| App | AppId | Display name | Owner project |
-|---|---|---|---|
-| Claude Control for Windows | `OneDevelopment.ClaudeControl` | Claude Control | new-project-template |
-| Tunnel Control | `OneDevelopment.TunnelControl` | Tunnel Control | game-dev-lab (EXP-008) |
-| RBV Control | `OneDevelopment.RBVControl` | RBV Control | remote-browser |
+| App | AppId | Display name |
+|---|---|---|
+| Claude Control for Windows | `OneDevelopment.ClaudeControl` | Claude Control |
+| Tunnel Control | `OneDevelopment.TunnelControl` | Tunnel Control |
+| RBV Control | `OneDevelopment.RBVControl` | RBV Control |
