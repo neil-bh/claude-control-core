@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.3.0: the style kit's type: the base text and the display size; phone/Ui.text() applies them. -->
+<resources>
+    <style name="CcText" parent="@android:style/TextAppearance.DeviceDefault">
+        <item name="android:textColor">@color/cc_text</item>
+        <item name="android:textSize">@dimen/cc_text_body</item>
+    </style>
+    <style name="CcText.Display">
+        <item name="android:textSize">@dimen/cc_text_display</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+</resources>

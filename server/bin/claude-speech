@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""claude-speech: the board's speech engines, kept warm on the server. Loopback HTTP only.
+
+    claude-speech [--addr 127.0.0.1:8791]          run it (systemd: claude-speech.service)
+    claude-speech --check                          load both models, round-trip one sentence, exit 0/1
+    claude-speech --verify                         pinned model files match their SHA-256 (server/speech-models.lock)
+
+Runs from its own venv (~/.local/share/claude-speech/venv, made by tools/install-speech), never the
+board's Python: the models are large and slow to load, so they live in this one long-running process and
+the board (board_speech.py) talks to it over 127.0.0.1. Nothing leaves the server; nothing is paid for.
+
+  POST /stt     body = recorded audio in any format ffmpeg reads (the browser's webm/opus or mp4)
+                -> {"ok": true, "text": "...", "secs": 4.2, "took": 1.3}
+  POST /tts     {"text": "...", "voice": "af_heart", "speed": 1.0, "fmt": "ogg"|"wav"} -> audio bytes
+  GET  /health  {"ok": true, "stt": bool, "tts": bool, "voices": [...]}
+
+Engines (chosen from the community research, reports/Voice for Claude Code community views.md in
+project-improver, and benchmarked on this Xeon E5-2650 v2, AVX only, no GPU, 17 Nov 2026):
+  speech to text  NVIDIA Parakeet TDT 0.6B v3 through onnx-asr: about 0.35x real time here and word-perfect
+                  on the test sentence. Whisper large-v3-turbo took 60 s for 11 s of audio and misheard
+                  "aloud" and "passed", so it is not used.
+  text to speech  Kokoro 82M v1.0 (fp32 ONNX) through kokoro-onnx: about 0.35x real time. The int8 model
+                  was no faster on this CPU. Default voice af_heart, Kokoro's best-graded voice.
+
+Words a speech model cannot know (project names, tools) are fixed after recognition from
+~/.config/claude-speech/vocab.txt, one "heard => written" per line, on top of the defaults below.
+"""
+import argparse
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import wave
+import http.server
+
+HOME = os.path.expanduser("~/.local/share/claude-speech")
+MODELS = os.environ.get("CLAUDE_SPEECH_MODELS") or os.path.join(HOME, "models")
+STT_MODEL = os.environ.get("CLAUDE_SPEECH_STT") or "nemo-parakeet-tdt-0.6b-v3"
+VOCAB = os.path.expanduser(os.environ.get("CLAUDE_SPEECH_VOCAB") or "~/.config/claude-speech/vocab.txt")
+MAX_AUDIO = 25 * 1048576
+MAX_SECS = 300  # the board's mic stops at 5 minutes too
+SR = 16000
+DEFAULT_VOICE = "af_heart"
+
+# heard => written. Whole words, any case. Kept short: only words people actually say to these sessions.
+DEFAULT_VOCAB = """
+claude code => Claude Code
+clawed code => Claude Code
+cloud code => Claude Code
+claude control => Claude Control
+cloud control => Claude Control
+clawed control => Claude Control
+tmux => tmux
+t mux => tmux
+tea mux => tmux
+tee mux => tmux
+team ox => tmux
+r b v => rbv
+are bv => rbv
+rbv's => rbv's
+hand off => handoff
+kokoro => Kokoro
+parakeet => Parakeet
+git hub => GitHub
+github => GitHub
+tailscale => Tailscale
+tail scale => Tailscale
+""".strip()
+
+_lock_stt, _lock_tts, _load = threading.Lock(), threading.Lock(), threading.Lock()
+_eng = {"stt": None, "tts": None, "err": {}}
+
+
+def log(msg):
+    print(time.strftime("%H:%M:%S"), msg, file=sys.stderr, flush=True)
+
+
+def stt_model():
+    with _load:
+        if _eng["stt"] is None:
+            import onnx_asr
+            t = time.time()
+            _eng["stt"] = onnx_asr.load_model(STT_MODEL)
+            log(f"speech-to-text {STT_MODEL} loaded in {time.time() - t:.1f}s")
+    return _eng["stt"]
+
+
+def tts_model():
+    with _load:
+        if _eng["tts"] is None:
+            from kokoro_onnx import Kokoro
+            t = time.time()
+            _eng["tts"] = Kokoro(os.path.join(MODELS, "kokoro-v1.0.onnx"), os.path.join(MODELS, "voices-v1.0.bin"))
+            log(f"text-to-speech Kokoro loaded in {time.time() - t:.1f}s")
+    return _eng["tts"]
+
+
+def vocab():
+    pairs = []
+    text = DEFAULT_VOCAB
+    try:
+        with open(VOCAB, encoding="utf-8") as f:
+            text += "\n" + f.read()
+    except OSError:
+        pass
+    for ln in text.splitlines():
+        if "=>" in ln and not ln.lstrip().startswith("#"):
+            heard, written = (x.strip() for x in ln.split("=>", 1))
+            if heard and written:
+                pairs.append((heard, written))
+    pairs.sort(key=lambda p: -len(p[0]))  # longest first, so "claude code" wins over "claude"
+    return pairs
+
+
+def fix_words(text):
+    for heard, written in vocab():
+        pat = r"(?<![\w-])" + r"[\s-]+".join(re.escape(w) for w in heard.split()) + r"(?![\w-])"
+        text = re.sub(pat, written, text, flags=re.I)
+    return text
+
+
+def decode(raw):
+    """Any audio the browser recorded -> 16 kHz mono float32 samples (numpy)."""
+    import numpy as np
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", "pipe:0", "-t", str(MAX_SECS), "-f", "f32le",
+                        "-ac", "1", "-ar", str(SR), "pipe:1"], input=raw, capture_output=True, timeout=60)
+    if r.returncode:
+        raise ValueError("could not read the recording: " + r.stderr.decode(errors="replace").strip()[:160])
+    return np.frombuffer(r.stdout, dtype=np.float32)
+
+
+def pieces(a, most=24.0, least=16.0):
+    """Long recordings in pieces of at most `most` seconds, each cut at the quietest tenth of a second
+    between `least` and `most`, so no word is split and the model never sees more than it was trained on."""
+    import numpy as np
+    out, i, n, hop = [], 0, len(a), SR // 10
+    while n - i > most * SR:
+        lo, hi = i + int(least * SR), i + int(most * SR)
+        frames = [(float(np.sqrt(np.mean(a[j:j + hop] ** 2))), j) for j in range(lo, hi - hop, hop)]
+        cut = min(frames)[1] + hop // 2
+        out.append(a[i:cut])
+        i = cut
+    out.append(a[i:])
+    return out
+
+
+def transcribe(raw):
+    import numpy as np
+    a = decode(raw)
+    secs = len(a) / SR
+    if secs < 0.3 or float(np.max(np.abs(a))) < 0.003:
+        return {"ok": True, "text": "", "secs": round(secs, 1), "took": 0, "note": "nothing heard"}
+    peak = float(np.max(np.abs(a)))
+    if peak < 0.3:  # a quiet phone mic: bring it up, the model does better on a normal level
+        a = a * (0.5 / peak)
+    m = stt_model()
+    t = time.time()
+    with _lock_stt:
+        parts = [str(m.recognize(p, sample_rate=SR)).strip() for p in pieces(a) if len(p) > SR // 5]
+    text = re.sub(r"\s+", " ", " ".join(p for p in parts if p)).strip()
+    return {"ok": True, "text": fix_words(text), "secs": round(secs, 1), "took": round(time.time() - t, 2)}
+
+
+def lang_for(voice):
+    return {"a": "en-us", "b": "en-gb"}.get(voice[:1], "en-us")
+
+
+def tail_ratio(samples, sr, ms=40):
+    """How loud the last `ms` is against the whole clip (RMS). A clip that ends on a finished sound is near 0; one cut
+    off in the middle of a word is high (Booth 0.5.4 calls these takes that stop mid-word)."""
+    import numpy as np
+    n = max(1, int(sr * ms / 1000))
+    if len(samples) < n * 4:
+        return 0.0
+    whole = float(np.sqrt(np.mean(np.square(samples)))) or 1e-9
+    return float(np.sqrt(np.mean(np.square(samples[-n:])))) / whole
+
+
+def finish_clip(samples, sr, fade_ms=40, pad_ms=120):
+    """Fade the last `fade_ms` to silence (no click at a hard cut) and add `pad_ms` of silence, so a player never clips the end."""
+    import numpy as np
+    out = np.array(samples, dtype=np.float32, copy=True)
+    n = min(len(out), max(1, int(sr * fade_ms / 1000)))
+    out[-n:] *= np.linspace(1.0, 0.0, n, dtype=np.float32)
+    return np.concatenate([out, np.zeros(int(sr * pad_ms / 1000), dtype=np.float32)])
+
+
+ABRUPT = 0.5  # tail_ratio above this is a clip that probably stops mid-word
+
+
+def speak_best(k, text, voice, speed):
+    """Make the clip; when it ends abruptly try two slightly different paces and keep the cleanest ending, then fade it."""
+    samples, sr = k.create(text, voice=voice, speed=speed, lang=lang_for(voice))
+    best, score = samples, tail_ratio(samples, sr)
+    if score > ABRUPT:
+        for f in (0.97, 1.03):
+            s2, sr2 = k.create(text, voice=voice, speed=max(0.6, min(1.8, speed * f)), lang=lang_for(voice))
+            r = tail_ratio(s2, sr2)
+            if r < score:
+                best, score = s2, r
+            if score <= ABRUPT:
+                break
+        log(f"clip ended abruptly; kept the best of 3 (tail {score:.2f})")
+    return finish_clip(best, sr), sr
+
+
+def synth(text, voice=DEFAULT_VOICE, speed=1.0, fmt="ogg"):
+    import numpy as np
+    k = tts_model()
+    if voice not in k.get_voices():
+        voice = DEFAULT_VOICE
+    speed = max(0.6, min(1.8, float(speed or 1.0)))
+    text = str(text or "").strip()[:4000]
+    if not text:
+        raise ValueError("nothing to say")
+    with _lock_tts:
+        samples, sr = speak_best(k, text, voice, speed)
+    pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(pcm)
+    if fmt == "wav":
+        return buf.getvalue(), "audio/wav"
+    # Opus in Ogg: a tenth of the size of WAV over a phone's data, and every current browser decodes it
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", "pipe:0", "-c:a", "libopus", "-b:a", "48k",
+                        "-f", "ogg", "pipe:1"], input=buf.getvalue(), capture_output=True, timeout=60)
+    if r.returncode or not r.stdout:
+        return buf.getvalue(), "audio/wav"
+    return r.stdout, "audio/ogg"
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def reply(self, code, data, ctype="application/json"):
+        if isinstance(data, dict):
+            data = json.dumps(data).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def body(self, limit):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > limit:
+            raise ValueError(f"body must be 1 byte to {limit // 1048576 or 1} MB")
+        return self.rfile.read(n)
+
+    def foreign(self):
+        """Only the board may call this: it sends X-Claude-Speech, and a web page cannot (a custom header forces a
+        CORS preflight, which is never answered); anything a browser marks with an Origin is refused too."""
+        if self.headers.get("Origin") or self.headers.get("X-Claude-Speech") != "1":
+            self.reply(403, {"ok": False, "error": "callers other than Claude Control are refused"})
+            return True
+        return False
+
+    def do_GET(self):
+        if self.headers.get("Origin"):
+            return self.reply(403, {"ok": False, "error": "refused"})
+        if self.path == "/health":
+            voices = sorted(_eng["tts"].get_voices()) if _eng["tts"] else []
+            return self.reply(200, {"ok": True, "stt": _eng["stt"] is not None, "tts": _eng["tts"] is not None,
+                                    "voices": voices, "default_voice": DEFAULT_VOICE, "errors": _eng["err"]})
+        self.reply(404, {"ok": False, "error": "not found"})
+
+    def do_POST(self):
+        if self.foreign():
+            return
+        try:
+            if self.path == "/stt":
+                return self.reply(200, transcribe(self.body(MAX_AUDIO)))
+            if self.path == "/tts":
+                j = json.loads(self.body(64 * 1024))
+                data, ctype = synth(j.get("text"), j.get("voice") or DEFAULT_VOICE, j.get("speed") or 1.0, j.get("fmt") or "ogg")
+                return self.reply(200, data, ctype)
+            self.reply(404, {"ok": False, "error": "not found"})
+        except ValueError as e:
+            self.reply(400, {"ok": False, "error": str(e)})
+        except Exception as e:  # the service must stay up for the next request
+            log(f"{self.path} failed: {type(e).__name__}: {e}")
+            self.reply(500, {"ok": False, "error": f"{type(e).__name__}: {str(e)[:160]}"})
+
+    def log_message(self, *a):
+        pass
+
+
+def warm():
+    for name, fn in (("stt", stt_model), ("tts", tts_model)):
+        try:
+            fn()
+        except Exception as e:
+            _eng["err"][name] = f"{type(e).__name__}: {str(e)[:200]}"
+            log(f"{name} failed to load: {e}")
+
+
+def check():
+    t = time.time()
+    audio, ctype = synth("Hello from the server. Speech is working.", fmt="wav")
+    heard = transcribe(audio)["text"]
+    ok = "speech is working" in heard.lower().replace(",", "")
+    print(f"{'OK' if ok else 'FAIL'}: spoke and heard back {heard!r} in {time.time() - t:.1f}s ({ctype}, {len(audio)} bytes)")
+    return 0 if ok else 1
+
+
+def verify():
+    """claude-speech --verify: every pinned model file is present and matches its SHA-256 (server/speech-models.lock)."""
+    import hashlib
+    lock = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "speech-models.lock")
+    bad = 0
+    for ln in open(lock, encoding="utf-8"):
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        name, size, want = ln.split()[:3]
+        path = os.path.join(MODELS, name)
+        try:
+            h = hashlib.sha256()
+            with open(path, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            ok = h.hexdigest() == want and os.path.getsize(path) == int(size)
+        except OSError:
+            ok = False
+        print(f"{'OK  ' if ok else 'FAIL'} {name}")
+        bad += not ok
+    return 1 if bad else 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--addr", default=os.environ.get("CLAUDE_SPEECH_ADDR", "127.0.0.1:8791"))
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--verify", action="store_true", help="check the pinned model files' SHA-256 and exit")
+    a = ap.parse_args()
+    if a.verify:
+        return verify()
+    if a.check:
+        return check()
+    host, _, port = a.addr.rpartition(":")
+    if host not in ("127.0.0.1", "::1", "localhost"):
+        sys.exit("claude-speech listens on loopback only (Claude Control is its only caller)")
+    threading.Thread(target=warm, daemon=True).start()
+
+    class Server(http.server.ThreadingHTTPServer):
+        daemon_threads = True
+    log(f"claude-speech on http://{host}:{port}")
+    Server((host, int(port)), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,57 @@
+/* board_theme_deck.css: the "Deck Signal" style (board_themes.py). Design mock C: warm paper and ink, square corners, hairlines; one loud orange that appears only when a person is needed.
+   Tokens only (the board's own custom properties, redefined per mode); components are the Default ones. Everything sits under html[data-style=deck].
+   Colour rules as Bridge: coloured text uses --work/--need/--idle/--warn/--accent-t, all >= 4.5:1 on --bg and --panel; --on-warn/--bt sit on fills. */
+html[data-style=deck]:root{
+ --ui:"Inter Tight","Nimbus Sans","DejaVu Sans",ui-sans-serif,system-ui,sans-serif;--r1:0px;--r2:0px;--r3:0px;--r4:0px;--rf:0px;}
+html[data-style=deck]:root{
+ --bg:#F3EEE3;--bg2:#EAE4D6;--bar:#F3EEE3;--panel:#FAF6EC;--panel2:#EFE9DB;--seg:#EAE4D6;--line:#CFC8B8;--line2:#8A8272;--fg:#1B1915;--fg2:#5A5448;--mut:#675F52;--accent:#F04E0A;--accent-t:#B23A05;--accent2:#F6D3BE;--on-warn:#1B1915;--work:#17703F;--need:#B23A05;--idle:#675F52;--warn:#8A5A00;--verc:#675F52;--brand:#1B1915;--brand2:#5A5448;--h1:#17703F;--h2:#B23A05;--h3:#5A5448;--h4:#8A5A00;--h5:#B23A05;--term:#FBF8EF;--glass:rgba(243,238,227,.94);
+ --pk:#FAF6EC;--psky:#EAE4D6;--ptl:#FAF6EC;--plist:#F3EEE3;--pfeed:#F3EEE3;--sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;--hover:rgba(27,25,21,.08);--press:rgba(27,25,21,.15);--sel:rgba(27,25,21,.16);--scrim:rgba(27,25,21,.55);--glass:rgba(243,238,227,.94);--shadow:none;--e1:none;--e2:none;--e3:none;
+ color-scheme:light}
+@media (prefers-color-scheme:dark){html[data-style=deck]:root:not([data-theme=light]){
+ --bg:#15130F;--bg2:#1E1B16;--bar:#15130F;--panel:#1A1814;--panel2:#221F19;--seg:#1E1B16;--line:#3A352C;--line2:#6A6455;--fg:#EDE7D8;--fg2:#A39C8B;--mut:#958E7E;--accent:#FF6B24;--accent-t:#FF8A52;--accent2:#4A2410;--on-warn:#15130F;--work:#4CC882;--need:#FF8A52;--idle:#938C7C;--warn:#E0B24A;--verc:#958E7E;--brand:#EDE7D8;--brand2:#A39C8B;--h1:#4CC882;--h2:#FF8A52;--h3:#A39C8B;--h4:#E0B24A;--h5:#FF8A52;--term:#100E0B;--glass:rgba(21,19,15,.94);
+ --pk:#1A1814;--psky:#1E1B16;--ptl:#1A1814;--plist:#15130F;--pfeed:#15130F;--sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;--hover:rgba(255,107,36,.08);--press:rgba(255,107,36,.15);--sel:rgba(255,107,36,.16);--scrim:rgba(0,0,0,.55);--glass:rgba(21,19,15,.94);--shadow:none;--e1:none;--e2:none;--e3:none;
+ color-scheme:dark}
+}
+html[data-style=deck]:root[data-theme=dark]{
+ --bg:#15130F;--bg2:#1E1B16;--bar:#15130F;--panel:#1A1814;--panel2:#221F19;--seg:#1E1B16;--line:#3A352C;--line2:#6A6455;--fg:#EDE7D8;--fg2:#A39C8B;--mut:#958E7E;--accent:#FF6B24;--accent-t:#FF8A52;--accent2:#4A2410;--on-warn:#15130F;--work:#4CC882;--need:#FF8A52;--idle:#938C7C;--warn:#E0B24A;--verc:#958E7E;--brand:#EDE7D8;--brand2:#A39C8B;--h1:#4CC882;--h2:#FF8A52;--h3:#A39C8B;--h4:#E0B24A;--h5:#FF8A52;--term:#100E0B;--glass:rgba(21,19,15,.94);
+ --pk:#1A1814;--psky:#1E1B16;--ptl:#1A1814;--plist:#15130F;--pfeed:#15130F;--sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;--hover:rgba(255,107,36,.08);--press:rgba(255,107,36,.15);--sel:rgba(255,107,36,.16);--scrim:rgba(0,0,0,.55);--glass:rgba(21,19,15,.94);--shadow:none;--e1:none;--e2:none;--e3:none;
+ color-scheme:dark}
+html[data-style=deck]:root[data-theme=light]{
+ --bg:#F3EEE3;--bg2:#EAE4D6;--bar:#F3EEE3;--panel:#FAF6EC;--panel2:#EFE9DB;--seg:#EAE4D6;--line:#CFC8B8;--line2:#8A8272;--fg:#1B1915;--fg2:#5A5448;--mut:#675F52;--accent:#F04E0A;--accent-t:#B23A05;--accent2:#F6D3BE;--on-warn:#1B1915;--work:#17703F;--need:#B23A05;--idle:#675F52;--warn:#8A5A00;--verc:#675F52;--brand:#1B1915;--brand2:#5A5448;--h1:#17703F;--h2:#B23A05;--h3:#5A5448;--h4:#8A5A00;--h5:#B23A05;--term:#FBF8EF;--glass:rgba(243,238,227,.94);
+ --pk:#FAF6EC;--psky:#EAE4D6;--ptl:#FAF6EC;--plist:#F3EEE3;--pfeed:#F3EEE3;--sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;--hover:rgba(27,25,21,.08);--press:rgba(27,25,21,.15);--sel:rgba(27,25,21,.16);--scrim:rgba(27,25,21,.55);--glass:rgba(243,238,227,.94);--shadow:none;--e1:none;--e2:none;--e3:none;
+ color-scheme:light}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-style:normal;font-display:swap;src:url(/theme/fonts/barlow-condensed-700.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:800;font-style:normal;font-display:swap;src:url(/theme/fonts/barlow-condensed-800.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:400 600;font-style:normal;font-display:swap;src:url(/theme/fonts/plex-sans.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-style:normal;font-display:swap;src:url(/theme/fonts/plex-mono-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:500;font-style:normal;font-display:swap;src:url(/theme/fonts/plex-mono-500.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:600 700;font-style:normal;font-display:swap;src:url(/theme/fonts/plex-mono-600.woff2) format("woff2")}
+html[data-style=deck]:root{--ui:"IBM Plex Sans","Nimbus Sans","DejaVu Sans",system-ui,sans-serif;--mono:"IBM Plex Mono","DejaVu Sans Mono",ui-monospace,monospace;--disp:"Barlow Condensed","Nimbus Sans Narrow","DejaVu Sans Condensed","Arial Narrow",sans-serif}
+html[data-style=deck] .ph h2,html[data-style=deck] .tile .l,html[data-style=deck] .tabs button,html[data-style=deck] #nav a{font-family:var(--mono);text-transform:uppercase;letter-spacing:.12em;font-size:11px;font-weight:500}
+html[data-style=deck] .tile .v{font-family:var(--mono);font-weight:500;font-size:30px}
+html[data-style=deck] .panel,html[data-style=deck] .card,html[data-style=deck] .tile{border:1px solid var(--line2);border-radius:0;box-shadow:none;background:var(--panel)}
+html[data-style=deck] .ph{border-bottom:1px solid var(--line2)}
+html[data-style=deck] .tile.alarm{background:var(--accent);color:var(--on-warn)}
+html[data-style=deck] .tile.alarm .l,html[data-style=deck] .tile.alarm .v,html[data-style=deck] .tile.alarm .s{color:var(--on-warn)}
+html[data-style=deck] .srow{border-radius:0;border-bottom:1px solid var(--line)}
+html[data-style=deck] .srow .n{font-weight:500}
+html[data-style=deck] .srow .st{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
+html[data-style=deck] .srow.working .st::before,html[data-style=deck] .srow.idle .st::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--work);vertical-align:0}
+html[data-style=deck] .srow.idle .st::before{background:transparent;border:1.5px solid var(--idle)}
+html[data-style=deck] .srow.needs-input{background:var(--accent);color:var(--on-warn)}
+html[data-style=deck] .srow.needs-input .n,html[data-style=deck] .srow.needs-input .t,html[data-style=deck] .srow.needs-input .st{color:var(--on-warn);font-weight:600}
+html[data-style=deck] .tabs{border:1px solid var(--line2);border-radius:0}
+html[data-style=deck] .tabs button{border-radius:0}
+html[data-style=deck] .tabs button[aria-pressed=true],html[data-style=deck] .tabs button[aria-selected=true]{background:var(--fg);color:var(--bg)}
+html[data-style=deck] .toast{border-radius:0;background:var(--fg);color:var(--bg);box-shadow:none}
+html[data-style=deck] button,html[data-style=deck] .shbtn{border-radius:0}
+@media (max-width:699px){
+html[data-style=deck] .tile{padding:6px 5px;min-width:0;overflow:hidden}
+html[data-style=deck] .tile .l{font-size:0;justify-content:flex-start;gap:0}
+html[data-style=deck] .tile .l::after{font-size:10px;letter-spacing:.02em}
+html[data-style=deck] .tile .l svg,html[data-style=deck] .tile .l .ico{display:none}
+html[data-style=deck] .tile .v{font-size:24px}
+html[data-style=deck] .tile .s{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-style=deck] .srow .st{font-size:12px;padding:1px 6px;letter-spacing:.03em}
+html[data-style=deck] .srow .n{font-size:17px}
+}

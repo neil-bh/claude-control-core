@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""claude-telegram: Claude Control's Telegram inbound poller (systemd --user unit claude-telegram; docs/telegram.md).
+
+  claude-telegram [--skip-backlog] [--once] [--base-url URL]
+
+Reads BRIDGE_BOT_TOKEN and BRIDGE_ALLOWED_CHAT_ID from board_notify.tg_env_file() (~/.config/claude-board/telegram.env,
+mode 600). Refuses to start without both: it never runs unlocked. --skip-backlog: with no saved offset, start after the
+newest waiting update instead of processing what Telegram still holds. --once: one poll round, then exit (tests)."""
+import argparse
+import os
+import signal
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import board_notify  # noqa: E402
+import board_store  # noqa: E402
+import board_telegram  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="claude-telegram")
+    ap.add_argument("--skip-backlog", action="store_true")
+    ap.add_argument("--once", action="store_true")
+    ap.add_argument("--base-url", default=os.environ.get("BOARD_URL", ""), help="add a Files link to receipts (default: only when BOARD_URL is set)")
+    a = ap.parse_args()
+    tok, chat, why = board_notify.telegram_config()
+    if why:
+        print(f"claude-telegram: {why} ({board_notify.tg_env_file()})", file=sys.stderr)
+        return 2
+    board_store.AUTO_INBOX = True   # a file the owner sends from Telegram lands in ~/Inbox as an upload does (0.70.0)
+    p = board_telegram.Poller(tok, chat, base_url=a.base_url)
+    done = []
+    for s in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(s, lambda *_: done.append(1))
+    p.log("started" + (" (--skip-backlog)" if a.skip_backlog else ""))
+    p.run(skip_backlog=a.skip_backlog, once=a.once, stop=lambda: bool(done))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

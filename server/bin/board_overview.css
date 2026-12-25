@@ -1,0 +1,704 @@
+
+:root{--p0:#2dd4bf;--p1:#ff9f43;--p2:#a78bfa;--p3:#60a5fa;--p4:#f472b6;--p5:#a3e635;--on-warn:#ffffff;
+--verc:#5b6377;
+
+--pk:#fcfbff;--psky:#f8fbff;--ptl:#ffffff;--plist:#fbfdfd;--pfeed:#fffcf9;--sheen:rgba(255,255,255,0);--skyglow:rgba(42,120,214,.035);
+--glow1:rgba(203,90,50,.07);--glow2:rgba(42,120,214,.08);--glow3:rgba(10,143,110,.04);
+--shadow:0 1px 2px rgba(16,19,28,.05),0 8px 24px rgba(16,19,28,.06);
+--glass:rgba(255,255,255,.78);
+--e1:0 1px 2px rgba(16,19,28,.06);--e2:0 2px 6px rgba(16,19,28,.07),0 12px 28px rgba(16,19,28,.10);--e3:0 4px 12px rgba(16,19,28,.10),0 28px 64px rgba(16,19,28,.22);
+/* design tokens (0.28.0): one scale each for space, corner, type and motion; components use these, not literals */
+--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+--r1:6px;--r2:10px;--r3:14px;--r4:20px;--rf:999px;
+--t-xs:12px;--t-sm:12.5px;--t-md:14px;--t-lg:16px;--t-xl:20px;--t-2xl:26px;
+--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.3,1.5,.5,1);--d1:.12s;--d2:.22s;--d3:.42s;
+--ui:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--on-warn:#141000;
+--verc:#8a92a8;
+
+--pk:#131730;--psky:#0b1220;--ptl:#0f131e;--plist:#0e151d;--pfeed:#16141e;--sheen:rgba(255,255,255,.05);--skyglow:rgba(107,164,255,.06);
+--glow1:rgba(236,138,99,.11);--glow2:rgba(86,128,255,.13);--glow3:rgba(64,200,170,.05);
+--shadow:0 1px 0 rgba(255,255,255,.07) inset,0 0 0 1px rgba(0,0,0,.35),0 14px 36px rgba(0,0,0,.42);
+--glass:rgba(13,17,28,.72);
+--e1:0 1px 0 rgba(255,255,255,.06) inset,0 1px 2px rgba(0,0,0,.4);--e2:0 1px 0 rgba(255,255,255,.07) inset,0 10px 28px rgba(0,0,0,.5);--e3:0 1px 0 rgba(255,255,255,.08) inset,0 0 0 1px rgba(0,0,0,.5),0 30px 80px rgba(0,0,0,.66)}}
+:root[data-theme=dark]{--on-warn:#141000;
+--verc:#8a92a8;
+
+--pk:#131730;--psky:#0b1220;--ptl:#0f131e;--plist:#0e151d;--pfeed:#16141e;--sheen:rgba(255,255,255,.05);--skyglow:rgba(107,164,255,.06);
+--glow1:rgba(236,138,99,.11);--glow2:rgba(86,128,255,.13);--glow3:rgba(64,200,170,.05);
+--shadow:0 1px 0 rgba(255,255,255,.07) inset,0 0 0 1px rgba(0,0,0,.35),0 14px 36px rgba(0,0,0,.42);
+--glass:rgba(13,17,28,.72);
+--e1:0 1px 0 rgba(255,255,255,.06) inset,0 1px 2px rgba(0,0,0,.4);--e2:0 1px 0 rgba(255,255,255,.07) inset,0 10px 28px rgba(0,0,0,.5);--e3:0 1px 0 rgba(255,255,255,.08) inset,0 0 0 1px rgba(0,0,0,.5),0 30px 80px rgba(0,0,0,.66)}
+@media (prefers-contrast:more){:root{--line:#7b8296;--line2:#555d72;--mut:#4a5163;--fg2:#262b38}
+ :root[data-theme=dark]{--line:#69738f;--line2:#8e98b3;--mut:#b9c0d2;--fg2:#dfe3ee}}
+@media (prefers-contrast:more) and (prefers-color-scheme:dark){:root:not([data-theme=light]){--line:#69738f;--line2:#8e98b3;--mut:#b9c0d2;--fg2:#dfe3ee}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 var(--ui);margin:0;overflow-x:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r1)}
+::selection{background:color-mix(in srgb,var(--accent) 32%,transparent)}
+button{touch-action:manipulation}
+/* a still backdrop: one warm and one cool glow behind the panels, so the page is not a single flat tone */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(60vw 52vh at 3% -8%,var(--glow1),transparent 64%),radial-gradient(70vw 60vh at 100% -6%,var(--glow2),transparent 62%),radial-gradient(80vw 60vh at 50% 112%,var(--glow3),transparent 62%)}
+*{scrollbar-color:var(--line) transparent}
+a{color:inherit;text-decoration:none}
+html:not(.js) #app{display:none} html.js #fallback{display:none}
+#fallback{padding:16px;max-width:1400px}
+#fallback h1{font-size:20px;margin:0 0 4px} #fallback h2{font-size:16px;margin:24px 0 8px} #fallback p{color:var(--mut);margin:0 0 12px}
+.fkpi{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 16px} .fkpi div{border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+.fkpi b{font-size:22px;display:block} .fkpi .n b{color:var(--need)} .fkpi .w b{color:var(--work)}
+.wrap{overflow-x:auto} #fallback table{border-collapse:collapse;width:100%}
+#fallback th,#fallback td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+#fallback td.task{white-space:normal;min-width:200px} #fallback td.num{text-align:right;font-variant-numeric:tabular-nums}
+#fallback th{color:var(--mut);font-weight:600;font-size:13px}
+#fallback .pill{padding:1px 8px;border-radius:999px;font-size:13px;border:1px solid currentColor}
+#fallback .working .pill{color:var(--work)} #fallback .needs-input .pill{color:var(--need)} #fallback .idle .pill,#fallback .ended .pill{color:var(--idle)}
+#fallback svg .lbl{fill:var(--fg);font-size:12px} #fallback svg .tick{fill:var(--mut);font-size:11px} #fallback svg .grid{stroke:var(--line)}
+#fallback svg .work{fill:var(--work)} #fallback svg .helper{fill:var(--h2)} #fallback svg .wait{fill:var(--need)}
+.legend span{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 12px;vertical-align:middle}
+
+.num{font-variant-numeric:tabular-nums}
+#app{margin:0 auto;padding:10px 14px calc(12px + var(--askres,0px));display:flex;flex-direction:column;gap:10px}
+html.dv #app{max-width:1500px;padding-bottom:calc(40px + var(--askres,0px))}
+/* overview: one screen, no page scroll; panels summarise and clip instead of growing */
+html.ov:not(.scroll),html.ov:not(.scroll) body{height:100%}
+html.ov:not(.scroll) body{overflow:hidden}
+html.ov:not(.scroll) #app{height:100vh;height:100dvh}
+html.ov .dvonly,html.dv .ovonly{display:none!important}
+header{display:flex;align-items:center;gap:8px 10px;flex:none;min-width:0}
+/* the lockup: the mark (which is also the heartbeat), the name, and the version stamp under it at every size */
+.brand{white-space:nowrap;min-width:0;flex:none}
+.brand a{display:flex;align-items:center;gap:8px;min-width:0}
+.bt{display:flex;flex-direction:column;line-height:1;min-width:0}
+.bn{font-size:15.5px;font-weight:500;letter-spacing:-.01em;color:var(--fg2)} .bn b{font-weight:680;color:var(--fg)}
+.ver.inapp .bfor{color:var(--fg2);font-weight:600}
+.ver{font-size:9px;font-weight:500;color:var(--verc,var(--mut));letter-spacing:.02em;margin-top:3px;font-variant-numeric:tabular-nums}
+.spacer{flex:1}
+.skip{position:absolute;left:8px;top:-60px;z-index:200;padding:8px 14px;border-radius:8px;background:var(--panel);color:var(--fg);border:2px solid var(--accent);font:600 14px system-ui,sans-serif;text-decoration:none}.skip:focus{top:8px}
+#main:focus{outline:none}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:var(--rf);padding:2px 10px;font-size:var(--t-sm);color:var(--fg2);white-space:nowrap;min-height:26px;box-shadow:var(--e1)}
+.chip b{color:var(--fg);font-weight:600}
+#link .ld{width:9px;height:9px;border-radius:50%;flex:none;background:var(--work)}#link .ld.late{background:var(--warn)}#link .ld.off{background:var(--need)}
+#link.dot{padding:0;width:26px;justify-content:center}#link.dot .ldt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#link.pending{cursor:pointer;border-color:var(--warn);color:var(--warn)} #link.pending .pend{color:var(--warn);font-weight:600;animation:pendbr 3.2s ease-in-out infinite}
+@keyframes pendbr{50%{opacity:.55}}
+#pendpop{position:fixed;z-index:60;max-width:min(340px,calc(100vw - 16px));background:var(--panel);border:1px solid var(--warn);border-radius:12px;padding:10px 12px;box-shadow:var(--e2,0 8px 24px rgba(0,0,0,.25));font-size:var(--t-sm);color:var(--fg2)}
+#pendpop b{color:var(--warn)} #pendpop ul{margin:6px 0 0;padding-left:16px} #pendpop li{margin:5px 0} #pendpop code{display:block;font-size:11.5px;color:var(--fg);opacity:.75;overflow-wrap:anywhere}
+a.chip,button.chip{transition:border-color var(--d1),background var(--d1),transform var(--d1) var(--ease),color var(--d1)}
+a.chip:hover,button.chip:hover{border-color:var(--line2);background:color-mix(in srgb,var(--panel) 92%,var(--fg));color:var(--fg)}
+a.chip:active,button.chip:active{transform:scale(.96)}
+.demo{background:var(--warn);color:var(--on-warn,#141000);border-color:transparent;font-weight:700;letter-spacing:.06em}
+button.chip{cursor:pointer;font:inherit;font-size:12.5px}
+/* the mark: a small sunburst round a core. Lit and flaring with each heartbeat while the stream is live; the rays
+   dim when it runs late and go grey round a red core when it is lost. A snapshot page shows it lit and still. */
+.beat{display:inline-flex;flex:none;--rl:var(--brand);--rs:var(--brand2);--core:var(--brand)}
+.beat{position:relative} .beat svg{display:block;overflow:visible} .beat svg+svg{position:absolute;left:0;top:0} .beat .rl{stroke:var(--rl);stroke-width:2.3} .beat .rs{stroke:var(--rs);stroke-width:2}
+.beat .core circle{fill:var(--core)} .beat .halo{opacity:0} .beat .halo circle{fill:none;stroke:var(--core);stroke-width:1.2}
+.beat .rays,.beat .halo{transform-origin:50% 50%} .beat .rays,.beat .core{transition:opacity .5s} .beat path,.beat circle{transition:stroke .5s,fill .5s}
+.beat.late{--core:var(--warn)} .beat.late .rays{opacity:.45}
+.beat.off{--rl:var(--idle);--rs:var(--idle);--core:var(--need)} .beat.off .rays{opacity:.6}
+.beat.tick .rays{animation:flare .9s ease-out} .beat.on.tick .halo{animation:halo .9s ease-out}
+@keyframes flare{0%{transform:scale(.84);opacity:.7}45%{transform:scale(1.07)}100%{transform:scale(1)}}
+@keyframes halo{from{transform:scale(1);opacity:.8}to{transform:scale(2.9);opacity:0}}
+@keyframes ping{from{transform:scale(.5);opacity:.9}to{transform:scale(1.9);opacity:0}}
+.crumb{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.crumb h1{font-size:20px;margin:0 6px 0 2px;font-weight:650;letter-spacing:-.01em}
+
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,1.25fr));gap:8px;flex:none}
+/* every surface has a faint top light; each region of the page sits on its own slightly different tone (--pc) */
+.tile,.panel,.card{--pc:var(--panel);background:linear-gradient(180deg,var(--sheen),transparent 46%) var(--pc);border:1px solid var(--line);border-radius:var(--r3);box-shadow:var(--shadow)}
+.tile{--pc:var(--pk)} #p-sky{--pc:var(--psky)} #p-tl,#p-charts{--pc:var(--ptl)} #p-list,#p-runs{--pc:var(--plist)} #p-feed{--pc:var(--pfeed)}
+#p-sky{background:radial-gradient(62% 72% at 50% 46%,var(--skyglow),transparent 72%),linear-gradient(180deg,var(--sheen),transparent 46%) var(--pc)}
+.tile::after{content:"";position:absolute;left:12px;width:38%;top:0;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--tc,transparent),transparent);opacity:.85}
+#k-needs{--tc:var(--need)} #k-working{--tc:var(--work)} #k-idle{--tc:var(--idle)} #k-helpers{--tc:var(--h2)} #k-out{--tc:var(--accent)} #k-fh,#k-sd{--tc:var(--brand)}
+.tile{padding:8px 12px 7px;min-width:0;position:relative;overflow:hidden}
+.tile .v{font-size:26px;font-weight:650;line-height:1.1;letter-spacing:-.02em;display:inline-block;transform-origin:left center}
+.tile .l{color:var(--mut);font-size:12px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tile .l i{display:inline-flex;flex:none}
+.tile .s{color:var(--mut);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:1251px){.tile .s{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}}  /* a second line rather than "…" (hidden at 1250 px and under, where the tile's tooltip has it) */
+.tile.alarm{border-color:var(--need);cursor:pointer} .tile.alarm .v{color:var(--need)}
+.tile.lit{--pc:color-mix(in srgb,var(--tc) 7%,var(--pk))} .tile .v{transition:color var(--d2)}
+.tile.alarm::before{content:"";position:absolute;inset:0;background:var(--need);opacity:.08;animation:breathe 1.6s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.2}}
+.bump{animation:bump .5s ease-out} @keyframes bump{30%{transform:scale(1.12)}}
+.ring{display:flex;gap:9px;align-items:center;min-width:0;height:100%}
+.ring svg{flex:none} .ring .t{min-width:0}
+.ring .t b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap} .ring .t span{display:block;color:var(--mut);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ring circle{fill:none;stroke-width:5} .ring .trk{stroke:var(--line)} .ring .arc{stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1),stroke .4s}
+.pace0 .arc{opacity:.7}.pace2 .arc{animation:ringp 3.2s ease-in-out infinite}.pace3 .arc{animation:ringp 2s ease-in-out infinite}.pace4 .arc{animation:ringp 1s ease-in-out infinite}.ring.pace4 .arc{stroke-width:6}
+@keyframes ringp{0%,100%{opacity:1}50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.ring .arc,.chip.use .arc{animation:none!important}}
+.ring text{fill:var(--fg);font-size:12px;font-weight:650;text-anchor:middle;dominant-baseline:central}
+
+.tabs{display:none;flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.tabs button{flex:1;background:none;border:0;color:var(--fg2);font:inherit;font-size:13px;font-weight:600;padding:6px 4px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 22%,var(--panel));color:var(--fg);box-shadow:inset 0 -2px 0 var(--accent)}
+
+#main{display:grid;gap:10px;min-height:0;min-width:0;grid-template-columns:minmax(0,1fr) 410px}
+html.ov #main{flex:1 1 0}
+.colL,.colR{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
+.panel{padding:9px 12px 10px;min-width:0;min-height:0;display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;gap:8px;margin-bottom:5px;flex:none;min-width:0;white-space:nowrap}
+.ph h2{min-width:0;font-size:12px;font-weight:650;margin:0;letter-spacing:.04em;text-transform:uppercase;color:var(--fg2)}
+.ph h2::before{content:"";display:inline-block;width:3px;height:10px;border-radius:2px;background:var(--brand);margin-right:7px;vertical-align:-1px;opacity:.9}
+.ph .hint{color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pb{flex:1 1 auto;min-height:0;min-width:0;position:relative}
+html.ov #p-sky{flex:1 1 0;min-height:150px} html.ov #p-tl{flex:0 0 auto} html.ov #p-list{flex:0 1 auto;max-height:64%} html.ov #p-feed{flex:1 1 0;min-height:92px}
+html.ov #listb,html.ov #feedb,html.ov #tlb{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#skyb{overflow:hidden} html.dv #skyb{height:300px;flex:none}
+#sky{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+/* 0.68.0 Tower: the third map style has a canvas of its own (pwa/tower/tower.js, loaded when chosen); the list under it is for screen readers */
+#tower{position:absolute;inset:0;display:none;touch-action:pan-y}#skyb.tower #tower{display:block}#skyb.tower #sky{display:none}
+.tw-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;list-style:none}
+.ico{flex:none;vertical-align:-.2em;overflow:visible} .ico .st{stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.bot{display:inline-block;position:relative;flex:none;vertical-align:middle;line-height:0} .bot.faded{opacity:.62}
+.bot>svg{display:block;position:relative;overflow:visible} .bot>svg.bl{position:absolute;left:0;top:0;pointer-events:none}
+.bot.working .arml{animation:btype .3s ease-in-out infinite alternate} .bot.working .armr{animation:btype .3s ease-in-out infinite alternate-reverse}
+@keyframes btype{to{transform:translateY(-4.2%)}}
+.bot.working .eyes{animation:bscan 2.6s ease-in-out infinite} @keyframes bscan{0%,100%{transform:translateX(-2.7%)}50%{transform:translateX(2.7%)}}
+.bot.needs-input .armr{transform-origin:70.4% 66.7%;animation:bwave .45s ease-in-out infinite alternate} @keyframes bwave{from{transform:rotate(-10deg)}to{transform:rotate(14deg)}}
+.bot.needs-input .eyes{animation:ccblink 1.2s ease-in-out infinite} @keyframes ccblink{50%{opacity:.72}}
+/* the cheer (a turn just finished): two small hops, both hands waving, once; board_overview.js swaps the figure back to idle after it */
+.bot.cheer{animation:cchop 1.2s ease-out 1 both} @keyframes cchop{0%,36%,68%,100%{transform:translateY(0)}18%{transform:translateY(-13%)}52%{transform:translateY(-6%)}}
+.bot.cheer .armr{transform-origin:70.4% 66.7%;animation:ccyay .3s ease-in-out 4 alternate} .bot.cheer .arml{transform-origin:29.6% 66.7%;animation:ccyay .3s ease-in-out 4 alternate-reverse}
+@keyframes ccyay{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+.bot.cheer .jet{transform-origin:50% 83.3%;animation:bjet .16s ease-in-out 8 alternate}
+.bot.working .jet,.bot.mini.long .jet{transform-origin:50% 83.3%;animation:bjet .16s ease-in-out infinite alternate} .bot.mini .jet{transform-origin:50% 85.2%} @keyframes bjet{to{transform:scaleY(.5)}}
+.bot.gem .jet{transform-origin:50% 89.8%}.bot.gem.mini .jet{transform-origin:50% 94.6%}
+.bot.long .eyes{animation:bscan 5s ease-in-out infinite}
+.hourglass{animation:hflip 4s ease-in-out infinite} @keyframes hflip{0%,80%{transform:rotate(0)}100%{transform:rotate(180deg)}}
+#instcard{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:10px 12px;max-width:calc(100vw - 24px);font-size:13.5px}
+#instcard .instmark{width:36px;height:36px;flex:none}#instcard b{display:block}#instcard span{color:var(--mut);font-size:12px}#instcard .sp{flex:1}
+#instcard[hidden]{display:none}
+/* a phone keeps the name: "Claude" over "Control" when the row is tight; the theme switch moves into Aa */
+@media (max-width:440px){header .brand{flex:none;overflow:visible}header .bn{display:flex;flex-direction:column;line-height:1.05;font-size:14px}header .ver.inapp{max-width:none}header .ver{margin-top:2px;max-width:76px;overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:360px){header{flex-wrap:wrap;row-gap:6px}header .brand{flex-basis:100%}header .bn{flex-direction:row;gap:5px;font-size:15px}header .ver{max-width:none}}
+/* a phone: menu, wordmark, at-work pill, Files and Secrets (icon-only, 40px targets) stay on the first row; if the owner's Open/New project/questions buttons do not fit they are the ones that wrap */
+@media (max-width:520px){header{flex-wrap:wrap;column-gap:6px;padding-right:5px}header .spacer{display:none}header #sharesbtn{margin-left:auto}header .shbtn{order:4}header #slot-header,header .qbtn{order:5}header .brand{flex:0 1 auto!important;min-width:0}header .bt{min-width:0}header .ver{max-width:7em;overflow:hidden;text-overflow:ellipsis}#demo{display:none!important}}  /* the demo chip only exists on ?demo=1; the phone has no room for it */
+@media (max-width:520px){header .ver{display:none}}
+@media (max-width:520px){header.tight .bt{display:none}header.tight .brand{flex:0 0 auto!important}}  /* fitHeader(): the name gives way before any button wraps */
+@media (max-width:320px){header .bt{display:none}}  /* very narrow (a zoomed app window): the sun mark stands for the name so Files and Secrets keep the row */
+@media (max-width:520px){header .bn{flex-direction:column!important;gap:0!important;font-size:14px!important}header .brand{overflow:hidden}}  /* the demo chip only exists on ?demo=1 */
+#me{flex:none;width:30px;height:30px;border-radius:50%;background:url(/api/avatar) center/cover;box-shadow:0 0 0 2px var(--me,var(--accent))}
+#me[hidden]{display:none}
+#me[role=button]{cursor:pointer;position:relative}#me[role=button]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#me.pend::after{content:"";position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:var(--warn,#f0b429);box-shadow:0 0 0 2px var(--bg)}
+.ver.upd{color:var(--brand,#ec8a63)!important;font-weight:700;cursor:pointer;text-decoration:underline}
+/* An app window drawn into its title bar (window controls overlay, if a browser keeps it on): keep the header's
+   buttons clear of the system's own buttons, and let the empty part of the header move the window */
+@media (display-mode: window-controls-overlay){header{padding-right:calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 10px)!important;-webkit-app-region:drag;app-region:drag}
+  header button,header a,header input,header .chip,#me{-webkit-app-region:no-drag;app-region:no-drag}}
+@media (pointer:fine) and (max-width:460px){#me{display:none}}  /* a very narrow mouse window: the picture gives way so the header fits */
+/* with a mouse the browser zooms itself: the same button keeps only alerts and chime (and the theme chip stays in the header) */
+#zoomhud{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:var(--z-toast,100000);background:#000c;color:#fff;font:700 22px system-ui,sans-serif;padding:12px 20px;border-radius:14px;pointer-events:none}#zoomhud[hidden]{display:none}
+.shbtn{cursor:pointer;display:inline-flex;align-items:center;gap:5px}.shbtn b{background:var(--need);color:#fff;border-radius:999px;font-size:11px;padding:0 6px;line-height:17px}
+.shbtn i[data-ic]{display:inline-flex;align-items:center;justify-content:center;line-height:0}  /* the Files icon sat 3 px low in its pill: the <i> had a text line box taller than the icon */
+.shbtn{text-decoration:none;color:inherit}.shbtn[hidden]{display:none}.shl{display:inline;font-weight:600}@media (max-width:250px){.shl{display:none}}
+@media (max-width:520px){#clock{display:none}}
+/* 0.62.13 phones (and the 140% zoomed 278px layout): Files and Secrets keep just their icon (the count badge rides on its corner, the
+   label stays as aria-label/title) and the owner's picture gives way, so the header row never wraps. 40px touch targets. */
+@media (max-width:520px){.shbtn{position:relative;justify-content:center;min-width:40px;min-height:40px;padding:2px 0;gap:0}.shbtn .shl{display:none}
+  .shbtn b{position:absolute;top:-5px;right:-5px;padding:0 5px;line-height:16px;font-size:10.5px}#me{display:none!important}}
+#legend{position:fixed;inset:0;z-index:var(--z-sheet,99000);display:flex;align-items:center;justify-content:center;background:rgba(4,6,12,.5);padding:10px}
+#legend .lgb{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:0;max-width:900px;width:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+#legend .lgbd{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 16px 14px}
+#legend h4{margin:11px 0 5px;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--fg2)}
+.lgg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:7px 14px}
+.lg{display:flex;gap:9px;align-items:center;font-size:12px;color:var(--fg2);line-height:1.3;min-width:0} .lg b{color:var(--fg);font-weight:600}
+.lgi{flex:none;display:inline-flex;align-items:center;gap:3px;min-width:48px;justify-content:center}
+.lgn{color:var(--mut);font-size:11.5px;margin:6px 0 0}
+#feed{list-style:none;margin:0;padding:0}
+#feed li{display:grid;grid-template-columns:auto 16px minmax(0,1fr);gap:6px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12.5px;align-items:baseline}
+#feed li:last-child{border-bottom:0}
+#feed time{color:var(--mut);font-size:11.5px}
+#feed .ic{align-self:start;justify-self:center;display:flex;margin-top:2px}
+#feed .p{font-weight:600} #feed .x{color:var(--fg2);overflow-wrap:anywhere}
+html.ov #feed li>span:last-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#feed li.new{animation:slidein .5s ease-out} @keyframes slidein{from{opacity:0;transform:translateY(-8px)}}
+html.dv #feedb{max-height:330px;overflow-y:auto}
+.empty{color:var(--mut);font-size:12.5px;padding:8px 0}
+.empty.none{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 12px;text-align:center}.empty.none b{color:var(--fg)}.empty.none .eh{max-width:34ch;line-height:1.45}
+
+/* compact session rows (overview) */
+.srow{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:1px 7px;align-items:center;padding:5px 2px 5px 7px;border-bottom:1px solid var(--line);border-radius:var(--r1);cursor:pointer;overflow:clip;transition:background var(--d1)}
+.srow:last-child{border-bottom:0}
+.srow:hover,.srow.kb{background:var(--hover)} .srow.kb{box-shadow:inset 0 0 0 1.5px var(--accent)}
+/* the state rail: a session's state reads down the left edge before any word does */
+.srow::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--idle);opacity:.35;pointer-events:none}
+.srow.working::before{background:var(--work);opacity:.9} .srow.needs-input::before{top:0;bottom:0;border-radius:0;background:var(--need);opacity:1}
+.srow .dot{grid-row:1/3;display:flex;align-items:center;justify-content:center}
+.srow .t .lo{color:var(--warn);font-weight:600}
+.srow .n{font-weight:650;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .st{font-size:12px;white-space:nowrap;text-align:right} .srow.working .st{color:var(--work)} .srow.needs-input .st{color:var(--need);font-weight:650} .srow.idle .st{color:var(--mut)}
+.srow .t{grid-column:2;color:var(--mut);font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;overflow-wrap:anywhere}  /* 0.139.0: two lines before any "…" */
+.srow.needs-input .t{color:var(--need)}
+/* 0.88.0 phones: nothing important ends in an ellipsis; the name and the status line wrap instead */
+@media (max-width:440px){.srow .n,.srow .t{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.25}.srow{align-items:start}.srow .dot{align-self:center}.srow .st,.srow .m{align-self:start}.srow .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}}
+.srow .m{display:flex;align-items:center;gap:6px;justify-content:flex-end;font-size:11.5px;color:var(--fg2);white-space:nowrap}
+.srow .mg{width:44px;height:5px;border-radius:3px;background:var(--bg2);border:1px solid var(--line);position:relative;overflow:hidden}
+.srow .mg b{position:absolute;left:0;top:0;bottom:0}
+.srow .hd{display:inline-flex}
+/* the owner's close button on an idle session: /exit after board_end's idle check (the owner, 17 Nov) */
+html.can-end .srow{grid-template-columns:26px minmax(0,1fr) auto 24px}
+.srow .endx{grid-column:4;grid-row:1/3;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--bg2);color:var(--fg2);cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.srow .endx:hover,.srow .endx:focus-visible{background:var(--need);border-color:var(--need);color:#fff}
+@media (pointer:coarse){.srow .endx{width:26px;height:26px}html.can-end .srow{grid-template-columns:26px minmax(0,1fr) auto 28px}}
+/* phone at the default zoom (layout <=360px): no checkbox column, tokens on line 2, so the name stays readable */
+@media (max-width:360px){.srow,html.can-end .srow{grid-template-columns:26px minmax(0,1fr) auto;gap:1px 5px;padding-left:4px}.srow .endx{display:none}.srow .m{grid-column:3;grid-row:2;justify-content:flex-end}.srow .t{grid-column:2}}
+.srow.needs-input{background:color-mix(in srgb,var(--need) 11%,transparent)}
+@keyframes blink{50%{opacity:.25}}
+.slot:empty{display:none}
+.card .slot{margin-top:9px}
+.selbar{display:flex;align-items:center;gap:6px;margin-left:auto}
+.selbar .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.selact{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:8px;width:min(560px,calc(100vw - 24px));box-sizing:border-box;padding:7px 8px 7px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line2);box-shadow:var(--e3,0 10px 30px rgba(0,0,0,.35))}
+.selact[hidden]{display:none}.selact .chip{min-height:36px;display:inline-flex;align-items:center}
+.selact .selct{flex:1;min-width:0;font-size:13px;color:var(--fg);font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selact #opensel{background:var(--accent);border-color:var(--accent);color:#fff}
+.selgo .selic{width:14px;height:14px;margin-right:5px;flex:none}
+/* 0.98.0: with a mouse (the Windows app, a browser) the bulk-action bar is a clear rectangular bar above the ask bar; the Select chip carries a check-square icon so it reads as a mode */
+@media (min-width:700px){.selact{bottom:calc(var(--askres,0px) + 18px);width:min(720px,calc(100vw - 48px));border-radius:var(--r3);border:2px solid var(--accent);padding:10px 12px 10px 18px;gap:10px}.selact .selct{font-size:15px}.selact .chip{min-height:38px;padding:0 16px;font-size:14px}}
+html.hasnav .selact{bottom:calc(62px + env(safe-area-inset-bottom))}
+.srow .ck{display:none}
+/* 0.95.0: selecting several (the owner: the check badge sat on the robot). The whole row is tinted and outlined when picked; the check is a ring in its own gutter at the row's right edge, never over the robot */
+.srow.sel{background:color-mix(in srgb,var(--accent) 13%,transparent);box-shadow:inset 0 0 0 2px var(--accent)}.srow.sel::before{background:var(--accent);opacity:1}
+.srow.selmode{position:relative;padding-right:40px!important}
+.srow.selmode .ck{display:flex;position:absolute;right:10px;top:50%;transform:translateY(-50%);width:22px;height:22px;border-radius:50%;border:2px solid var(--mut);background:var(--bg);color:transparent;font-size:13px;line-height:1;align-items:center;justify-content:center;font-weight:700}
+.srow.sel .ck{background:var(--accent);border-color:var(--accent);color:#fff}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.card{padding:11px 13px;min-width:0;position:relative;transition:border-color .4s,box-shadow .4s}
+.card.needs-input{border-color:var(--need);box-shadow:0 0 0 1px var(--need),0 0 30px -6px var(--need)}
+.card .r1{display:flex;align-items:center;gap:8px;margin-bottom:6px} .card .r1 .bot{margin:-3px -2px -3px -3px}
+.card .nowl.long{color:var(--warn);font-weight:600} .card .nowl.long b{color:var(--warn)} .card .nowl.long span.w{color:var(--fg2);font-weight:400}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 9px 2px 8px;font-size:12px;font-weight:600;border:1px solid var(--line);white-space:nowrap}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.working{color:var(--work)} .pill.needs-input{color:var(--need);border-color:var(--need)} .pill.idle{color:var(--idle)}
+.pill.working i{animation:blink 1.2s ease-in-out infinite}
+.pill span{color:var(--fg2);font-weight:500}
+.card .model{margin-left:auto;color:var(--mut);font-size:11.5px;white-space:nowrap}
+.card h3{font-size:15px;margin:0;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card h3 a:hover{text-decoration:underline}
+.card .who{color:var(--mut);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .task{color:var(--fg2);font-size:13px;margin:6px 0 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
+.card .wait{color:var(--need);font-size:12.5px;font-weight:600;margin:-2px 0 8px}
+.card .nowl{font-size:12.5px;color:var(--fg2);margin:0 0 6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .nowl b{color:var(--mut);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+.card .nowl b.v{color:var(--fg);text-transform:none;font-size:inherit;letter-spacing:0;margin:0}.srow .tp b{font-weight:650;color:var(--fg2)}
+.card .task.none{color:var(--mut);font-style:italic}
+.gauge{position:relative;height:8px;border-radius:4px;background:var(--bg2);border:1px solid var(--line);margin:3px 0 2px}
+.gauge b{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--accent);transition:width .9s cubic-bezier(.2,.8,.2,1),background .4s}
+.gauge u{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--mut)}
+.gauge em,.srow .mg em{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--fg)}
+/* Activity in the sessions list, matched to the map (the owner, 16 Nov), all quiet: a working bot bobs and a
+   faint light runs under its row; a session waiting on the owner breathes red; a long step's hourglass turns;
+   compacting runs an orange shimmer through the context gauge; a finished compaction flashes the gauge
+   green; a new helper gives the row a small pop. Child animations take their phase from the clock (--ph),
+   so redrawing a row never makes them jump. */
+.srow,.card{position:relative}
+.srow.working .dot>.bot,.card.working .r1>.bot{animation:botbob 2.4s ease-in-out infinite;animation-delay:var(--ph,0s)}
+@keyframes botbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
+.srow.working::after,.card.working::after{content:"";position:absolute;left:0;width:34%;bottom:0;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--work),transparent);opacity:.6;animation:runlight 3.2s linear infinite;will-change:transform}
+@keyframes runlight{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+.card{overflow:clip}
+.srow.needs-input::after,.card.needs-input::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:var(--need);opacity:0;animation:needbreath 2.6s ease-in-out infinite;will-change:opacity}
+@keyframes needbreath{50%{opacity:.13}}
+.srow .lo svg,.nowl.long svg{animation:hourglass 3s ease-in-out infinite;animation-delay:var(--ph,0s);transform-origin:50% 50%}
+@keyframes hourglass{0%,70%{transform:rotate(0)}85%,100%{transform:rotate(180deg)}}
+.mg.cmp,.gauge.cmp{border-color:#f97316}
+.mg.cmp::after,.gauge.cmp::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:repeating-linear-gradient(115deg,rgba(249,115,22,0) 0 6px,rgba(249,115,22,.55) 6px 9px);background-size:24px 100%;animation:cmpflow .7s linear infinite;animation-delay:var(--ph,0s)}
+@keyframes cmpflow{from{background-position:0 0}to{background-position:24px 0}}
+[data-fx=compacted] .mg,[data-fx=compacted] .gauge{animation:cmpdone 2.4s ease-out}
+@keyframes cmpdone{0%{box-shadow:0 0 0 0 rgba(34,197,94,0);border-color:var(--line)}15%{box-shadow:0 0 10px 2px rgba(34,197,94,.85);border-color:#22c55e}100%{box-shadow:0 0 0 0 rgba(34,197,94,0);border-color:var(--line)}}
+[data-fx=compacted]{animation:rowglow 2.4s ease-out}
+@keyframes rowglow{15%{background:rgba(34,197,94,.10)}100%{background:transparent}}
+[data-fx=helper] .dot>.bot,[data-fx=helper] .r1>.bot{animation:pop .6s cubic-bezier(.3,1.6,.5,1)}
+.srow.enter,.card.enter{animation:rowin var(--d3) var(--ease)} @keyframes rowin{from{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes pop{40%{transform:scale(1.25)}100%{transform:scale(1)}}
+.srow .mg u{position:absolute;top:0;bottom:0;width:1px;background:var(--mut);opacity:.7} .srow .mg em{top:0;bottom:0}
+.cxn{display:flex;gap:5px;align-items:flex-start;font-size:11.5px;line-height:1.3;color:var(--warn);margin:0 0 4px} .cxn.bad{color:var(--need)} .cxn .ico{flex:none;margin-top:1px}
+.lgi .gauge{width:58px;margin:0}
+.row{display:flex;justify-content:space-between;gap:8px;color:var(--mut);font-size:11.5px}
+.row b{color:var(--fg);font-weight:600}
+.spark{display:block;width:100%;height:26px;margin-top:6px}
+.spark rect{fill:var(--accent)}
+.helpers{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.hc{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:2px 7px;font-size:12px;color:var(--fg2);white-space:nowrap}
+.hc b{color:var(--fg);font-weight:600}
+.prog{margin-top:9px;border-top:1px dashed var(--line);padding-top:7px;font-size:12px;color:var(--fg2)}
+.steps{display:flex;gap:3px;margin-bottom:4px}
+.steps i{flex:1;height:5px;border-radius:3px;background:var(--bg2);border:1px solid var(--line)}
+.steps i.d{background:var(--accent);border-color:transparent}
+.steps i.c{background:var(--accent);border-color:transparent;animation:blink 1.4s ease-in-out infinite}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-left:auto;flex:none}
+.seg button{background:none;border:0;color:var(--fg2);font:inherit;font-size:12px;padding:2px 9px;cursor:pointer;min-height:24px}
+@media (pointer:coarse){.seg button{min-height:44px;min-width:40px}}
+.seg button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 22%,var(--panel));color:var(--fg);box-shadow:inset 0 -2px 0 var(--accent)}
+#tl{width:100%} #tl svg,.chart svg{display:block}
+#tl text,.chart text{font-size:11px;fill:var(--mut)} #tl text.lbl{fill:var(--fg);font-size:12px;font-weight:600}
+#tl a text.lbl:hover{text-decoration:underline}
+#tl .grid,.chart .grid{stroke:var(--line);stroke-width:1} #tl .work{fill:var(--work)} #tl .wait{fill:var(--need)} #tl .heat,.chart .bar{fill:var(--accent)}
+#tl .nowl{stroke:var(--fg);stroke-width:1.5} #tl .nowd{fill:var(--fg)}
+#tl{position:relative} #tl .nowp{position:absolute;top:15px;width:6px;height:6px;margin-left:-3px;border-radius:50%;border:1px solid var(--fg);pointer-events:none;animation:ping 1.8s ease-out infinite}
+#tl rect[data-tip]:hover,.chart rect.bar:hover{stroke:var(--fg);stroke-width:1}
+.chart .ctx{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round} .chart .ref{stroke-dasharray:3 4;stroke-width:1}
+.chart .hit{fill:transparent}
+.chart h4{margin:10px 0 2px;font-size:13px;font-weight:650} .chart h4 span{color:var(--mut);font-weight:400;font-size:12px}
+.chart .cap{color:var(--mut);font-size:11.5px;margin:4px 0 0}
+.dvtop{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+.dvtop .metas,.dvtop .cards{display:contents}
+.meta{padding:11px 13px}
+.meta h3{margin:0 0 4px;font-size:15px;font-weight:650;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.meta .path{color:var(--mut);font-size:12px;overflow-wrap:anywhere}
+.meta dl{margin:8px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:12.5px}
+.meta dt{color:var(--mut)} .meta dd{margin:0;color:var(--fg2);overflow-wrap:anywhere}
+/* 0.95.0: the template mark is ONE glyph at ONE size everywhere (session rows and cards, chart and facts headings, the project badge, the project switcher, the footer): a 12px diamond, filled when the project uses the template (green; amber with gaps), an outline when not (grey) */
+.tm{display:inline-block;flex:none;width:12px;height:12px;margin-right:5px;vertical-align:-1px;color:var(--mut)} .tm.on{color:var(--work)} .tm.gap{color:var(--warn)}
+.badge.tpl .tm{margin-right:0}.badge.tpl .tl{margin-left:5px}
+.badge{font-size:11.5px;font-weight:600;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--fg2);white-space:nowrap}
+.badge.on{color:var(--work);border-color:var(--work)} .badge.on.gap{color:var(--warn);border-color:var(--warn)} .badge .bv{font-weight:500;opacity:.75} @media (max-width:520px){.badge .bv{display:none}}
+@media (max-width:520px){.badge.tpl .tl{display:none}.badge.tpl{width:26px;height:26px;padding:0;display:inline-flex;align-items:center;justify-content:center}}
+.tw{overflow:auto;max-height:440px}
+.tw{container-type:inline-size}
+/* 0.110.3: a card that scrolls inside itself says so: a soft fade at the bottom edge while more rows wait below (class set by fadeScroll) */
+.fadescroll{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 28px),transparent)}
+table.runs{border-collapse:collapse;width:100%;font-size:12.5px}
+table.runs th{color:var(--mut);font-weight:600;font-size:12px;text-align:left;padding:4px 10px 4px 0;white-space:nowrap}
+table.runs td{padding:4px 10px 4px 0;border-top:1px solid var(--line);white-space:nowrap}
+table.runs td.r,table.runs th.r{text-align:right}
+table.runs i{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+table.runs .bar{display:inline-block;height:6px;border-radius:3px;background:var(--accent);vertical-align:middle;margin-left:8px}
+table.runs th:last-child,table.runs td:last-child{padding-right:0}
+@container (max-width:380px){table.runs .bar{display:none}table.runs th,table.runs td{padding-right:7px}table.runs th:last-child,table.runs td:last-child{padding-right:0}}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--fg);color:var(--bg);border-radius:8px;padding:6px 9px;font-size:12px;max-width:280px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.35);line-height:1.35}
+#tip b{font-weight:650}
+footer{color:var(--mut);font-size:12px}
+#err{display:none;background:var(--need);color:#fff;padding:8px 12px;border-radius:8px;font-size:12.5px}
+
+/* detail pages scroll; their main block is sky + feed side by side, timeline below */
+html.dv #main{grid-template-columns:minmax(0,1fr) 400px;grid-template-areas:"sky feed" "tl tl"}
+html.dv .colL,html.dv .colR{display:contents}
+html.dv #p-sky{grid-area:sky} html.dv #p-feed{grid-area:feed} html.dv #p-tl{grid-area:tl}
+/* ultrawide: four columns, timeline beside the constellation, sessions as full cards */
+@media (min-width:2200px){
+ html.ov #main{grid-template-columns:minmax(0,1.05fr) minmax(0,1.15fr) minmax(0,1.3fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"sky tl list" "sky feed list"}
+ html.ov .colL,html.ov .colR{display:contents}
+ html.ov #p-sky{grid-area:sky} html.ov #p-tl{grid-area:tl;max-height:60vh} html.ov #p-feed{grid-area:feed} html.ov #p-list{grid-area:list;max-height:none}
+ html.ov #listb .cards{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+ body{font-size:15px} .tile .v{font-size:30px}
+}
+@media (max-width:1250px){.tile .s{display:none}.kpis{grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,1.5fr))}}
+@media (max-width:1100px){#main{grid-template-columns:minmax(0,1fr) 300px}.hide-m{display:none!important}
+ html.dv #main{grid-template-columns:minmax(0,1fr);grid-template-areas:"sky" "feed" "tl"}}
+#k-gm,#k-cu{--tc:var(--gm)}
+/* Google tiles (13 Dec): the same ring tiles as Claude's two. One row of nine from 1100 px; below that the counts, then the four rings */
+@media (min-width:1100px){.kpis.ga{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.2fr) repeat(4,minmax(0,1.3fr))}
+ .kpis.ga:has(#k-cu[hidden]){grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.2fr) repeat(3,minmax(0,1.3fr))}}
+@media (min-width:700px) and (max-width:1099px){.kpis.ga{grid-template-columns:repeat(20,minmax(0,1fr))}.kpis.ga .tile{grid-column:span 4}.kpis.ga #k-fh,.kpis.ga #k-sd,.kpis.ga #k-gm,.kpis.ga #k-cu{grid-column:span 5}}
+@media (min-width:700px) and (max-width:1599px){.kpis.ga .ring{gap:7px}.kpis.ga .ring svg{width:36px;height:36px}.kpis.ga .tile{padding-left:8px;padding-right:6px}.kpis.ga .tile .l i{display:none}}
+@media (min-width:700px) and (max-width:1799px){html .kpis.ga .ring .rw{display:none!important}}
+@media (max-width:1599px){html[data-style] .kpis.ga .ring{gap:3px}html[data-style] .kpis.ga .ring svg{width:26px;height:26px}html[data-style] .kpis.ga #k-fh,html[data-style] .kpis.ga #k-sd,html[data-style] .kpis.ga #k-gm,html[data-style] .kpis.ga #k-cu{padding-left:3px;padding-right:1px}}
+@media (max-width:860px){.kpis{gap:6px}.tile{padding:6px 9px 5px}.tile .v{font-size:22px}.tile .l{font-size:11px}.ring svg{width:36px;height:36px}.ring .t span{font-size:10.5px}}
+@media (max-width:699px){
+ #app{padding:8px 12px 10px;gap:8px}
+ .hide-s{display:none!important}
+ .brand{flex:0 1 auto;overflow:hidden} .bn{font-size:15px} .beat svg{width:24px;height:24px}
+ .kpis{grid-template-columns:repeat(12,minmax(0,1fr))}
+ .tile{grid-column:span 4} .tile.k2{grid-column:span 6}
+ .ring{gap:7px}
+ html.ov .tabs{display:flex}
+ html.ov #main{display:flex;flex-direction:column}
+ html.ov .colL,html.ov .colR{flex:1 1 0}
+ html.ov #main[data-tab=now] .colL,html.ov #main[data-tab=sky] .colR,html.ov #main[data-tab=sky] #p-tl,html.ov #main[data-tab=tl] .colR,html.ov #main[data-tab=tl] #p-sky{display:none}
+ html.ov #main[data-tab=tl] #p-tl{flex:1 1 0}
+ html.ov #p-list{max-height:66%}
+ .cards,.dvtop{grid-template-columns:minmax(0,1fr)}
+}
+/* a viewport too short to hold the overview scrolls instead of hiding panels */
+html.ov.scroll #main,html.ov.scroll .colL,html.ov.scroll .colR,html.ov.scroll .panel{flex:none!important;max-height:none!important} html.ov.scroll #skyb{height:280px;flex:none}
+/* ONE project's page (?p=<id>): the session's cockpit, beside its terminal. The count tiles (0 or 1 for a
+   single project) are gone; the usage rings ride in the title line as chips. Left: the session card (state,
+   what it waits on, progress, context, helpers, the prompt box), then the project's standing facts. Right: a
+   small "now" stage over the feed. Helper runs sit under the facts (under the stage on a wide screen) and the
+   timeline is one strip along the bottom. No page scroll from 900px of board width; the 24 h charts wait
+   behind "24 h charts" (html.dvmore). */
+#morebtn{display:none}
+.use{gap:5px;padding:2px 9px 2px 5px} .use svg{flex:none} .use circle{fill:none;stroke-width:3.4} .use .trk{stroke:var(--line)} .use .arc{stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+.crumb .pid{color:var(--mut);font-size:12.5px;font-variant-numeric:tabular-nums;margin-right:2px}
+.crumb .spacer{min-width:0} #crumbl,#crumbr{display:contents}
+/* 0.98.0: the back arrow is the app header's (board_appbar.py ICONS['back'], 22 px, 2 px stroke, 44 px round, bare until hovered) */
+.crumb .bk{flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:44px;height:44px;min-height:0;padding:0;margin:0 0 0 -6px;border:0;border-radius:50%;background:none;color:var(--fg2);text-decoration:none}
+.crumb .bk svg{width:22px;height:22px;display:block}
+html.solo .pn-r1 .bk{width:34px;height:44px;margin:0 -2px 0 -6px;border-radius:12px}html.solo .pn-r1 .bk svg{width:18px;height:18px}
+@media (hover:hover){.crumb .bk:hover{background:var(--hover,var(--panel2));color:var(--fg)}}
+.crumb .bk:active{background:var(--press,var(--panel2))}.crumb .bk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* 0.112.0: a session's page starts with ONE pinned row (the name row), in the pane title-bar style: 56 px, round 44 px buttons, a divider under it.
+   Row 1: back, the name (a button: tap to rename), the template mark, then Terminal, Conversation Flow (headphones) and End. Row 2: the note on a tinted line with its edit button. */
+html.solo #crumb{position:sticky;top:0;z-index:30;display:flex;align-items:flex-start;gap:8px;flex-wrap:nowrap;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 8px 14px -12px rgba(0,0,0,.5)}
+html.solo #crumbr,html.solo #crumb>.spacer{display:none}
+html.solo .pn{flex:1 1 0;min-width:0;display:flex;flex-direction:column}
+/* 0.113.0: ONE row. back, [small template diamond] name + pencil, and at the right one joined segmented group (Note, Terminal, Conversation Flow, End) that sits on the same surface and height as the row. The note is a thin strip under it, or an inline input while editing. */
+html.solo .pn-r1{display:flex;align-items:center;gap:2px;min-height:48px;min-width:0}
+html.solo .pn-r1 .spacer{flex:1 1 0!important;height:auto!important;min-width:0}
+html.solo .pn-h{margin:0;min-width:0;flex:0 1 auto;font-size:18px;font-weight:650;letter-spacing:-.01em}
+html.solo .pn-name{box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;min-height:44px;padding:0 4px 0 2px;border:0;border-radius:var(--r2,10px);background:none;color:inherit;font:inherit;cursor:pointer;text-align:left}
+html.solo .pn-nt{min-width:0;overflow:hidden;white-space:nowrap}
+html.solo .pn-name svg{flex:none;color:var(--mut)}
+html.solo .pn-name:hover{background:var(--hover,var(--panel2))}html.solo .pn-name:focus-visible,html.solo .pn-b:focus-visible,html.solo .pn-ns:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+html.solo .pn-r1 .badge{flex:none}
+html.solo .pn-tpl{flex:none;display:inline-flex;align-items:center;justify-content:center;width:14px;height:44px;margin:0;padding:0;border:0;border-radius:0;background:none}
+html.solo .pn-tpl .ti{display:inline-flex}html.solo .pn-tpl .tm{width:10px;height:10px;margin:0;vertical-align:0}
+html.solo .pn-acts{flex:none;display:inline-flex;align-items:stretch;height:40px;box-sizing:border-box;border:1px solid var(--line);border-radius:999px;background:var(--panel2);overflow:hidden}
+html.solo .pn-b{box-sizing:border-box;position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:100%;padding:0;border:0;border-radius:0;background:none;color:var(--fg2);cursor:pointer}
+html.solo .pn-b+.pn-b{border-left:1px solid var(--line)}
+html.solo .pn-b:hover{background:var(--hover,var(--panel));color:var(--fg)}html.solo .pn-b:active{background:var(--press,var(--panel))}
+html.solo .pn-b.on,html.solo .pn-b[aria-pressed=true]{color:var(--work);background:color-mix(in srgb,var(--work) 16%,transparent)}
+html.solo .pn-end{color:var(--need);background:color-mix(in srgb,var(--need) 9%,transparent)}
+html.solo .pn-end:hover{background:color-mix(in srgb,var(--need) 18%,var(--panel2));color:var(--need)}
+html.solo .pn-ns{box-sizing:border-box;position:relative;display:flex;align-items:center;width:100%;min-height:24px;margin:0 0 6px;padding:2px 10px;border:0;border-left:2px solid var(--accent);border-radius:0 6px 6px 0;background:color-mix(in srgb,var(--accent) 9%,transparent);color:var(--fg2);font:500 12px/1.3 var(--ui);text-align:left;cursor:pointer}
+html.solo .pn-ns span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.solo .pn-ns:hover{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--fg)}
+@media (pointer:coarse){html.solo .pn-ns::after{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-10px}}
+html.solo .pn-ne{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+html.solo .pn-ni{flex:1 1 160px;min-width:0;box-sizing:border-box;height:36px;padding:0 12px;border:1px solid var(--line2,var(--line));border-radius:999px;background:var(--bg2,var(--panel));color:var(--fg);font:14px var(--ui)}
+html.solo .pn-ni:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+html.solo .pn-nbtn{box-sizing:border-box;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line2,var(--line));background:var(--panel2);color:var(--fg);font:650 13px var(--ui);cursor:pointer}
+html.solo .pn-nbtn.go{background:var(--accent);border-color:transparent;color:#fff}html.solo .pn-nbtn[disabled]{opacity:.5}
+html.solo .pn-nm{flex:1 1 100%;font-size:12px;color:var(--warn)}
+@media (pointer:coarse){html.solo .pn-acts{height:46px}html.solo .pn-ni,html.solo .pn-nbtn{height:44px}html.solo .pn-ni{font-size:16px}html.solo .pn-b{width:44px;min-width:44px}}
+@media (max-width:899px){html.solo #crumb{margin:0 -14px;padding:0 14px}}
+/* 22 Nov: a maximised terminal on a phone starts under this row, not over it (board_control.py vvFit sets html.ctl-pfix and the panel's top). The row leaves the flow as a fixed bar above the panels (their z-index stays below 9000). */
+html.solo.ctl-pfix #crumb{position:fixed;top:var(--ctl-vt,0px);left:0;right:0;margin:0;box-sizing:border-box;z-index:9500}
+/* 0.140.5: with the terminal up, the note strip goes (the terminal bar already carries the note), so the panel starts under the name row and is taller */
+html.solo.ctl-pfix #crumb .pn-ns{display:none}
+/* wide screens (Windows app, desktop): the pinned row is ONE bar. back + name + the joined action group on the left, the two usage pills tiled in two even lines on the right, and the note a full-width strip along the bottom of the same bar. Phones keep the plain row above. */
+@media (min-width:900px){
+html.solo #crumb{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main use" "note note";align-items:center;column-gap:12px;row-gap:0;padding:0 14px;margin:0 0 8px;border:1px solid var(--line);border-radius:var(--r3,16px);background:var(--panel);box-shadow:0 8px 14px -12px rgba(0,0,0,.5)}
+html.solo .pn{display:contents}
+html.solo .pn-r1{grid-area:main;min-height:60px}
+html.solo #crumbr{grid-area:use;display:grid;grid-template-columns:1fr;gap:4px;align-content:center;align-self:center;justify-items:stretch;padding:6px 0}
+html.solo #crumbr .chip.use{justify-content:flex-start;white-space:nowrap;min-height:24px;box-sizing:border-box;padding:2px 10px 2px 5px}
+html.solo .pn-ns,html.solo .pn-ne{grid-area:note;margin:0 -14px;width:auto;border-radius:0 0 calc(var(--r3,16px) - 1px) calc(var(--r3,16px) - 1px);min-height:26px;padding:3px 14px;border-top:1px solid var(--line)}
+html.solo .pn-ns{border-left:3px solid var(--accent)}
+html.solo .pn-ne{padding:8px 14px}
+}
+@media (max-width:520px){html.solo .pn-h{font-size:17px}html.solo .pn-name{padding:0 2px 0 0}}
+@media (max-width:340px){html.solo .pn-r1{flex-wrap:wrap;gap:0 4px;min-height:0}html.solo .pn-r1 .spacer{display:none}html.solo .pn-acts{flex:1 1 100%;order:9;margin-bottom:6px}html.solo .pn-b{flex:1 1 0;width:auto}html.solo .pn-h{flex:1 1 0}html.solo .pn-r1 .bk{margin-left:-6px}html.solo .pn-r1 .bk,html.solo .pn-name,html.solo .pn-tpl{margin-top:0}}
+@media (max-width:520px){.crumb{gap:8px}.crumb h1{font-size:19px}.crumb .spacer{flex:0 0 100%;height:0}.crumb .chip.use{flex:1 1 0;min-width:0;justify-content:center;white-space:nowrap;font-size:12px;padding:3px 7px 3px 5px;gap:4px}}
+html.solo .kpis{display:none}
+html.solo .dvtop{display:flex;flex-direction:column;gap:10px}
+html.solo .dvtop .cards{display:flex;flex-direction:column;gap:10px;order:1} html.solo .dvtop .metas{display:block;order:2}
+html.solo .cards>.card:only-child h3,html.solo .cards>.card:only-child .who{display:none}
+html:is(.dv,.ov):not(.solo) .card .who{display:none}
+html:is(.dv,.ov) .card{padding:12px 14px 13px} html:is(.dv,.ov) .card .r1{margin-bottom:9px;gap:10px}
+html:is(.dv,.ov) .card .r1 .pill{font-size:13.5px;padding:3px 11px 3px 9px} html:is(.dv,.ov) .card .r1 .bot{margin:-4px -2px -4px -3px}
+html:is(.dv,.ov) .card .model{border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--fg2)}
+html:is(.dv,.ov) .card .r1 .model{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:360px){html:is(.dv,.ov):not(.solo) .card .r1 .model{display:none}}
+html:is(.dv,.ov) .card .wait{font-size:13.5px;margin:0 0 9px;padding:7px 9px;border-radius:8px;background:color-mix(in srgb,var(--need) 12%,transparent)}
+html:is(.dv,.ov) .card .task{min-height:0;margin:0 0 8px}
+html:is(.dv,.ov) .card .prog{margin:0 0 10px;border-top:0;padding-top:0;font-size:12.5px} html:is(.dv,.ov) .card .steps{margin-bottom:5px} html:is(.dv,.ov) .card .steps i{height:6px}
+html:is(.dv,.ov) .card .helpers{margin:9px 0 2px} html:is(.dv,.ov) .card .spark{height:20px;margin-top:9px}
+html:is(.dv,.ov) .card .slot{margin-top:11px}
+html.solo .slot[data-term] .ctl-btn{display:none}
+html.solo .cards>.panel.empty{padding:11px 13px}
+html.solo #skyb{height:200px}
+html.solo #feed li{padding:3.5px 0}
+.facts{padding:10px 13px 11px} .facts .ph{margin-bottom:6px}
+.facts p{margin:0 0 5px;font-size:12.5px;color:var(--fg2);overflow-wrap:anywhere} .facts p:last-child{margin-bottom:0}
+.facts p b{color:var(--fg);font-weight:600}
+.facts .flag{display:flex;gap:7px;align-items:flex-start;color:var(--fg);font-weight:600;padding:6px 9px;border-radius:8px;background:color-mix(in srgb,var(--warn) 14%,transparent);margin-bottom:8px}
+.facts .flag .ico{margin-top:2px} .facts .flag span{font-weight:400;color:var(--fg2)}
+.facts .fine{color:var(--mut);font-size:12px;margin-top:8px;padding-top:7px;border-top:1px dashed var(--line)}
+@media (min-width:900px){
+ html.solo:not(.dvmore),html.solo:not(.dvmore) body{height:100%;overflow:hidden}
+ html.solo:not(.dvmore) #app{height:100vh;height:100dvh;max-width:none;padding-bottom:calc(12px + var(--askres,0px));display:grid;gap:10px;
+   grid-template-columns:minmax(300px,36%) minmax(0,1fr);grid-template-rows:auto auto clamp(170px,23vh,260px) auto minmax(0,1fr) auto;
+   grid-template-areas:"hd hd" "cr cr" "side sky" "side feed" "runs feed" "tl tl"}
+ html.solo:not(.dvmore) #app>header{grid-area:hd} html.solo:not(.dvmore) #app>.crumb{grid-area:cr}
+ html.solo:not(.dvmore) #app>.tabs,html.solo:not(.dvmore) #slot-detail,html.solo:not(.dvmore) #p-charts,html.solo:not(.dvmore) #app>footer{display:none!important}
+ html.solo:not(.dvmore) #app>.dvtop{grid-area:side;min-height:0;max-height:calc(100vh - 330px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ html.solo:not(.dvmore) #app>#main{display:contents}
+ html.solo:not(.dvmore) #p-sky{grid-area:sky} html.solo:not(.dvmore) #p-feed{grid-area:feed} html.solo:not(.dvmore) #p-tl{grid-area:tl;max-height:30vh} html.solo:not(.dvmore) #p-runs{grid-area:runs}
+ html.solo:not(.dvmore) #skyb{height:auto;flex:1 1 0;min-height:0}
+ html.solo:not(.dvmore) #tlb{overflow-y:auto;scrollbar-width:thin}
+ html.solo:not(.dvmore) #feedb{max-height:none;overflow-y:auto;scrollbar-width:thin}
+ html.solo:not(.dvmore) #runs{flex:1 1 0;min-height:0;max-height:none;scrollbar-width:thin}
+ html.solo:not(.dvmore) #runs .bar{max-width:44px}
+ html.solo #morebtn{display:inline-flex}
+}
+/* a wide board (the laptop with no terminal docked): a third column. The stage grows over the 24 h charts,
+   which no longer wait behind a button; the feed runs down the right */
+@media (min-width:1500px){
+ html.solo:not(.dvmore) #app{grid-template-columns:minmax(340px,400px) minmax(0,1fr) minmax(380px,34%);grid-template-rows:auto auto auto minmax(0,1fr) minmax(0,auto) auto;
+   grid-template-areas:"hd hd hd" "cr cr cr" "side sky feed" "runs sky feed" "runs charts feed" "tl tl tl"}
+ html.solo:not(.dvmore) #p-charts{display:flex!important;grid-area:charts}
+ html.solo:not(.dvmore) #charts{min-height:0;overflow-y:auto;scrollbar-width:thin}
+ /* short of height, the card and the facts keep theirs and the charts give way (scrolling inside) */
+ html.solo:not(.dvmore) #app>.dvtop:has(.cards>.card:only-child){overflow:visible;max-height:none;min-height:auto}
+ html.solo #morebtn{display:none}
+}
+/* the ultrawide: card and facts side by side on top, the helper runs below them, the stage with the 24 h charts
+   and the timeline under it, the feed down the right; nothing waits behind a button */
+@media (min-width:2200px){
+ html.solo:not(.dvmore) #app{grid-template-columns:minmax(360px,440px) minmax(360px,440px) minmax(0,1fr) minmax(440px,27%);grid-template-rows:auto auto auto minmax(0,1fr) auto auto;
+   grid-template-areas:"hd hd hd hd" "cr cr cr cr" "card facts sky feed" "runs runs sky feed" "runs runs charts feed" "runs runs tl feed"}
+ html.solo:not(.dvmore) #app>.dvtop{display:contents}
+ html.solo:not(.dvmore) .dvtop .cards{grid-area:card;min-height:0;max-height:52vh;overflow-y:auto;scrollbar-width:thin}
+ html.solo:not(.dvmore) .dvtop .cards>.card:only-child{flex:1}
+ html.solo:not(.dvmore) .dvtop .metas{grid-area:facts;display:flex;min-height:0;max-height:52vh} html.solo:not(.dvmore) .dvtop .metas>*{flex:1;overflow-y:auto;scrollbar-width:thin}
+ html.solo:not(.dvmore) #runs .bar{max-width:none}
+}
+/* One project's page leads with its Now stage (the owner, 17 Nov: "a more visual focus needs to be shown"). Beside a
+   docked terminal the stage takes most of the right column and the feed is the shorter strip under it; on a
+   wide board the feed is a slim column at the side; on a wide, short screen (a car's) the stage and the feed
+   stand over the timeline, with the helper runs and charts behind "24 h charts"; on a phone the stage comes
+   first, then the session card, then the feed as one line until tapped. */
+@media (min-width:900px) and (max-width:1499px){
+ html.solo:not(.dvmore) #app{grid-template-rows:auto auto clamp(170px,min(43vh,100vh - 456px),520px) auto minmax(132px,1fr) auto}
+}
+/* 0.110.4: on a short desktop screen (1280x720, 1366x768) with the terminal docked, the Helpers card was squeezed to its bare header.
+   It keeps its header plus two rows; the side column above it scrolls instead (the fade shows it does). */
+@media (min-width:900px) and (max-width:1499px){
+ html.solo:not(.dvmore) #p-runs{min-height:132px}
+}
+@media (min-width:900px) and (max-width:1499px) and (max-height:800px){
+ html.solo:not(.dvmore) #app>.dvtop{max-height:calc(100vh - 400px)}
+}
+@media (min-width:1500px){html.solo:not(.dvmore) #app{grid-template-columns:minmax(340px,400px) minmax(0,1fr) minmax(320px,26%)}}
+@media (min-width:2200px){html.solo:not(.dvmore) #app{grid-template-columns:minmax(360px,440px) minmax(360px,440px) minmax(0,1fr) minmax(400px,22%)}}
+@media (min-width:1500px) and (max-width:2199px) and (max-height:800px){
+ html.solo:not(.dvmore) #app{grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"hd hd hd" "cr cr cr" "side sky feed" "tl tl tl"}
+ html.solo:not(.dvmore) #app>.dvtop:has(.cards>.card:only-child){overflow-y:auto;min-height:0}
+ html.solo:not(.dvmore) #p-runs,html.solo:not(.dvmore) #p-charts{display:none!important}
+ html.solo:not(.dvmore) #p-tl{max-height:24vh}
+ html.solo #morebtn{display:inline-flex}
+}
+@media (min-width:2200px) and (max-height:800px){
+ html.solo:not(.dvmore) #app{grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"hd hd hd hd" "cr cr cr cr" "card facts sky feed" "tl tl tl tl"}
+ html.solo:not(.dvmore) .dvtop .cards,html.solo:not(.dvmore) .dvtop .metas{max-height:none}
+ html.solo:not(.dvmore) #p-runs,html.solo:not(.dvmore) #p-charts{display:none!important}
+ html.solo:not(.dvmore) #p-tl{max-height:24vh}
+ html.solo #morebtn{display:inline-flex}
+}
+/* 0.92.0: every panel folds to its header (chevron or a tap on the header), remembered per panel in this browser */
+.pchev{flex:none;appearance:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin:-2px 0 -2px -4px;padding:0;border:0;border-radius:7px;background:none;color:var(--fg2);cursor:pointer}
+.pchev svg{width:14px;height:14px;transition:transform var(--d1,.16s) var(--ease,ease)}
+.pchev:hover{background:var(--hover,rgba(255,255,255,.08));color:var(--fg)} .pchev:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.panel.cc .pchev svg{transform:rotate(-90deg)}
+.panel:not(.cc) .ccb{display:none} .ccb{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font:700 11px var(--ui);color:#fff;background:var(--need);white-space:nowrap} .ccb.q{background:var(--panel2);color:var(--fg2);border:1px solid var(--line)} .ccb[hidden]{display:none}
+.panel.cc>:not(.ph){display:none!important}
+.ccb.n{background:var(--need);color:#fff;border-color:transparent} #p-session .ph{margin-bottom:8px} #p-session.cc{padding-bottom:9px}
+.panel.cc{height:fit-content}
+.panel.cc .ph{margin-bottom:0}
+html.ov .panel.cc,html.dv .panel.cc{flex:0 0 auto!important;min-height:0!important;max-height:none!important}
+.ph[data-cc]{cursor:pointer}
+@media (max-width:520px){.ph[data-cc]{gap:5px}.pchev{width:20px;margin:-2px -3px -2px -5px}.ph[data-cc] .chip#keybtn{padding:0 7px}.ph[data-cc] .seg button{padding-left:8px;padding-right:8px}.ph[data-cc] h2{letter-spacing:.02em}.ph[data-cc] h2::before{margin-right:4px}}
+html.wall .pchev,html.wall .ccb{display:none!important}
+.feed-l{color:inherit;text-decoration:none} .feed-l:hover,.feed-l:focus-visible{text-decoration:underline;text-decoration-color:var(--accent)} .feed-l:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+@media (max-width:899px){
+ html.solo #main,html.solo .dvtop,html.solo .colL,html.solo .colR{display:contents}
+ html.solo #app>header,html.solo #needbar,html.solo .crumb{order:-2} html.solo #p-sky{order:-1} html.solo #p-feed{order:1} html.solo .dvtop .metas{order:2}
+ html.solo #p-tl{order:3} html.solo #slot-detail{order:4} html.solo #p-charts{order:5} html.solo #p-runs{order:6} html.solo #app>footer{order:7}
+ html.solo #skyb{height:clamp(230px,44vh,460px);height:clamp(230px,44dvh,460px)}
+}
+/* The session card on that page reads at a glance (the owner, 17 Nov: "too wordy and not easy on the eye"): one
+   headline (the step it is on, else the request), the progress bar with its step and ETA on one line, context as
+   one labelled gauge with compactions and tips as small chips, helpers folded into one chip once there are more
+   than two; the long tail (request timing, compaction history, the tips in full) waits under Details. */
+html:is(.dv,.ov) .card .hl{font-size:15px;line-height:1.3;font-weight:650;color:var(--fg);margin:0 0 8px;min-height:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:balance}
+html:is(.dv,.ov) .card .hl.none{font-size:13px;font-weight:400;color:var(--mut)}
+html:is(.dv,.ov) .card .prog{display:flex;align-items:center;gap:9px;white-space:nowrap;color:var(--fg2)} html:is(.dv,.ov) .card .prog .steps{flex:1;margin:0} html:is(.dv,.ov) .card .prog b{color:var(--fg)}
+html:is(.dv,.ov) .card .nowl{-webkit-line-clamp:2;margin-bottom:5px} html:is(.dv,.ov) .card .nowl.one{-webkit-line-clamp:1}
+html:is(.dv,.ov) .card .cxr{align-items:center;justify-content:flex-start;gap:6px;margin-top:10px;font-size:12px;color:var(--fg2)} html:is(.dv,.ov) .card .cxr .sp{flex:1}
+html:is(.dv,.ov) .card .gauge{margin:5px 0 0}
+.cxchip{flex:none;display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 7px;border:1px solid var(--line);border-radius:var(--rf);background:none;color:var(--fg2);font:600 11.5px var(--ui);cursor:pointer;white-space:nowrap}
+.cxchip.tipc{padding:0 6px;color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,var(--line))}
+.cxchip:hover{border-color:var(--accent)} .cxchip:focus-visible,.card summary:focus-visible,.facts summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card summary,.facts summary{list-style:none;cursor:pointer;border-radius:var(--r1)} .card summary::-webkit-details-marker,.facts summary::-webkit-details-marker{display:none}
+.card summary::after,.facts summary::after{content:"\203A";flex:none;margin-left:2px;color:var(--mut);font-weight:600;transition:transform var(--d1) var(--ease)} .card details[open]>summary::after,.facts details[open]>summary::after{transform:rotate(90deg)}
+.card details.hg{margin:9px 0 2px} .card details.hg>summary{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--fg2);border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:2px 8px} .card details.hg>summary b{color:var(--fg)}
+.card details.hg .helpers{margin:6px 0 0}
+.card details.more{margin-top:9px} .card details.more>summary{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--mut)}
+.card details.more .dl{font-size:12px;line-height:1.4;color:var(--fg2);margin:5px 0 0} .card details.more .dl>b:first-child{color:var(--mut);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin-right:5px}
+.card details.more .dl b{color:var(--fg);font-weight:600} .card details.more .cxn{margin:5px 0 0}
+.facts details.flag{display:block} .facts details.flag>summary{display:flex;gap:7px;align-items:center} .facts details.flag>summary::after{margin-left:auto}
+.facts details.flag ul{margin:6px 0 1px;padding:0 0 0 22px;list-style:none;font-weight:400;color:var(--fg2);font-size:12.5px} .facts details.flag li{position:relative;margin:2px 0;overflow-wrap:anywhere}
+.facts details.flag li::before{content:"";position:absolute;left:-12px;top:.62em;width:4px;height:4px;border-radius:50%;background:var(--warn)}
+.facts .ph+.fine{border-top:0;margin-top:0;padding-top:0}
+@media (max-width:899px){.cxchip{height:28px;padding:0 9px}.card details.more>summary,.card details.hg>summary{min-height:30px}}
+@media (prefers-contrast:more){.cxchip,.card details.hg>summary{border-color:var(--fg2)}}
+/* a narrow flow panel drops its title before its controls get clipped */
+#p-sky{container-type:inline-size}
+@container (max-width:360px){#skyh,#skyhint{display:none}#p-sky .seg button{padding-left:5px;padding-right:5px;font-size:11px;min-width:0}}
+/* 0.110.4: a 278 px phone laid out at ~200 px: key + Orbits/Office/Tower + pop-out are wider than the card, so the header wraps instead of pushing the page sideways */
+@container (max-width:240px){#p-sky .ph{flex-wrap:wrap;row-gap:3px}#p-sky .seg{margin-left:auto}}
+/* a session whose terminal is open on this page: the terminal is the detail, so the card drops its summary lines
+   (marked on the slot, which the card's redraws leave alone; the card's own class is rewritten every update) */
+.card:has(.slot[data-term]) .nowl:not(.long),.card:has(.slot[data-term]) .task{display:none}
+/* a tab nobody is looking at animates nothing */
+html.away *,html.away *::before,html.away *::after{animation-play-state:paused!important}
+/* long detail pages: sections below the fold are laid out and painted when scrolled to */
+html.dv:not(.solo) #p-charts,html.dv:not(.solo) #p-runs,html.dvmore #p-charts{content-visibility:auto;contain-intrinsic-size:auto 600px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 0.125.0: text that does not fit shrinks, then bounces inside its slot (board_overview.js FIT) */
+.fit{overflow:hidden;white-space:nowrap;text-overflow:clip;min-width:0}
+.fit-in{display:inline-block;flex:none;white-space:nowrap}
+.fit-b .fit-in{animation:fitb 9s ease-in-out infinite alternate;will-change:transform}
+@keyframes fitb{0%,16%{transform:translateX(0)}84%,100%{transform:translateX(var(--fit-o,0px))}}
+@media (prefers-reduced-motion:reduce){.fit-b{overflow-x:auto}.fit-b .fit-in{animation:none}}
+.ph h2{flex:0 1 auto}.ph .hint{flex:0 100 auto;min-width:56px}  /* the hint gives way first; the title only shrinks once the hint is down to a sliver */
+.ph .hint.fit-hide{display:none!important}
+
+/* 0.125.0: the note is one thin strip under the name with a small note icon at its left (no Note button in the group); empty: "Add a note" */
+html.solo .pn-ns{gap:6px;min-height:22px;padding:1px 10px 1px 8px;margin-bottom:4px}
+html.solo .pn-ns svg{flex:none;width:11px;height:11px;color:var(--accent)}
+html.solo .pn-ns.empty{color:var(--mut)}html.solo .pn-ns.empty svg{color:var(--mut)}
+html.solo .pn-ns span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 0.127.2: the session card says who wrote each line: You asked / Claude replied / Running (a tool) */
+.card .task .tw{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);margin-right:6px}
+
+/* 0.127.4: one prefix style on every session-card line (You asked / Running / Claude replied), with a thin separator before the text */
+.card .task .tw,.card .nowl:not(.long)>b:first-child{display:inline;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);margin:0 8px 0 0;padding:0 8px 0 0;border-right:1px solid var(--line2);white-space:nowrap}
+
+/* Where am I (0.134.0): the page's title block sits in the header after the logo, set off by a hairline: a coloured tile with the
+   page's glyph, the page's name big, and a live line under it (Overview: how many sessions and who needs you; a session page: which
+   project). The Overview is Claude Control's coral; a session page takes that project's CC colour. */
+.pgt{--pc:var(--brand);display:flex;align-items:center;gap:10px;flex:none;min-width:0;padding-left:14px;margin-left:2px;border-left:1px solid var(--line);align-self:stretch}
+.pgt .pgi{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;color:#fff;background:linear-gradient(150deg,color-mix(in srgb,var(--pc) 92%,#fff),color-mix(in srgb,var(--pc) 78%,#000));box-shadow:0 1px 2px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.28)}
+.pgt .pgi svg{width:19px;height:19px}
+.pgt .pgx{display:flex;flex-direction:column;min-width:0;line-height:1.12}
+.pgt .pgn1{font-size:18px;font-weight:700;letter-spacing:-.015em;color:var(--fg)}
+.pgt .pgn2{font-size:11.5px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.pgt .pgn2 b{font-weight:650;color:var(--need)}
+.pgt.ses{--pc:var(--accent)}
+.pgrow{display:none}
+/* a phone's header has no room (menu, files, secrets, questions fill it): the same block is a slim title bar under it */
+@media (max-width:520px){header>.pgt{display:none}.pgrow{display:block;flex:none;padding:2px 4px 0}.pgrow .pgt{border:0;padding:0;margin:0}.pgrow .pgi{width:32px;height:32px}.pgrow .pgn1{font-size:19px}.pgrow .pgn2{max-width:none}}
+header.tiny .pgn2{display:none}header.tiny .pgt{padding-left:10px}
+header.micro .pgx{display:none}header.micro .pgt{padding-left:8px}
+header.nopg>.pgt{display:none}  /* last resort: the Bridge rail theme names the page itself */
+@media (max-width:520px){#app>header{order:-4}.pgrow{order:-3}html.solo #app>header{order:-4}html.solo .pgrow{order:-3}}
+
+/* Back to the Overview (0.136.0): the first step of a breadcrumb, "‹ Overview / project", not a button: plain muted text in the page's own type, a hairline slash before the project name, a 44px touch target with no border or fill */
+.crumb .bk,html.solo .pn-r1 .bk{width:auto;height:44px;margin:0 6px 0 -6px;padding:0 12px 0 6px;gap:2px;border:0;border-radius:var(--rf);background:none;color:var(--mut);font-size:15px;font-weight:550;letter-spacing:0;white-space:nowrap;position:relative}
+.crumb .bk svg,html.solo .pn-r1 .bk svg{width:16px;height:16px}
+.crumb .bk::after,html.solo .pn-r1 .bk::after{content:"";position:absolute;right:-1px;top:50%;width:1.5px;height:20px;margin-top:-10px;background:var(--line2,var(--line));transform:rotate(18deg);border-radius:1px}
+@media (hover:hover){.crumb .bk:hover{background:var(--hover,var(--panel2));color:var(--fg)}}
+.crumb .bk:active{background:var(--press,var(--panel2));color:var(--fg)}
+
+/* 0.137.1: on a session or group page the breadcrumb is the page's name; the header's title block and the phone title row are not needed */
+html.crumbed #pgn,html.crumbed #pgrow{display:none!important}
+
+/* 0.138.0: every control shows a keyboard focus ring (the more specific rules above still win where a control draws its own) */
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* a session's page whose session has ended (0.140.14): above the terminal, clear of the phone's bottom bar */
+#endbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;width:max-content;max-width:calc(100vw - 24px);padding:10px 14px;border-radius:14px;background:var(--fg);color:var(--bg);box-shadow:0 8px 28px rgba(0,0,0,.35)}
+#endbar button{min-height:34px;padding:0 14px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;font-weight:650;cursor:pointer}

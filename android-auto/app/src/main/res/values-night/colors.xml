@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="usage_bg">#F010141F</color>
+    <color name="usage_fg">#EEF0F6</color>
+    <color name="usage_muted">#9AA3B8</color>
+    <color name="usage_track">#33FFFFFF</color>
+    <color name="usage_arc_sample">#6BA4FF</color>
+    <color name="cc_bg">#0B0E17</color>
+    <color name="cc_card">#141927</color>
+    <color name="cc_stroke">#1FFFFFFF</color>
+    <color name="cc_text">#EEF0F6</color>
+    <color name="cc_muted">#9AA3B8</color>
+    <color name="cc_accent">#EC8A63</color>
+    <color name="cc_on_accent">#1A0E08</color>
+    <color name="cc_accent_soft">#29EC8A63</color>
+    <color name="cc_accent_deep">#D9693F</color>
+    <color name="cc_accent_light">#F6B48F</color>
+    <color name="cc_outline">#33FFFFFF</color>
+    <color name="cc_ripple">#33EC8A63</color>
+    <color name="cc_needs">#F28B82</color>
+    <color name="cc_working">#4FC98A</color>
+    <color name="cc_idle">#9AA3B8</color>
+    <color name="widget_top">#FF1E2540</color>
+    <color name="widget_bottom">#FF0C0F1D</color>
+    <color name="widget_stroke">#2BFFFFFF</color>
+    <color name="widget_row">#14FFFFFF</color>
+    <color name="widget_glow">#336BA4FF</color>
+</resources>

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# bridge — compatibility shim. claude-bridge was RETIRED on 20 Nov 2026; Claude Control (`claude-control`) does
+# all of this now. Kept on PATH so scripts and older instructions keep working:
+#
+#   bridge send [--doc|--photo] <file> [caption]   -> claude-control put --notify telegram --wait   (prints "sent: <name>")
+#   bridge show <file> [caption]                   -> claude-control put --notify push,telegram     (Files; prints the link)
+#   bridge inbox [n]                               -> claude-control inbox [n]   (UNTRUSTED framing kept)
+#   bridge secret put|get|list|rm|gc ...           -> claude-control secret ...  (Claude Control Secrets)
+#   bridge status                                  -> claude-control health
+#   bridge logs                                    -> claude-control logs
+#   bridge submit-token | submissions | pair       retired (the owner, 20 Nov 2026: no data-return channel)
+#
+# The old implementation (Telegram via curl, the gallery outbox, the bridge vault) is in git history:
+# commit 6b65711 of the claude-bridge repo (the local checkout was deleted on 3 Dec 2026).
+set -uo pipefail
+
+die() { echo "bridge: $*" >&2; exit 1; }
+CC="$(command -v claude-control 2>/dev/null || command -v board-share 2>/dev/null)" \
+  || die "claude-control is not on PATH (the bridge is retired; Claude Control replaces it)"
+
+cmd_send() {
+  [ "${1:-}" = "--doc" ] || [ "${1:-}" = "--photo" ] && shift   # Claude Control always sends a document (full resolution)
+  local file="${1:-}" caption="${2:-}" out rc
+  [ -n "$file" ] || die "usage: bridge send [--doc|--photo] <file> [caption]"
+  [ -f "$file" ] || die "no such file: $file"
+  out="$("$CC" put --notify telegram --wait 30 -- "$file" "$caption" 2>&1)"; rc=$?
+  if [ "$rc" -eq 0 ]; then echo "sent: $(basename "$file")"; else printf '%s\n' "$out" >&2; die "send failed (claude-control exit $rc)"; fi
+}
+
+cmd_show() {
+  local file="${1:-}" caption="${2:-}" out rc link
+  [ -n "$file" ] || die "usage: bridge show <file> [caption]"
+  [ -f "$file" ] || die "no such file: $file"
+  out="$("$CC" put --notify push,telegram -- "$file" "$caption" 2>&1)"; rc=$?
+  [ "$rc" -eq 0 ] || { printf '%s\n' "$out" >&2; die "show failed (claude-control exit $rc)"; }
+  link="$(printf '%s\n' "$out" | sed -n 's/^shared: .* -> \(.*\)$/\1/p' | tail -n 1)"
+  echo "published to Files: $(basename "$file")${link:+  ->  $link}"
+}
+
+retired() { echo "bridge $1: retired with claude-bridge on 20 Nov 2026 ($2)." >&2; exit 2; }
+
+sub="${1:-}"; shift || true
+case "$sub" in
+  send)          cmd_send "$@" ;;
+  show)          cmd_show "$@" ;;
+  inbox)         exec "$CC" inbox "$@" ;;
+  secret)        exec "$CC" secret "$@" ;;
+  status)        exec "$CC" health ;;
+  logs)          exec "$CC" logs "$@" ;;
+  submit-token|submissions) retired "$sub" "the owner decided against a data-return channel: a security risk" ;;
+  pair)          retired "$sub" "Telegram is set up in Claude Control: ~/projects/claude-control/docs/telegram.md" ;;
+  *) echo "usage: bridge {send [--doc] <file> [caption] | show <file> [caption] | inbox [n] | secret ... | status | logs}  (a shim over claude-control)"; exit 1 ;;
+esac

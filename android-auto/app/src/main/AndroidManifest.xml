@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Android 13+: the usage notification and alerts, asked for only when one of them is switched on. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 0.5.0: "Get the update" installs a checked APK from app-releases on GitHub (or the board) itself. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 1.6.1: without this BiometricManager.canAuthenticate() throws SecurityException, so the phone looked as if it had no fingerprint. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <!-- Android Auto templated apps -->
+    <uses-feature android:name="android.hardware.type.automotive" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- 1.0.0: "Open Tailscale" on the error page. -->
+        <package android:name="com.tailscale.ipn" />
+        <!-- 1.1.0: updates go through UnknownAuto when it is installed, so Android Auto keeps listing the app. -->
+        <package android:name="com.mag.unknownauto" />
+        <!-- 1.0.0: finding the board's old Chrome-installed web app (it opens the board's address). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" android:host="my-server.example.ts.net" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" android:host="cc.example.com" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.ClaudeControl">
+
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <!-- Lists, messages and read-aloud work from car API level 2; the car microphone needs level 5
+             and the app checks that at run time. -->
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            android:value="2" />
+        <!-- 1.3.0: the car's accent colour (CarAppTheme in res/values/themes.xml): coral primary buttons. -->
+        <meta-data
+            android:name="androidx.car.app.theme"
+            android:resource="@style/CarAppTheme" />
+
+        <!-- 1.0.0: Claude Control itself, the board full screen in a WebView: the launcher tile. Config changes are
+             handled in place so turning the phone or the keyboard never reloads the board. -->
+        <activity
+            android:name=".phone.BoardActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.ClaudeControl.Board"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Settings (until 1.0.0 the whole app, "CC Companion"): linking to the board, updates, usage, the car's
+             voice. Reached from the app (the launcher icon's long-press menu, the error page, the page's own
+             ClaudeControlAndroid.openSettings()), the board's "Set up the app" link (cccc://setup), and
+             "App settings" on the system's app-info page. -->
+        <activity
+            android:name=".phone.SettingsActivity"
+            android:exported="true"
+            android:label="@string/settings_title"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <!-- cccc://setup?board=<https origin>: only ever a proposal. SetupLink refuses all but a plain
+                 https origin and the screen shows the address and asks before it is taken. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cccc" android:host="setup" />
+            </intent-filter>
+        </activity>
+
+        <!-- 1.2.0: the Claude Control family from app-releases (what runs here, what is N/A, updates). From Settings
+             and the page's ClaudeControlAndroid.openApps(). -->
+        <activity
+            android:name=".phone.AppsActivity"
+            android:exported="false"
+            android:label="@string/apps_title"
+            android:launchMode="singleTop" />
+
+        <!-- 1.4.0: "Sign in this phone" and "Confirm it's you" (the board's sign-in). Not exported: only this app opens them. -->
+        <activity android:name=".phone.SignInActivity" android:exported="false" android:configChanges="uiMode|screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".phone.StepUpActivity" android:exported="false" android:configChanges="uiMode|screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden" android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".car.ClaudeCarAppService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_short"
+            tools:ignore="ExportedService">
+            <!-- Exported so the Android Auto host can bind it; the HostValidator decides which hosts may. -->
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.IOT" />
+            </intent-filter>
+        </service>
+
+        <!-- Usage on the phone: two home-screen widgets, refreshed by the usage worker (usage/UsageSchedule). -->
+        <receiver
+            android:name=".usage.UsageWidgetSmall"
+            android:exported="false"
+            android:label="@string/widget_small">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_usage_small" />
+        </receiver>
+        <receiver
+            android:name=".usage.UsageWidgetMedium"
+            android:exported="false"
+            android:label="@string/widget_medium">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_usage_medium" />
+        </receiver>
+        <!-- 1.10.0: six more widgets (glance/GlanceWidgets), refreshed by the same usage worker. -->
+        <receiver
+            android:name=".glance.GlanceNeeds"
+            android:exported="false"
+            android:label="@string/widget_needs">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_needs" />
+        </receiver>
+        <receiver
+            android:name=".glance.GlanceSessions"
+            android:exported="false"
+            android:label="@string/widget_sessions">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_sessions" />
+        </receiver>
+        <receiver
+            android:name=".glance.GlanceReply"
+            android:exported="false"
+            android:label="@string/widget_reply">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_reply" />
+        </receiver>
+        <receiver
+            android:name=".glance.GlanceFeed"
+            android:exported="false"
+            android:label="@string/widget_feed">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_feed" />
+        </receiver>
+        <receiver
+            android:name=".glance.GlanceStrip"
+            android:exported="false"
+            android:label="@string/widget_strip">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_strip" />
+        </receiver>
+        <receiver
+            android:name=".glance.GlanceDell"
+            android:exported="false"
+            android:label="@string/widget_dell">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_dell" />
+        </receiver>
+        <!-- 1.1.0: shares the checked update (cache/updates/) read-only with UnknownAuto's InstallActivity. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+        <!-- The package installer's answer for an update (update/Installer). Not exported: only the installer's
+             PendingIntent, made by this app, reaches it. -->
+        <receiver
+            android:name=".update.InstallReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="app.claudecontrol.INSTALL_STATUS" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

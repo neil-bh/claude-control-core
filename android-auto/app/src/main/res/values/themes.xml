@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ClaudeControl" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:colorAccent">@color/cc_accent</item>
+        <!-- 1.3.0: the style kit reaches the stock controls too (switches, sliders, the text cursor, ripples, overscroll) -->
+        <item name="android:colorPrimary">@color/cc_accent</item>
+        <item name="android:colorControlActivated">@color/cc_accent</item>
+        <item name="android:colorControlHighlight">@color/cc_ripple</item>
+        <item name="android:colorEdgeEffect">@color/cc_accent</item>
+        <item name="android:textColorPrimary">@color/cc_text</item>
+        <item name="android:textColorSecondary">@color/cc_muted</item>
+        <item name="android:textColorHighlight">@color/cc_accent_soft</item>
+        <item name="android:windowAnimationStyle">@style/CcWindowFade</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/cc_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+    <!-- 1.2.0: Board, Apps and Settings cross-fade instead of sliding (the system's animation scale still applies). -->
+    <style name="CcWindowFade" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/cc_fade_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/cc_fade_out</item>
+        <item name="android:activityCloseEnterAnimation">@anim/cc_fade_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/cc_fade_out</item>
+    </style>
+    <!-- 1.0.0: the board full screen. No title bar; the board's dark background from the first frame (no white flash);
+         drawn under the cutout and bars, which BoardActivity turns into padding. -->
+    <style name="Theme.ClaudeControl.Board" parent="Theme.ClaudeControl">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/board_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+    <!-- 1.3.0: the car's theme (the manifest's androidx.car.app.theme): the host draws primary buttons and anything
+         given CarColor.PRIMARY in Claude Control's coral instead of its own blue. No "dark" variant differs: one coral
+         that reads under white or black text. -->
+    <style name="CarAppTheme">
+        <item name="carColorPrimary">@color/cc_car_primary</item>
+        <item name="carColorPrimaryDark">@color/cc_car_primary</item>
+        <item name="carColorSecondary">@color/cc_car_secondary</item>
+        <item name="carColorSecondaryDark">@color/cc_car_secondary</item>
+    </style>
+</resources>

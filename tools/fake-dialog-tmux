@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""A STUB `tmux` for the board's answer tests (0.44.0): one fake pane (%77 in session demo-sess) whose screen is a
+Claude Code AskUserQuestion dialog, drawn the way Claude Code 2.1.32x draws it (read from its bundle, never from a
+real pane), and which reacts to the keys the board sends. It never runs tmux. Everything lives in the JSON file
+named by FAKE_DIALOG_STATE:
+
+  questions  [{q, options, multi}]       qi        the question showing
+  phase      q | review | done | cancelled | chat
+  cur        a row number, or "submit"   checked   {qi: [row numbers]}   other  {qi: text}
+  answers    what was submitted, per question (labels, or the typed text)
+  keys       every send-keys call, in order (the tests read it)
+  pane_pid, in_mode, sync, freeze (ignore keys), switch_after (after N keys the question turns into another)
+"""
+import json
+import os
+import sys
+
+STATE = os.environ.get("FAKE_DIALOG_STATE", "")
+R = "\x1b[38;5;244m" + "─" * 70 + "\x1b[39m"
+P = "\x1b[38;5;153m❯\x1b[39m "
+
+
+def load():
+    with open(STATE) as f:
+        return json.load(f)
+
+
+def save(s):
+    tmp = STATE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(s, f)
+    os.replace(tmp, STATE)
+
+
+def rows(s):
+    q = s["questions"][s["qi"]]
+    n = len(q["options"])
+    out = list(range(1, n + 2))  # options + the free-text row
+    if not q.get("multi"):
+        out.append(n + 2)        # Chat about this
+    else:
+        out.append("submit")
+    return out
+
+
+def screen(s):
+    lines = ["", "⏺ Before I go on I need one decision from you.", ""]
+    q0 = s["questions"][0]
+    lines += [q0["q"], ""] + [f"  {i + 1}. {o}" for i, o in enumerate(q0["options"])] + [""]  # Claude wrote it out too
+    ph = s["phase"]
+    if ph in ("done", "cancelled", "chat"):
+        said = "User answered Claude's questions:" if ph == "done" else "User declined to answer questions"
+        lines += [f"⏺ {said}", "  ⎿  · " + " · ".join(str(a) for a in s.get("answers", [])), "", "✻ Thinking…" if ph == "done" else "",
+                  R, P + " ", R, "  ⏵⏵ auto mode on"]
+        return lines
+    lines.append(R)
+    many = len(s["questions"]) > 1
+    if many:
+        tabs = " ".join(("☒ " if i < s["qi"] or ph == "review" else "☐ ") + f"Q{i + 1}" for i in range(len(s["questions"])))
+        lines.append(f" ← {tabs}  ✔ Submit →")
+    if ph == "review":
+        lines += ["", "Review your answers", ""]
+        for q, a in zip(s["questions"], s.get("answers", [])):
+            lines += [" ● " + q["q"], "   → " + (", ".join(a) if isinstance(a, list) else str(a))]
+        lines += ["", "Ready to submit your answers?", ""]
+        lines += [(P if s["cur"] == 1 else "  ") + "1. Submit answers", (P if s["cur"] == 2 else "  ") + "2. Cancel", "",
+                  "\x1b[2mEnter to select · ↑/↓ to navigate · Esc to cancel\x1b[22m"]
+        return lines
+    q = s["questions"][s["qi"]]
+    multi, n = q.get("multi"), len(q["options"])
+    ticks = s.get("checked", {}).get(str(s["qi"]), [])
+    lines += ["", q["q"], ""]
+    for k, label in enumerate(q["options"], 1):
+        box = ("☒ " if k in ticks else "☐ ") if multi else ""
+        lines.append((P if s["cur"] == k else "  ") + box + f"{k}. {label}")
+        lines.append(f"     \x1b[2mWhat {label.lower()} would mean\x1b[22m")
+    text = s.get("other", {}).get(str(s["qi"]), "")
+    shown = text if text else "\x1b[2m" + ("Type something" if multi else "Type something.") + "\x1b[22m"
+    box = ("☒ " if (n + 1) in ticks or (multi and text) else "☐ ") if multi else ""
+    lines.append((P if s["cur"] == n + 1 else "  ") + box + f"{n + 1}. " + shown)
+    if multi:
+        lines += ["", (P if s["cur"] == "submit" else "  ") + ("Submit" if s["qi"] == len(s["questions"]) - 1 else "Next")]
+    else:
+        lines += ["\x1b[38;5;244m" + "─" * 30 + "\x1b[39m", (P if s["cur"] == n + 2 else "  ") + f"{n + 2}. Chat about this"]
+    lines += ["", "\x1b[2mEnter to select · " + ("Tab/Arrow keys to navigate" if many else "↑/↓ to navigate") + " · Esc to cancel\x1b[22m"]
+    return lines
+
+
+def advance(s, answer):
+    s.setdefault("answers", []).append(answer)
+    if s["qi"] + 1 < len(s["questions"]):
+        s["qi"] += 1
+        s["cur"] = 1
+    elif len(s["questions"]) > 1:
+        s["phase"], s["cur"] = "review", 1
+    else:
+        s["phase"] = "done"
+
+
+def key(s, k, literal):
+    ph = s["phase"]
+    if ph == "review":
+        if k == "Down":
+            s["cur"] = 2
+        elif k == "Up":
+            s["cur"] = 1
+        elif k == "Enter":
+            s["phase"] = "done" if s["cur"] == 1 else "cancelled"
+        return
+    if ph != "q":
+        return
+    q = s["questions"][s["qi"]]
+    n, multi, qi = len(q["options"]), q.get("multi"), str(s["qi"])
+    rs = rows(s)
+    on_other = s["cur"] == n + 1
+    other = s.setdefault("other", {})
+    ticks = s.setdefault("checked", {}).setdefault(qi, [])
+    if literal:
+        if on_other:
+            other[qi] = other.get(qi, "") + k
+        return
+    if k in ("Down", "Up"):
+        i = rs.index(s["cur"]) + (1 if k == "Down" else -1)
+        s["cur"] = rs[max(0, min(len(rs) - 1, i))]
+    elif k == "BSpace" and on_other:
+        other[qi] = other.get(qi, "")[:-1]
+    elif k == "Space":
+        if on_other:
+            other[qi] = other.get(qi, "") + " "
+        elif multi and isinstance(s["cur"], int) and s["cur"] <= n:
+            ticks.remove(s["cur"]) if s["cur"] in ticks else ticks.append(s["cur"])
+    elif k == "Enter":
+        if multi:
+            if s["cur"] == "submit":
+                advance(s, [q["options"][r - 1] for r in sorted(ticks) if r <= n] + ([other[qi]] if other.get(qi) else []))
+            elif isinstance(s["cur"], int) and s["cur"] <= n:
+                ticks.remove(s["cur"]) if s["cur"] in ticks else ticks.append(s["cur"])
+        elif s["cur"] <= n:
+            advance(s, q["options"][s["cur"] - 1])
+        elif on_other and other.get(qi):
+            advance(s, other[qi])
+        elif s["cur"] == n + 2:
+            s["phase"] = "chat"
+
+
+def fmt(s, f):
+    return (f.replace("#{pane_id}", "%77").replace("#{pane_pid}", str(s.get("pane_pid", 0)))
+             .replace("#{pane_in_mode}", "1" if s.get("in_mode") else "0").replace("#{synchronize-panes}", "1" if s.get("sync") else "0")
+             .replace("#{session_name}", s.get("session", "demo-sess")))
+
+
+def main(argv):
+    while argv[:1] and argv[0] in ("-L", "-S", "-f"):
+        argv = argv[2:]
+    if not argv or not STATE:
+        return 0
+    s = load()
+    cmd, rest = argv[0], argv[1:]
+    opt = lambda o: rest[rest.index(o) + 1] if o in rest else ""
+    if cmd == "list-sessions":
+        print(s.get("session", "demo-sess"))
+    elif cmd == "list-panes":
+        if opt("-t").lstrip("=") != s.get("session", "demo-sess"):
+            print("can't find session", file=sys.stderr)
+            return 1
+        print(fmt(s, opt("-F") or "#{pane_id}"))
+    elif cmd == "display-message":
+        if opt("-t") != "%77":
+            return 1
+        print(fmt(s, rest[-1]))
+    elif cmd == "capture-pane":
+        if opt("-t") != "%77":
+            return 1
+        sys.stdout.write("\n".join(screen(s)) + "\n")
+    elif cmd == "send-keys":
+        if opt("-t") != "%77":
+            return 1
+        args = rest[rest.index("-t") + 2:]
+        literal = args[:2] == ["-l", "--"]
+        keys = args[2:] if literal else args
+        s.setdefault("keys", []).append({"literal": literal, "keys": keys})
+        if not s.get("freeze"):
+            for k in (["".join(keys)] if literal else keys):
+                key(s, k, literal)
+            sa = s.get("switch_after")
+            if sa and len(s["keys"]) >= sa and s["phase"] == "q":
+                s["questions"][s["qi"]] = {"q": "Something else entirely?", "options": ["Yes", "No"], "multi": False}
+                s["cur"] = 1
+        save(s)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

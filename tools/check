@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# check — Claude Control's fast gate (custom profile): syntax of this project's own files, its hard invariants, and
+# the board's fast test suites (about 13 s). The release check is tools/selftest-board.
+# There is no stock linter or test runner here, so the gate is whatever must always hold in this project.
+# Each invariant is one small block that prints "FAIL <what>: <where>" and sets fail=1. Prove each one can
+# fail (plant the thing it forbids once and see exit 1) before trusting it.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+start=$(date +%s); fail=0; n=0
+# 0.80.2: tests never see the real sign-in mode, keys or audit log (see tools/selftest-board)
+iso="$(mktemp -d "${TMPDIR:-/tmp}/check-iso.XXXXXX")"; trap 'rm -rf "$iso"' EXIT
+export BOARD_CONFIG_DIR="$iso/cfg" BOARD_AUTH_DIR="$iso/authstate"
+
+# 1. Syntax of our own scripts: every tracked or new (not ignored) file, so build output (android-auto/.gradle,
+#    app/build, windows/build) and helper worktrees are never read. Python by extension or shebang (server/bin/board,
+#    claude-speech, claude-control, the tools), shell, JavaScript and JSON. One process per language, not per file:
+#    one python3 (ast.parse every Python file, json.loads every JSON file, and it sorts the rest by shebang), one node
+#    (every JS file as a function body, as `node --check` reads a CommonJS file), and bash -n over the shell files.
+list="$(mktemp "$iso/files.XXXXXX")"
+git ls-files -z -co --exclude-standard >"$list"
+kinds="$(python3 -I - "$list" "$iso" <<'PY'
+import ast, json, os, sys
+files = [f for f in open(sys.argv[1], 'rb').read().decode('utf-8', 'surrogateescape').split('\0') if f]
+out = sys.argv[2]; sh, js, n, bad = [], [], 0, []
+for f in files:
+    if f.startswith('.claude/worktrees/') or not os.path.isfile(f):
+        continue
+    ext = os.path.splitext(f)[1]
+    kind = {'.py': 'py', '.sh': 'sh', '.js': 'js', '.json': 'json'}.get(ext)
+    first = ''
+    if kind is None:
+        try:
+            first = open(f, 'rb').read(64).replace(b'\0', b'').split(b'\n')[0].decode('latin-1')
+        except OSError:
+            continue
+        if first.startswith('#!'):
+            kind = 'py' if 'python' in first else 'js' if 'node' in first else 'sh' if ('bash' in first or '/sh' in first) else None
+    if kind is None:
+        continue
+    n += 1
+    try:
+        if kind == 'py':
+            ast.parse(open(f, encoding='utf-8', errors='surrogateescape').read(), f)
+        elif kind == 'json':
+            json.load(open(f, encoding='utf-8'))
+        elif kind == 'sh':
+            sh.append(f)
+        else:
+            js.append(f)
+    except Exception:
+        bad.append('FAIL %s: %s' % ({'py': 'python syntax', 'json': 'json'}[kind], f))
+open(os.path.join(out, 'sh.list'), 'w', errors='surrogateescape').write('\0'.join(sh) + '\0' if sh else '')
+open(os.path.join(out, 'js.list'), 'w', errors='surrogateescape').write('\n'.join(js))
+print(n)
+for b in bad:
+    print(b)
+PY
+)"
+n="$(head -1 <<<"$kinds")"; rm -f "$list"
+if [ "$(wc -l <<<"$kinds")" -gt 1 ]; then tail -n +2 <<<"$kinds"; fail=1; fi
+if [ -s "$iso/sh.list" ]; then
+  while IFS= read -r -d '' f; do bash -n "$f" 2>/dev/null || { echo "FAIL shell syntax: $f"; fail=1; }; done <"$iso/sh.list"
+fi
+if command -v node >/dev/null && [ -s "$iso/js.list" ]; then
+  node - "$iso/js.list" <<'JS' || fail=1
+const fs = require('fs');
+let bad = 0;
+for (const f of fs.readFileSync(process.argv[2], 'utf8').split('\n').filter(Boolean)) {
+  let src = fs.readFileSync(f, 'utf8');
+  if (src.startsWith('#!')) src = src.replace(/^#![^\n]*/, '');
+  try { new Function(src); } catch (e) { if (e instanceof SyntaxError) { console.log('FAIL javascript syntax: ' + f); bad = 1; } }
+}
+process.exit(bad);
+JS
+fi
+
+# 2. Hard invariants.
+#  a. no key or certificate files in the tree (the Android debug keystore lives in ~/.android, never here)
+while IFS= read -r -d '' f; do
+  git check-ignore -q "$f" 2>/dev/null && continue   # ignored files (a local .env, a venv's certificates) never reach git
+  echo "FAIL secret-looking file in the tree: $f"; fail=1
+done < <(find . \( -path ./.git -o -path ./.claude/worktrees -o -name node_modules -o -name .venv -o -name build -o -name .gradle \) -prune -o -type f \( -name '*.pem' -o -name '*.key' -o -name 'id_rsa' -o -name 'id_ed25519' -o -name '*.jks' -o -name '*.keystore' \) -print0)
+#  b. nothing live still runs from the template's old board folder (19 Nov 2026 split): units, server, tools
+if git grep --untracked -nE 'new-project-template/plugin/(bin|tray)' -- server systemd tools ':!tools/check' >/dev/null 2>&1; then
+  echo "FAIL a live file still points at new-project-template/plugin/bin:"; git grep --untracked -nE 'new-project-template/plugin/(bin|tray)' -- server systemd tools ':!tools/check' | head -5; fail=1
+fi
+#  c. the board's own fast suites: the write side's fence, Files, the store, and What's new (whose guard is that
+#     VERSION, windows/VERSION and the Android version each have a changelog entry). The full run is tools/selftest-board.
+run_suite() {   # one throwaway config + auth dir each, so parallel suites never share state; prints FAIL lines or nothing
+  t="$1"; d="$(mktemp -d "$iso/suite.XXXXXX")"
+  if [ "$t" = brand-icons ]; then
+    :
+  else
+    out="$(BOARD_CONFIG_DIR="$d/cfg" BOARD_AUTH_DIR="$d/auth" TMPDIR="${TMPDIR:-/tmp}" timeout 120 python3 "tools/test-board-$t.py" 2>&1)" && ! grep -q '  FAIL' <<<"$out" \
+      || { echo "FAIL tools/test-board-$t.py:"; grep '  FAIL' <<<"$out" | head -5; }
+  fi
+}
+export -f run_suite; export iso
+res="$(printf '%s\n' control shares store scan-index secrets-app auth auth-http auth-profile biometric settings names http static themes answer ask notify telegram term upload bg-fold helper-dead owner-config github-pill wake power-hold token-lint | xargs -P 6 -I{} bash -c 'run_suite {}' 2>&1)"
+[ -z "$res" ] || { echo "$res"; fail=1; }
+
+[ "$fail" -eq 0 ] || { echo "check: FAIL"; exit 1; }
+command -v baseline-gate-stamp >/dev/null && baseline-gate-stamp write  # lets the Stop hook know the gate passed on this tree
+echo "check: PASS ($n file(s)) in $(( $(date +%s) - start ))s"

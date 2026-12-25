@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""claude-board: who is doing what, since when, and at what token cost, across every Claude session.
+
+Reads the logs written by the baseline plugin's activity-log hook
+(${CLAUDE_ACTIVITY_DIR:-~/.local/state/claude-activity}/<project-id>.jsonl), each session's own
+transcript for token usage, and Claude Code's live session registry (~/.claude/sessions/<pid>.json)
+for "who is really running right now", and shows one row per live session: state (needs-input /
+working / idle), how long it has been in that state, the last thing it was asked, its current
+context size and output so far, and which helpers are running and for how long. Context is judged in
+absolute tokens against the compaction policy (see CTX_AMBER / CTX_RED and compact_window).
+
+    claude-board                  every project, sessions active in the last 24 h
+    claude-board -p <id>          one project
+    claude-board --watch [SECS]   redraw every SECS seconds (default 5); Ctrl-C to stop
+    claude-board --history [N]    also list the last N finished helper runs (default 10)
+    claude-board --html FILE      write the page (a snapshot) to FILE, e.g. for `bridge show FILE`
+    claude-board --serve [ADDR:PORT]   live Claude Control page (default 127.0.0.1:8787; reach it through tailscale serve)
+    claude-board --all-time       include ended and long-quiet sessions
+    claude-board --demo           synthetic data, labelled DEMO (also http://…/?demo=1 when served)
+
+Served routes: /  the one-screen overview · /?p=<id>[,<id>…]  those projects' own page · /?g=<group>
+every <group>--* project as one page · /events  Server-Sent Events, one snapshot per change ·
+/api/state  the same snapshot as JSON · /api  the plain row list.
+Voice (owner only; board_speech.py, engines in the claude-speech service): POST /api/control/speak,
+GET /api/control/tts/<id>/<n>, POST /api/control/stt, POST /api/control/speech. Every route takes the same p, g and
+demo=1; pages also take theme=dark|light and sky=office|tower.
+Conversation Flow device tests (owner only; board_flow.py): GET /flow-test, POST /api/control/flow-sample,
+/api/control/flow-ping, /api/control/flow-result (saved under ~/.local/state/claude-board/flow-tests/).
+End session (owner only; board_end.py): POST /api/control/end {session} types /exit into a Claude idle at an empty
+input box and confirms its process exited; POST /api/control/end-check {sessions:[...]} says, read-only, which are
+idle and how many uncommitted changes each has.
+Usage in depth (owner only; board_usage.py): GET /api/usage[?detail=1] the limits with burn rate, projection,
+history, token shares and context per session; GET /api/usage/tray.ps1 the old Windows tray's self-update (its installer is retired, 0.54.0).
+Secrets (owner only; board_secrets.py, 0.46.0): POST /api/control/secrets[/new|/send|/reveal|/rm], the single-use
+encrypted vault behind `claude-control secret`; replies never hold a value except /reveal's one answer, which destroys it.
+Secrets app (0.62.9; board_secrets_app.py + board_secrets_client.js): its own page /secrets/, GET /api/secrets/badge, its own
+version (SECRETS_VERSION) and header button; POST /api/control/secrets/history is the activity trail (names and times only).
+The menu's apps (owner only; board_menu.py, board_apps.py, 0.50.0): GET /api/control/apps says what is published and
+whether each app is installed (the Companion and the Tray are noted when they call, by their User-Agent);
+GET /api/control/apps/{TunnelControl.exe,RBVControl.exe} are the downloads; POST /api/control/apps/report {app, version}
+is where a Windows app will say what is installed on its PC. GET /api/control/apps/changelog?app=<id>|all (0.57.0,
+board_changelog.py) is each app's What's new.
+
+The page's flow view (what each session is doing, messages flying between sessions, helpers leaving and
+coming back) is fed by the hook's Tool/Msg/AgentDone lines and, for sessions that started before the
+hook, by the same safe facts read from their transcripts: a tool's name and short label, a message's
+recipient and summary, the last reply text shortened to 120 characters. Never a command, a message
+body, a file's contents or the model's private reasoning.
+
+The page is three layers: board_page.py's own (PAGE: the board), board_next.py's for every viewer (palette, shortcuts,
+focus mode, the phone's bar, toasts; it reads window.boardApp, set at the end of this file's script), and
+board_control.py's for the owner. /events sends the first snapshot whole and then only what changed
+(stream_message, stream_delta); /api/state is always whole.
+
+Controls (board_control.py, owner only via tailscale serve) plug into reserved, empty slots: #slot-header (header buttons), #slot-detail (a view's
+own actions) and one .slot[data-slot=session-actions] per session card (data-session, data-project,
+data-tmux), announced by a `board:session-card` DOM event. The card body is redrawn; the slot is not.
+
+◆ marks projects that use the project template (they carry a .baseline marker: made from, or migrated to, it); · marks the rest.
+Token figures come from transcripts and are counts, not money (the Max plan is not billed per token).
+The page shows project ids, the hook's already-truncated and masked snippets, the safe labels above,
+counts and times. Long token-like strings are masked wherever free text is shown.
+
+Layout: this file is the entry point (CLI, wiring, the request handler's host/sign-in gate and the serve loop).
+board_snapshot.py reads the logs and builds the snapshot; board_page.py holds the page; board_render.py renders text and
+HTML from a snapshot; board_stream.py is the live hub and the /events messages; board_routes_pages.py (GET) and
+board_routes_api.py (POST) hold the routes behind the gate.
+"""
+import argparse
+import gzip
+import http.server
+import os
+import subprocess
+import sys
+import threading
+import time
+import types
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import board_util  # noqa: E402
+import board_apps  # noqa: E402  the menu's apps: installed or not, and their downloads (0.50.0)
+import board_pending  # noqa: E402  the header pill's amber state: changes the owner cannot see yet
+import board_control  # noqa: E402  the write side (prompts, terminal, new project); fenced to the owner via Tailscale
+import board_push  # noqa: E402  phone notifications when a session needs the owner (Web Push)
+import board_shares  # noqa: E402  what sessions have put in front of the owner (artifacts, files, questions)
+import board_upload  # noqa: E402  resumable uploads into the server inbox (0.53.0)
+import board_intro  # noqa: E402  0.64.1: the One Development badge and the cold-load intro
+import board_store  # noqa: E402  the share store (script_json for embedded JSON)
+import board_auth  # noqa: E402  0.75.0: auth core; here only observe-mode logging (a no-op while auth = off)
+import board_term  # noqa: E402  0.79.0: the web terminal behind the sign-in check (board_term.py)
+import board_names  # noqa: E402  0.99.0: the owner's display names for sessions (default: the tmux session name)
+import board_settings  # noqa: E402  0.99.0: settings saved with the profile (board_settings.py)
+import board_static  # noqa: E402  the owner's page with its big static scripts and styles as cached, content-hashed files
+import board_auth_ui  # noqa: E402  0.78.0: the sign-in screens: /signin, the step-up sheet, Settings > Devices (board_auth_ui.py)
+from board_page import PAGE  # noqa: E402  the owner page (HTML, CSS, JS) lives in board_page.py
+import board_next  # noqa: E402,F401
+import board_menu  # noqa: E402
+import board_motion  # noqa: E402,F401
+import board_tower  # noqa: E402,F401
+import board_wall  # noqa: E402
+import board_routes_pages  # noqa: E402  the GET routes
+import board_routes_api  # noqa: E402  the POST routes
+from board_routes_pages import PWA_FILES  # noqa: E402,F401
+from board_render import compose_index, fallback_html, render_html, render_text, _static_chunks  # noqa: E402,F401  the renderers (board_render.py)
+from board_stream import Hub, list_head, list_tail, stream_delta, stream_message  # noqa: E402,F401  the live feed (board_stream.py)
+import board_snapshot  # noqa: E402  the data side: logs, rows, snapshot, usage, demo data
+from board_snapshot import (MAX_STREAMS, REFRESH, _CACHE, board_version, cached, dur, limits,  # noqa: E402
+                            project_meta, project_of, shares_for, snapshot)
+globals().update({k: v for k, v in vars(board_snapshot).items() if not k.startswith("__")})  # the rest, for tools that load `board` as a module
+import board_files  # noqa: E402  0.52.0: Files, the "Shared with you" drawer as its own page and app at /files/
+import board_secrets_app  # noqa: E402  0.62.9: Secrets, an app of its own beside Files, at /secrets/
+board_control.PROJECT_META = project_meta  # the Open picker marks which projects use the project template
+board_control.SHARES_FRESH = lambda: board_shares.collect(project_of)  # 0.44.0: an answer looks its question up now
+board_control.SHARES_TRANSCRIPT = lambda: ((_CACHE.get("shares") or (0, None))[1] or [])  # store de-dup (board_store.listing)
+board_files.TRANSCRIPT = lambda demo: shares_for(None, demo, time.time())
+board_files.VERSION = lambda: board_version()
+board_secrets_app.VERSION = lambda: board_version()
+board_auth_ui.VERSION = lambda: board_version()
+
+
+# --------------------------------------------------------------------------------------------- serve
+def tailscale_ip():
+    try:
+        out = subprocess.run(["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=3).stdout.split()
+        return out[0] if out else "127.0.0.1"
+    except Exception:
+        return "127.0.0.1"
+
+
+def serve(bind, project, all_time, history):
+    host, _, port = bind.rpartition(":") if bind else ("127.0.0.1", ":", "8787")
+    host = host or tailscale_ip()
+    hub = Hub(project, all_time)
+    ctx = types.SimpleNamespace(hub=hub, history=history, render_html=render_html, compose_index=compose_index,
+                                static_chunks=_static_chunks, board_version=board_version, project_of=project_of, cache=_CACHE,
+                                stream_message=stream_message, refresh=REFRESH, max_streams=MAX_STREAMS)
+    def _warm():  # the first snapshot reads every transcript (a GB or more): do it now, not inside the first request
+        try:
+            hub.get(False)
+        except Exception:
+            pass
+    threading.Thread(target=_warm, daemon=True, name="board-warm").start()
+    if not os.environ.get("BOARD_NO_PUSH"):
+        board_push.Watcher(lambda: hub.get(False)[0], log=lambda m: print(m, file=sys.stderr, flush=True)).start()
+    if not os.environ.get("BOARD_NO_PUSH"):  # 0.44.0: one push per new open question; a tap opens the drawer at it
+        import board_answer
+        board_answer.QuestionWatcher(lambda: board_shares.collect(project_of) if "shares" in _CACHE else None,
+                                     title=lambda p: " ".join(w.capitalize() for w in p.replace("--", " · ").replace("-", " ").split(" ")) or "A session",
+                                     log=lambda m: print(m, file=sys.stderr, flush=True)).start()
+    import board_releases  # 0.58.0: only the real board asks app-releases on GitHub (a throwaway never does)
+    board_releases.LIVE = board_releases.real_home()
+    import board_notify  # share-store pings and receipts (BOARD_NO_PUSH: records "off" receipts, sends nothing)
+    board_notify.Notifier(log=lambda m: print(m, file=sys.stderr, flush=True)).start()
+    import board_usage  # usage in depth: samples for the history chart and burn rate (BOARD_USAGE_SAMPLER=0: none)
+    if os.environ.get("BOARD_USAGE_SAMPLER") != "0":
+        board_usage.Sampler(lambda: cached("limits", 60, limits)).start()
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def end_headers(self):
+            # 0.70.0: nothing the board serves may be framed by another origin (clickjacking of Delete / Send to session);
+            # our own pages (the file viewer, the terminal panel) frame same-origin content, which 'self' allows
+            # (a second Content-Security-Policy header adds to the page's own policy, it does not replace it)
+            self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
+            super().end_headers()
+
+        def send(self, code, ctype, data):
+            data = board_util.fill(data) if ctype.startswith(("text/", "application/json", "application/javascript")) else data
+            squeeze = len(data) > 2000 and "gzip" in self.headers.get("Accept-Encoding", "")
+            if squeeze:
+                data = gzip.compress(data, 3)  # level 5 saved ~8% more bytes for ~50% more CPU on a page of a megabyte
+            self.send_response(code)
+            if squeeze:
+                self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            if ctype.startswith("text/html"):  # everything is inline: nothing is fetched from anywhere else
+                self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self' 'unsafe-inline'; "
+                                 "style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; img-src data: blob: 'self'; media-src 'self' blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if board_auth.host_refused(self, "GET"):  # 0.80.0: a Host that is not ours -> 421 (/api/auth/ and /term)
+                return None
+            if board_term.is_term(self.path):  # 0.79.0: /term is relayed to ttyd and checks sign-in itself (view vs typing)
+                return board_term.serve(self)
+            board_auth.observe(self, "GET")  # no-op unless auth = observe; never changes the answer
+            if board_auth.enforce(self, "GET"):  # 0.76.0: only auth = on ever refuses (401 device_required / 403 stepup_required)
+                return None
+            if self.path.partition("?")[0].startswith("/api/auth/"):  # 0.76.0: the sign-in API, in every mode (board_auth.py)
+                return board_auth.handle_http(self, "GET")
+            return board_routes_pages.handle_get(self, ctx)
+
+        def do_POST(self):
+            if board_auth.host_refused(self, "POST"):
+                return None
+            board_auth.observe(self, "POST")  # no-op unless auth = observe; never changes the answer
+            if board_auth.enforce(self, "POST"):
+                return None
+            if self.path.partition("?")[0].startswith("/api/auth/"):
+                return board_auth.handle_http(self, "POST")
+            return board_routes_api.handle_post(self, ctx)
+
+        def _uploads(self, method):
+            if board_auth.host_refused(self, method):
+                return None
+            board_auth.observe(self, method)
+            if board_auth.enforce(self, method):
+                return None
+            path = self.path.partition("?")[0]
+            if path == "/api/files/uploads" or path.startswith("/api/files/uploads/"):
+                try:
+                    return board_upload.handle(self, method, path)
+                except (BrokenPipeError, ConnectionResetError):
+                    return None
+            self.close_connection = True
+            return self.send(404, "text/plain; charset=utf-8", b"not found\n")
+
+        def do_PATCH(self):
+            return self._uploads("PATCH")
+
+        def do_DELETE(self):
+            return self._uploads("DELETE")
+
+        def do_HEAD(self):
+            return self._uploads("HEAD")
+
+        def log_message(self, *a):
+            pass
+
+    class Server(http.server.ThreadingHTTPServer):
+        daemon_threads = True
+
+    try:  # 0.53.0: @@HOST@@ inbox (~/Inbox -> <files_dir>/inbox) and the upload spool, made only when missing
+        board_upload.setup(lambda m: print(m, flush=True))
+        board_upload.start_sweeper()
+    except Exception as e:
+        print(f"files: inbox setup failed: {e}", flush=True)
+    srv = Server((host, int(port)), Handler)
+    print(f"claude-board serving http://{host}:{port}/  (Ctrl-C to stop)", flush=True)
+    srv.serve_forever()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("-p", "--project")
+    ap.add_argument("--watch", nargs="?", type=float, const=5.0)
+    ap.add_argument("--history", nargs="?", type=int, const=10, default=0)
+    ap.add_argument("--html")
+    ap.add_argument("--serve", nargs="?", const="", default=None, metavar="ADDR:PORT")
+    ap.add_argument("--all-time", action="store_true")
+    ap.add_argument("--demo", action="store_true", help="synthetic data, labelled DEMO")
+    a = ap.parse_args()
+    if a.serve is not None:
+        return serve(a.serve, a.project, a.all_time, a.history)
+    while True:
+        snap = snapshot(a.project, a.all_time, a.demo)
+        if a.html:
+            with open(a.html, "w", encoding="utf-8") as f:
+                f.write(render_html(snap, a.history))
+            print(f"wrote {a.html}")
+            return
+        text = render_text(snap["_rows"], snap["_finished"], a.history, snap["now"], sys.stdout.isatty())
+        if a.demo:
+            text = "DEMO — synthetic data\n" + text
+        if a.watch:
+            sys.stdout.write("\033[H\033[2J" + text + "\n")
+            sys.stdout.flush()
+            time.sleep(a.watch)
+        else:
+            print(text)
+            return
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

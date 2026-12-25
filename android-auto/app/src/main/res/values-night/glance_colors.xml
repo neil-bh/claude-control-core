@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cc_glance_accent">#6BA4FF</color>
+    <color name="cc_glance_accent_fill">#6BA4FF</color>
+    <color name="cc_glance_on_accent">#0B1530</color>
+    <color name="cc_glance_accent_end">#3F78DB</color>
+    <color name="widget_chip">#386BA4FF</color>
+</resources>

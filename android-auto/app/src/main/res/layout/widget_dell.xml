@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- server (2x2): is the server held awake or idle, how many sessions are busy, and can the phone reach Claude Control. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/usage_widget_bg"
+    android:orientation="vertical"
+    android:padding="14dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <ImageView
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="@drawable/widget_chip_bg"
+            android:padding="4dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_sunburst"
+            android:tint="@color/cc_glance_accent" />
+        <TextView
+            android:id="@+id/glance_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:letterSpacing="0.06"
+            android:maxLines="1"
+            android:text="@string/glance_dell_title"
+            android:textColor="@color/usage_muted"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:layout_marginTop="2dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:background="@drawable/widget_row_bg"
+        android:layout_marginTop="3dp"
+        android:paddingStart="7dp"
+        android:paddingEnd="4dp">
+        <ImageView
+            android:id="@+id/dell_dot_power"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_dot_halo"
+            android:tint="@color/cc_working" />
+        <TextView
+            android:id="@+id/dell_power"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Held awake until 19:40"
+            android:textColor="@color/usage_fg"
+            android:textSize="14sp" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:background="@drawable/widget_row_bg"
+        android:layout_marginTop="3dp"
+        android:paddingStart="7dp"
+        android:paddingEnd="4dp">
+        <ImageView
+            android:id="@+id/dell_dot_sessions"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_dot_halo"
+            android:tint="@color/cc_working" />
+        <TextView
+            android:id="@+id/dell_sessions"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="2 working · 1 waiting"
+            android:textColor="@color/usage_fg"
+            android:textSize="14sp" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:background="@drawable/widget_row_bg"
+        android:layout_marginTop="3dp"
+        android:paddingStart="7dp"
+        android:paddingEnd="4dp">
+        <ImageView
+            android:id="@+id/dell_dot_board"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_dot_halo"
+            android:tint="@color/cc_working" />
+        <TextView
+            android:id="@+id/dell_board"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Claude Control reachable"
+            android:textColor="@color/usage_fg"
+            android:textSize="14sp" />
+    </LinearLayout>
+    </LinearLayout>
+    <TextView
+        android:id="@+id/status"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="@string/sample_status"
+        android:textColor="@color/usage_muted"
+        android:textSize="12sp" />
+</LinearLayout>

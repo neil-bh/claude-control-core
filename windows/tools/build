@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# build: cross-compile Claude Control for Windows (ClaudeControl.exe) on the server.
+#
+#   windows/tools/build                 -> windows/build/out/ClaudeControl.exe
+#   windows/tools/build --out FILE      build to FILE instead
+#
+# The version comes from windows/VERSION and the commit from git (with "-dirty" when the windows/ folder has
+# uncommitted changes); both are linked in (-X main.version / main.commit), and the version also goes into the
+# exe's Windows details with the icon (assets/appicon.ico) and the manifest (wails3 generate syso). It prints the size and SHA-256.
+# windows/tools/publish hands the result to the board.
+#
+# Needs Go and wails3. Defaults are the isolated toolchain Tunnel Control is built with (game-dev-lab, used read
+# only); GO and WAILS3 override. The Go caches are this tool's own (~/.cache/claude-control-windows) unless GOPATH,
+# GOMODCACHE or GOCACHE are already set.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+TC="$HOME/projects/game-dev-lab/toolchains/isolated/tunnel-monitor-go"
+OUT="$HERE/build/out/ClaudeControl.exe"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --out) OUT="$2"; shift 2;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0;;
+    *) echo "build: unknown option $1" >&2; exit 2;;
+  esac
+done
+GO="${GO:-$(command -v go || echo "$TC/go-install/bin/go")}"
+WAILS3="${WAILS3:-$(command -v wails3 || echo "$TC/gopath/bin/wails3")}"
+[ -x "$GO" ] || { echo "build: no Go toolchain (set GO=/path/to/go)" >&2; exit 1; }
+[ -x "$WAILS3" ] || { echo "build: no wails3 (set WAILS3=/path/to/wails3)" >&2; exit 1; }
+cache="$HOME/.cache/claude-control-windows"
+export GOPATH="${GOPATH:-$cache/gopath}" GOMODCACHE="${GOMODCACHE:-$cache/gopath/pkg/mod}" GOCACHE="${GOCACHE:-$cache/gocache}"
+export GOTOOLCHAIN=local GOFLAGS="${GOFLAGS:--modcacherw}"
+
+VERSION="$(tr -d '[:space:]' < "$HERE/VERSION")"
+[[ "$VERSION" =~ ^[0-9]{1,4}(\.[0-9]{1,4}){0,3}$ ]] || { echo "build: VERSION '$VERSION' is not numbers and dots" >&2; exit 1; }
+COMMIT="$(git -C "$HERE" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
+if [ -n "$(git -C "$HERE" status --porcelain -- . 2>/dev/null)" ]; then COMMIT="$COMMIT-dirty"; fi
+
+work="$(mktemp -d "${TMPDIR:-/tmp}/ccw-build.XXXXXX")"
+syso="$HERE/rsrc_windows_amd64.syso"
+trap 'rm -rf "$work"; rm -f "$syso"' EXIT
+# the exe's icon (Explorer, Start, Add/Remove Programs, and the window and taskbar button) is the board's own app
+# icon: assets/appicon.ico is the Windows app's own icon (blue ground, window badge), every size rendered natively by tools/make-brand (tools/test-brand-icons.py checks it)
+IFS=. read -r a b c d <<<"$VERSION.0.0.0"
+cat > "$work/info.json" <<JSON
+{
+	"fixed": { "file_version": "${a:-0}.${b:-0}.${c:-0}.${d:-0}" },
+	"info": {
+		"0000": {
+			"ProductVersion": "${VERSION}",
+			"FileVersion": "${VERSION}",
+			"CompanyName": "One Development",
+			"FileDescription": "Claude Control: your Claude sessions, and your usage in the notification area",
+			"LegalCopyright": "Copyright (c) 2026 One Development",
+			"ProductName": "Claude Control",
+			"OriginalFilename": "ClaudeControl.exe",
+			"InternalName": "ClaudeControl",
+			"Comments": "commit ${COMMIT}"
+		}
+	}
+}
+JSON
+"$WAILS3" generate syso -arch amd64 -icon "$HERE/assets/appicon.ico" -manifest "$HERE/build/wails.exe.manifest" \
+  -info "$work/info.json" -out "$syso" >/dev/null
+mkdir -p "$(dirname "$OUT")"
+(cd "$HERE" && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 "$GO" build -trimpath \
+  -ldflags "-H=windowsgui -s -w -X main.version=${VERSION} -X main.commit=${COMMIT}" -o "$OUT" .)
+size=$(stat -c %s "$OUT")
+sha=$(sha256sum "$OUT" | cut -d' ' -f1)
+echo "built $OUT"
+echo "  version $VERSION  commit $COMMIT  $(awk -v s="$size" 'BEGIN{printf "%.1f MB", s/1048576}') ($size bytes)"
+echo "  sha256 $sha"

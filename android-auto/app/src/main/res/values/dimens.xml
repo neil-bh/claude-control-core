@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.3.0: the style kit's shapes, spacing and type sizes, in one place (phone/Ui reads them). -->
+<resources>
+    <dimen name="cc_radius_md">12dp</dimen>
+    <dimen name="cc_radius_lg">20dp</dimen>
+    <dimen name="cc_space_md">16dp</dimen>
+    <dimen name="cc_text_display">26sp</dimen>
+    <dimen name="cc_text_body">14sp</dimen>
+</resources>

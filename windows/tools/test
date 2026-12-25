@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# test: Claude Control for Windows' Go tests on the server (tools/selftest runs this), one PASS/FAIL/SKIP line each.
+#   go vet and go test of every package (icons, usage and tooltip, install and uninstall plans, update checks,
+#   old-tray clean-up, settings, report, board client, page script), then a cross-compile for Windows.
+# Same toolchain lookup as tools/build. SKIP (not FAIL) when there is no Go here, or the modules cannot be fetched.
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+TC="$HOME/projects/game-dev-lab/toolchains/isolated/tunnel-monitor-go"
+GO="${GO:-$(command -v go || echo "$TC/go-install/bin/go")}"
+if [ ! -x "$GO" ]; then echo "  SKIP windows app: no Go toolchain here"; exit 0; fi
+cache="$HOME/.cache/claude-control-windows"
+export GOPATH="${GOPATH:-$cache/gopath}" GOMODCACHE="${GOMODCACHE:-$cache/gopath/pkg/mod}" GOCACHE="${GOCACHE:-$cache/gocache}"
+export GOTOOLCHAIN=local GOFLAGS="${GOFLAGS:--modcacherw}"
+cd "$HERE" || exit 1
+if ! out=$(timeout 300 "$GO" mod download 2>&1); then
+  echo "  SKIP windows app: Go modules unavailable (${out%%$'\n'*})"; exit 0
+fi
+if out=$("$GO" vet ./... 2>&1); then echo "  PASS windows app: go vet"; else echo "  FAIL windows app: go vet: ${out//$'\n'/ | }"; fi
+while IFS= read -r line; do
+  case "$line" in
+    "ok  "*) set -- $line; echo "  PASS windows app: go test $2";;
+    "FAIL"*|"--- FAIL"*|"panic"*) echo "  FAIL windows app: $line";;
+  esac
+done < <(timeout 600 "$GO" test -count=1 ./... 2>&1 || echo "FAIL go test exited non-zero")
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/ccw-test.XXXXXX")
+if out=$(CGO_ENABLED=0 GOOS=windows GOARCH=amd64 timeout 600 "$GO" build -trimpath -ldflags "-H=windowsgui -s -w" -o "$tmp/ClaudeControl.exe" . 2>&1) \
+   && [ "$(head -c2 "$tmp/ClaudeControl.exe")" = "MZ" ]; then
+  echo "  PASS windows app: builds for Windows (GOOS=windows, $(( $(stat -c %s "$tmp/ClaudeControl.exe") / 1048576 )) MB)"
+else
+  echo "  FAIL windows app: the Windows build failed: ${out//$'\n'/ | }"
+fi
+rm -rf "$tmp"

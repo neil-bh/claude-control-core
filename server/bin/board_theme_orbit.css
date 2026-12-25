@@ -1,0 +1,445 @@
+/* board_theme_orbit.css: the "Tactile" style (id "orbit", board_themes.py). Claude Control as a hardware instrument.
+   ONE idea, applied to every page: there are two materials and nothing else.
+     the FACEPLATE  brushed-metal grey (light) or graphite (dark). It carries silk-screened labels (small tracked caps) and KEYS:
+                    every button is a keycap with a hard lower edge that travels down when pressed; a latching key (a chosen tab,
+                    the current page) stays down and lights the lamp strip on its top edge.
+     the SCREEN     black glass with a dot-matrix readout (the Doto typeface). Anything LIVE is on a screen: the Overview's counts are
+                    one display (a status line, three big numerals, four small readouts), every session's state is a small display
+                    window, a dialog's title is a display strip. In the light mode the screen is a reflective LCD (dark dots on
+                    grey-green); in the dark mode its backlight is on (lit dots on black).
+   No gradients, glows, glass or blur anywhere: depth is a hard 3px edge, state is a lamp, a word and a shape.
+   Colour is never the only cue: "needs you" is an inverted block with "!" and the word, working is a solid lamp and the word,
+   idle is a hollow lamp and the word. Motion is stepped (a lamp blinks, a key travels); prefers-reduced-motion stops all of it.
+   Everything sits under html[data-style=orbit]. Fonts (Doto, Inter Tight, IBM Plex Mono) are bundled, SIL OFL, see server/fonts/OFL.txt.
+   The one script, board_theme_orbit.js, only writes the display's status line and clock (two attributes on .kpis); nothing floats. */
+@font-face{font-family:"Doto";font-weight:100 900;font-style:normal;font-display:swap;src:url(/theme/fonts/doto.woff2) format("woff2")}
+@font-face{font-family:"Inter Tight";font-weight:100 900;font-style:normal;font-display:swap;src:url(/theme/fonts/inter-tight.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-style:normal;font-display:swap;src:url(/theme/fonts/plex-mono-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:500;font-style:normal;font-display:swap;src:url(/theme/fonts/plex-mono-500.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:600 700;font-style:normal;font-display:swap;src:url(/theme/fonts/plex-mono-600.woff2) format("woff2")}
+
+/* ---------------- tokens: light (metal faceplate, reflective LCD) is the base; dark (graphite, backlit display) below ---------------- */
+html[data-style=orbit]:root{
+ --ui:"Inter Tight","Nimbus Sans","DejaVu Sans",ui-sans-serif,system-ui,sans-serif;
+ --mono:"IBM Plex Mono","DejaVu Sans Mono",ui-monospace,monospace;
+ --dot:"Doto","IBM Plex Mono","DejaVu Sans Mono",ui-monospace,monospace;
+ --bg:#d6d7d2;--bg2:#c9cac4;--bar:#d6d7d2;--panel:#e2e3de;--panel2:#ecede8;--seg:#bfc1ba;--line:#a4a69f;--line2:#73756f;
+ --fg:#111312;--fg2:#2c2f2d;--mut:#454846;
+ --accent:#00705f;--accent-t:#005c4e;--accent2:#b5d9d1;--on-warn:#ffffff;
+ --work:#6e4300;--need:#a51b0a;--idle:#34495a;--warn:#5f4a00;--verc:#454846;--brand:#00705f;--brand2:#00705f;
+ --h1:#005c4e;--h2:#8a4a00;--h3:#4f3fa8;--h4:#5f4a00;--h5:#a51b0a;
+ --term:#f4f4ef;--glass:#d6d7d2;
+ --pk:var(--panel);--psky:var(--bg2);--ptl:var(--panel);--plist:var(--panel);--pfeed:var(--panel);
+ --sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;
+ --hover:rgba(17,19,18,.07);--press:rgba(17,19,18,.14);--sel:rgba(0,112,95,.18);--scrim:rgba(17,19,18,.62);
+ --shadow:none;--e1:none;--e2:0 4px 0 rgba(17,19,18,.22);--e3:0 6px 0 rgba(17,19,18,.3);
+ --r1:3px;--r2:6px;--r3:8px;--r4:10px;--rf:6px;
+ /* the keys */
+ --key:#f5f5f0;--key-t:#111312;--key-b:#6f716b;--key-e:#8a8c85;
+ --kp:#00705f;--kp-t:#ffffff;--kp-e:#00382f;
+ --kd:#b3200c;--kd-t:#ffffff;--kd-e:#5e1005;
+ --well:#bfc1ba;--plate-e:#9c9e97;
+ /* the screen: a reflective LCD */
+ --scr:#b4bea3;--bezel:#1b1d1c;--lcd:#161d12;--lcd2:#36422c;--ghost:rgba(22,29,18,.11);--lcd-rule:rgba(22,29,18,.45);
+ --lcd-need:#161d12;--lcd-work:#161d12;--lcd-idle:#36422c;--lcd-inv:#b4bea3;
+ /* the lamps (fills, with --lamp-t on them) */
+ --lamp-on:#00a58c;--lamp-work:#e89400;--lamp-need:#e2361c;--lamp-idle:#73756f;--lamp-t:#111312;--bdg:#c02a12;--bdg-t:#ffffff;
+ color-scheme:light}
+@media (prefers-color-scheme:dark){html[data-style=orbit]:root:not([data-theme=light]){
+ --bg:#1a1c1d;--bg2:#131415;--bar:#1a1c1d;--panel:#222526;--panel2:#2a2e2f;--seg:#0f1011;--line:#3d4244;--line2:#687073;
+ --fg:#eef0ef;--fg2:#c9cecc;--mut:#a5acaa;
+ --accent:#2fe0c2;--accent-t:#2fe0c2;--accent2:#12443c;--on-warn:#0a0c0b;
+ --work:#ffb52e;--need:#ff7a63;--idle:#a9bfca;--warn:#ffd24a;--verc:#a5acaa;--brand:#2fe0c2;--brand2:#2fe0c2;
+ --h1:#2fe0c2;--h2:#ffb52e;--h3:#b3a6ff;--h4:#ffd24a;--h5:#ff7a63;
+ --term:#070a09;--glass:#1a1c1d;
+ --hover:rgba(238,240,239,.07);--press:rgba(238,240,239,.14);--sel:rgba(47,224,194,.2);--scrim:rgba(0,0,0,.72);
+ --e2:0 4px 0 rgba(0,0,0,.55);--e3:0 6px 0 rgba(0,0,0,.6);
+ --key:#3a3f41;--key-t:#f3f5f4;--key-b:#0a0b0b;--key-e:#0a0b0b;
+ --kp:#2fe0c2;--kp-t:#04120f;--kp-e:#0d7061;
+ --kd:#ff6a52;--kd-t:#1c0500;--kd-e:#8c2917;
+ --well:#0f1011;--plate-e:#0a0b0b;
+ --scr:#060908;--bezel:#000000;--lcd:#7af7df;--lcd2:#5cbcab;--ghost:rgba(122,247,223,.1);--lcd-rule:rgba(122,247,223,.38);
+ --lcd-need:#ff7a63;--lcd-work:#ffc04d;--lcd-idle:#9fb9c6;--lcd-inv:#060908;
+ --lamp-on:#2fe0c2;--lamp-work:#ffb52e;--lamp-need:#ff6a52;--lamp-idle:#687073;--bdg:#ff6a52;--bdg-t:#111312;
+ color-scheme:dark}}
+html[data-style=orbit]:root[data-theme=dark]{
+ --bg:#1a1c1d;--bg2:#131415;--bar:#1a1c1d;--panel:#222526;--panel2:#2a2e2f;--seg:#0f1011;--line:#3d4244;--line2:#687073;
+ --fg:#eef0ef;--fg2:#c9cecc;--mut:#a5acaa;
+ --accent:#2fe0c2;--accent-t:#2fe0c2;--accent2:#12443c;--on-warn:#0a0c0b;
+ --work:#ffb52e;--need:#ff7a63;--idle:#a9bfca;--warn:#ffd24a;--verc:#a5acaa;--brand:#2fe0c2;--brand2:#2fe0c2;
+ --h1:#2fe0c2;--h2:#ffb52e;--h3:#b3a6ff;--h4:#ffd24a;--h5:#ff7a63;
+ --term:#070a09;--glass:#1a1c1d;
+ --hover:rgba(238,240,239,.07);--press:rgba(238,240,239,.14);--sel:rgba(47,224,194,.2);--scrim:rgba(0,0,0,.72);
+ --e2:0 4px 0 rgba(0,0,0,.55);--e3:0 6px 0 rgba(0,0,0,.6);
+ --key:#3a3f41;--key-t:#f3f5f4;--key-b:#0a0b0b;--key-e:#0a0b0b;
+ --kp:#2fe0c2;--kp-t:#04120f;--kp-e:#0d7061;
+ --kd:#ff6a52;--kd-t:#1c0500;--kd-e:#8c2917;
+ --well:#0f1011;--plate-e:#0a0b0b;
+ --scr:#060908;--bezel:#000000;--lcd:#7af7df;--lcd2:#5cbcab;--ghost:rgba(122,247,223,.1);--lcd-rule:rgba(122,247,223,.38);
+ --lcd-need:#ff7a63;--lcd-work:#ffc04d;--lcd-idle:#9fb9c6;--lcd-inv:#060908;
+ --lamp-on:#2fe0c2;--lamp-work:#ffb52e;--lamp-need:#ff6a52;--lamp-idle:#687073;--bdg:#ff6a52;--bdg-t:#111312;
+ color-scheme:dark}
+
+/* ---------------- base: the faceplate, type, focus ---------------- */
+html[data-style=orbit]:root body{font-family:var(--ui);letter-spacing:0;background:var(--bg)}
+html[data-style=orbit]:root body::before,html[data-style=orbit]:root #focus::before{display:none}
+html[data-style=orbit]:root .num,html[data-style=orbit]:root time,html[data-style=orbit]:root code,html[data-style=orbit]:root kbd,html[data-style=orbit]:root .mono,html[data-style=orbit]:root .ver,html[data-style=orbit]:root .ab-ver{font-family:var(--mono)}
+html[data-style=orbit]:root :focus-visible{outline:3px solid var(--accent-t);outline-offset:2px;border-radius:4px}
+html[data-style=orbit]:root [tabindex="-1"]:focus-visible{outline:0}
+html[data-style=orbit]:root ::selection{background:var(--lamp-on);color:var(--lamp-t)}
+/* silk-screened labels */
+html[data-style=orbit]:root .ph h2,html[data-style=orbit]:root .day,html[data-style=orbit]:root #legend h4,html[data-style=orbit]:root #keys h4,html[data-style=orbit]:root #pal .ph2,html[data-style=orbit]:root .tabs button,html[data-style=orbit]:root .seg button,html[data-style=orbit]:root #nav button,html[data-style=orbit]:root #nav a{font-family:var(--ui);font-weight:700;letter-spacing:.11em;text-transform:uppercase}
+
+/* ---------------- keys: a cap with a hard lower edge; pressing it travels 3px ---------------- */
+html[data-style=orbit]:root .btn,html[data-style=orbit]:root .mbtn,html[data-style=orbit]:root .ctl-btn,html[data-style=orbit]:root a.chip,html[data-style=orbit]:root button.chip,html[data-style=orbit]:root .chips .chip,html[data-style=orbit]:root .abar .ab-pri,html[data-style=orbit]:root .toast button,html[data-style=orbit]:root .ctl-toast button,html[data-style=orbit]:root #needbar .nb-b,html[data-style=orbit]:root .au-btn,html[data-style=orbit]:root .si-card button,html[data-style=orbit]:root .es-b,html[data-style=orbit]:root .nt-b{
+ background:var(--key);color:var(--key-t);border:1px solid var(--key-b);border-radius:7px;box-shadow:0 3px 0 var(--key-e);
+ font-family:var(--ui);font-weight:700;letter-spacing:.02em;transition:none;filter:none;background-image:none}
+html[data-style=orbit]:root .btn:active,html[data-style=orbit]:root .mbtn:active,html[data-style=orbit]:root .ctl-btn:active,html[data-style=orbit]:root a.chip:active,html[data-style=orbit]:root button.chip:active,html[data-style=orbit]:root .chips .chip:active,html[data-style=orbit]:root .abar .ab-pri:active,html[data-style=orbit]:root .toast button:active,html[data-style=orbit]:root .ctl-toast button:active,html[data-style=orbit]:root #needbar .nb-b:active,html[data-style=orbit]:root .au-btn:active,html[data-style=orbit]:root .si-card button:active,html[data-style=orbit]:root .es-b:active,html[data-style=orbit]:root .nt-b:active{
+ transform:translateY(3px);box-shadow:0 0 0 var(--key-e);filter:none}
+html[data-style=orbit]:root .btn.pri,html[data-style=orbit]:root .mbtn.pri,html[data-style=orbit]:root .ctl-btn.primary,html[data-style=orbit]:root .abar .ab-pri,html[data-style=orbit]:root .toast button,html[data-style=orbit]:root .ctl-toast button,html[data-style=orbit]:root #needbar .nb-b.pri,html[data-style=orbit]:root .selact #opensel,html[data-style=orbit]:root .au-btn.pri,html[data-style=orbit]:root .es-b.pri,html[data-style=orbit]:root .nt-b.pri{
+ background:var(--kp);color:var(--kp-t);border-color:var(--kp-e);box-shadow:0 3px 0 var(--kp-e);background-image:none}
+html[data-style=orbit]:root .btn.dz,html[data-style=orbit]:root .mbtn.dz,html[data-style=orbit]:root .es-b.dz{color:var(--need)}
+html[data-style=orbit]:root .btn.pri.dz,html[data-style=orbit]:root .mbtn.pri.dz,html[data-style=orbit]:root .es-b.pri.dz,html[data-style=orbit]:root .es-b.go,html[data-style=orbit]:root .ctl-btn.danger{background:var(--kd);color:var(--kd-t);border-color:var(--kd-e);box-shadow:0 3px 0 var(--kd-e)}
+html[data-style=orbit]:root .btn[disabled],html[data-style=orbit]:root .mbtn[disabled],html[data-style=orbit]:root .ctl-btn[disabled]{opacity:.55}
+html[data-style=orbit]:root .ctl-btn:hover{border-color:var(--key-b)}
+html[data-style=orbit]:root .ctl-btn.primary:hover{border-color:var(--kp-e)}
+/* a status chip (not a control) is a flat label plate */
+html[data-style=orbit]:root .chip{border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--fg2);box-shadow:none;font-weight:600}
+html[data-style=orbit]:root .chip b{color:var(--fg)}
+html[data-style=orbit]:root a.chip,html[data-style=orbit]:root button.chip,html[data-style=orbit]:root .chips .chip{box-shadow:0 2px 0 var(--key-e);color:var(--key-t)}
+html[data-style=orbit]:root a.chip:active,html[data-style=orbit]:root button.chip:active,html[data-style=orbit]:root .chips .chip:active{transform:translateY(2px)}
+html[data-style=orbit]:root .chip.demo,html[data-style=orbit]:root .abar .ab-demo{background:var(--lamp-work);border-color:var(--lamp-work);color:#111312;border-radius:3px;font-family:var(--mono);font-weight:600}
+html[data-style=orbit]:root .chips .chip[aria-pressed=true],html[data-style=orbit]:root .chips select.chip.on{background-color:var(--key);border-color:var(--key-b);color:var(--key-t);transform:translateY(2px);box-shadow:inset 0 3px 0 var(--lamp-on)}
+html[data-style=orbit]:root .shbtn b,html[data-style=orbit]:root .nvb,html[data-style=orbit]:root .ccb,html[data-style=orbit]:root .rnav .n{background:var(--bdg);color:var(--bdg-t);border-radius:3px;font-family:var(--mono);font-weight:600}
+html[data-style=orbit]:root .ccb.q{background:var(--panel2);color:var(--fg2);border-radius:3px}
+html[data-style=orbit]:root .kbd{border-radius:4px;font-family:var(--mono);border:1px solid var(--key-b);background:var(--key);color:var(--key-t);box-shadow:0 2px 0 var(--key-e)}
+/* icon keys */
+html[data-style=orbit]:root .abar .ab-i,html[data-style=orbit]:root .ib,html[data-style=orbit]:root .pbar .pb-i{border-radius:8px}
+html[data-style=orbit]:root .abar .ab-pri{border-radius:8px;height:42px;margin-bottom:3px}
+html[data-style=orbit]:root #ask .ib.go:not([disabled]){background:var(--kp);color:var(--kp-t)}
+
+/* selector switches: a recessed track; the chosen position is a key held down, its lamp strip lit */
+html[data-style=orbit]:root .tabs,html[data-style=orbit]:root .seg,html[data-style=orbit]:root #menud .mseg{border:1px solid var(--key-b);border-radius:8px;background:var(--well);padding:3px;gap:3px;box-shadow:none;overflow:visible}
+html[data-style=orbit]:root .tabs button,html[data-style=orbit]:root .seg button,html[data-style=orbit]:root #menud .mseg button{border-radius:5px;color:var(--fg2);font-size:11px;background:none;box-shadow:none;transition:none}
+html[data-style=orbit]:root .tabs button[aria-pressed=true],html[data-style=orbit]:root .tabs button[aria-selected=true],html[data-style=orbit]:root .seg button[aria-pressed=true],html[data-style=orbit]:root #menud .mseg button[aria-pressed=true]{
+ background:var(--key);color:var(--key-t);box-shadow:inset 0 3px 0 var(--lamp-on),0 0 0 1px var(--key-b)}
+html[data-style=orbit]:root .tabs .n{background:var(--lamp-need);border-radius:1px}
+html[data-style=orbit]:root .tabs [aria-selected=true] .n{background:var(--lamp-need)}
+
+/* ---------------- the header: the top of the faceplate ---------------- */
+html[data-style=orbit]:root .brand .bn,html[data-style=orbit]:root .brand .bn b,html[data-style=orbit]:root .brand b{font-family:var(--ui);font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--fg);font-size:12.5px}
+html[data-style=orbit]:root .beat{--rl:var(--fg);--rs:var(--fg2);--core:var(--lamp-on)}
+html[data-style=orbit]:root .ver{font-size:9px;color:var(--mut);letter-spacing:.04em}
+html[data-style=orbit]:root .ver.upd{color:var(--accent-t)!important}
+html[data-style=orbit]:root #me{box-shadow:0 0 0 2px var(--key-b)}
+html[data-style=orbit]:root .abar{border-bottom:1px solid var(--line);background:var(--bg)}
+html[data-style=orbit]:root .abar .ab-t{font-family:var(--ui);font-weight:800;font-size:17px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg)}
+html[data-style=orbit]:root .abar .ab-ver{background:var(--scr);color:var(--lcd);border:2px solid var(--bezel);border-radius:4px;font-size:10px;letter-spacing:.04em;text-transform:none;padding:1px 6px}
+
+/* ---------------- THE SCREEN: the Overview's counts are one display ---------------- */
+html[data-style=orbit]:root .kpis{position:relative;gap:0;padding:0;border:5px solid var(--bezel);border-radius:12px;
+ background-color:var(--scr);background-image:radial-gradient(circle,var(--ghost) 1px,transparent 1.3px);background-size:4px 4px;
+ grid-template-columns:repeat(7,minmax(0,1fr));color:var(--lcd)}
+@media (min-width:1100px){html[data-style=orbit]:root .kpis.ga{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.4fr) repeat(4,minmax(0,1.3fr))}}
+@media (min-width:700px) and (max-width:1099px){html[data-style=orbit]:root .kpis.ga{grid-template-columns:repeat(20,minmax(0,1fr))}html[data-style=orbit]:root .kpis.ga .tile{grid-column:span 4}html[data-style=orbit]:root .kpis.ga #k-fh,html[data-style=orbit]:root .kpis.ga #k-sd,html[data-style=orbit]:root .kpis.ga #k-gm,html[data-style=orbit]:root .kpis.ga #k-cu{grid-column:span 5;border-top:1px dashed var(--lcd-rule)}}
+html[data-style=orbit]:root .kpis::before{content:attr(data-msg);grid-column:1/-1;min-height:24px;display:flex;align-items:center;padding:0 64px 0 10px;border-bottom:1px dashed var(--lcd-rule);
+ font:900 14px/1 var(--dot);letter-spacing:.06em;text-transform:uppercase;color:var(--lcd);white-space:nowrap;overflow:hidden}
+html[data-style=orbit]:root .kpis:not([data-msg])::before{content:"Claude Control"}
+html[data-style=orbit]:root .kpis::after{content:attr(data-clk);position:absolute;right:10px;top:0;height:24px;display:flex;align-items:center;font:900 14px/1 var(--dot);letter-spacing:.04em;color:var(--lcd2)}
+html[data-style=orbit]:root .kpis[data-alarm]::before{background:var(--lcd-need);color:var(--lcd-inv);animation:tac-inv 1.2s steps(1,end) infinite}
+@keyframes tac-inv{0%,59%{background:var(--lcd-need);color:var(--lcd-inv)}60%,100%{background:transparent;color:var(--lcd-need)}}
+html[data-style=orbit]:root .tile,html[data-style=orbit]:root .tile.k2,html[data-style=orbit]:root .tile.lit{--pc:transparent;background:none;border:0;border-right:1px dashed var(--lcd-rule);border-radius:0;box-shadow:none;margin:0;padding:8px 10px 7px;text-align:left;overflow:hidden;grid-column:auto;min-width:0}
+html[data-style=orbit]:root .tile:last-child{border-right:0}
+html[data-style=orbit]:root .tile::before,html[data-style=orbit]:root .tile::after{display:none}
+html[data-style=orbit]:root #k-sd[data-plan]::before{display:none}
+html[data-style=orbit]:root .tile .l{font-size:0;gap:0;justify-content:flex-start;color:var(--lcd2)}
+html[data-style=orbit]:root .tile .l i{display:none}
+html[data-style=orbit]:root .tile .l::after{content:attr(data-s);font:700 10px/1.2 var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--lcd2)}
+html[data-style=orbit]:root .tile .v{font:900 46px/1 var(--dot);letter-spacing:0;color:var(--lcd);display:block;margin-top:4px;transition:none;white-space:nowrap}
+html[data-style=orbit]:root .tile .s{font:500 10.5px/1.3 var(--mono);color:var(--lcd2);margin-top:3px}
+html[data-style=orbit]:root #k-working .v{color:var(--lcd-work)}
+html[data-style=orbit]:root #k-idle .v{color:var(--lcd-idle)}
+/* needs you: the whole cell inverts, the label gains "!" and it blinks in steps (a steady inverted block with reduced motion) */
+html[data-style=orbit]:root .tile.alarm{border:0;border-right:1px dashed var(--lcd-rule);background:var(--lcd-need);animation:tac-cell 1.2s steps(1,end) infinite}
+html[data-style=orbit]:root .tile.alarm .v,html[data-style=orbit]:root .tile.alarm .l::after,html[data-style=orbit]:root .tile.alarm .s{color:var(--lcd-inv)}
+html[data-style=orbit]:root .tile.alarm .l::after{content:"! " attr(data-s)}
+@keyframes tac-cell{0%,59%{background:var(--lcd-need)}60%,100%{background:color-mix(in srgb,var(--lcd-need) 72%,var(--scr))}}
+/* the two usage meters */
+html[data-style=orbit]:root .ring{gap:8px;height:auto;min-height:38px}
+html[data-style=orbit]:root .ring .trk{stroke:var(--lcd-rule);stroke-width:3;stroke-dasharray:1.5 2.2}
+html[data-style=orbit]:root .ring .arc{stroke-linecap:butt;stroke-width:5;transition:none}
+html[data-style=orbit]:root .ring text{font-family:var(--mono);font-weight:600;font-size:13px;fill:var(--lcd)}
+html[data-style=orbit]:root .ring .t b{font:700 10px/1.2 var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--lcd2)}
+html[data-style=orbit]:root .ring .t span{font:500 11px/1.3 var(--mono);color:var(--lcd)}
+html[data-style=orbit]:root #k-fh:focus-visible,html[data-style=orbit]:root #k-sd:focus-visible,html[data-style=orbit]:root .tile:focus-visible{outline:2px solid var(--lcd);outline-offset:-3px}
+@container kpis (min-width:1041px){html[data-style=orbit]:root .tile .v{font-size:60px}html[data-style=orbit]:root .tile,html[data-style=orbit]:root .tile.k2,html[data-style=orbit]:root .tile.lit{padding:10px 14px 9px}}
+@container kpis (min-width:1041px){html[data-style=orbit]:root #k-out[data-len="4"] .v{font-size:min(60px,calc(5.1cqi - 12px))}html[data-style=orbit]:root #k-out[data-len="5"] .v{font-size:min(60px,calc(4.1cqi - 10px))}html[data-style=orbit]:root #k-out[data-len="6"] .v{font-size:min(60px,calc(3.4cqi - 8px))}}
+@container kpis (max-width:1040px){html[data-style=orbit]:root .tile .v{font-size:40px}}
+@container kpis (max-width:700px){
+ html[data-style=orbit]:root .tile,html[data-style=orbit]:root .tile.k2,html[data-style=orbit]:root .tile.lit{padding:6px 8px 6px}
+ html[data-style=orbit]:root .tile .v{font-size:30px}
+}
+
+/* ---------------- panels: plates screwed to the faceplate, a silk-screened label ---------------- */
+html[data-style=orbit]:root .panel,html[data-style=orbit]:root .card{--pc:var(--panel);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 0 var(--plate-e)}
+html[data-style=orbit]:root #p-sky{background:var(--bg2)}
+html[data-style=orbit]:root .ph h2{font-size:11px;color:var(--fg);font-weight:800}
+html[data-style=orbit]:root .ph h2::before{display:none}
+html[data-style=orbit]:root .ph .hint{font-family:var(--mono);font-size:11px;color:var(--mut)}
+html[data-style=orbit]:root .ph .flive{font-family:var(--mono);font-size:11px;color:var(--fg2)}
+html[data-style=orbit]:root .ph .pchev{border-radius:5px}
+html[data-style=orbit]:root .card h3{font-weight:800}
+html[data-style=orbit]:root .card.needs-input{border-color:var(--lamp-need);box-shadow:0 2px 0 var(--plate-e),inset 6px 0 0 var(--lamp-need)}
+html[data-style=orbit]:root .card.working::after,html[data-style=orbit]:root .card.needs-input::after{display:none}
+html[data-style=orbit]:root .pill{border-radius:4px;font-family:var(--mono);font-weight:600}
+
+/* ---------------- sessions: channel strips. A numbered channel, a lamp, the name, and the state in its own display window ---------------- */
+html[data-style=orbit]:root #listb{counter-reset:ch}
+html[data-style=orbit]:root .srow{counter-increment:ch;border-radius:0;border-bottom:1px solid var(--line);padding:7px 2px 7px 34px;background:none;transition:none;animation:none}
+html[data-style=orbit]:root .srow:last-child{border-bottom:0}
+/* the lamp: hollow = idle, solid = working (it blinks), a wide solid block = needs you */
+html[data-style=orbit]:root .srow::before{content:"";display:block;position:absolute;left:0;top:7px;bottom:7px;width:6px;border-radius:1px;background:transparent;border:1.5px solid var(--lamp-idle);opacity:1}
+html[data-style=orbit]:root .srow.working::before{background:var(--lamp-work);border-color:var(--lamp-work);animation:tac-blink 1.6s steps(1,end) infinite;animation-delay:var(--ph,0s)}
+html[data-style=orbit]:root .srow.needs-input::before{top:0;bottom:0;width:9px;border-radius:0;background:var(--lamp-need);border-color:var(--lamp-need);animation:tac-blink .8s steps(1,end) infinite}
+@keyframes tac-blink{0%,69%{opacity:1}70%,100%{opacity:.25}}
+/* the channel number, silk-screened beside the lamp */
+html[data-style=orbit]:root .srow::after{content:counter(ch,decimal-leading-zero);display:block;position:absolute;inset:auto;left:11px;top:50%;width:20px;height:auto;transform:translateY(-50%);
+ background:none;opacity:1;animation:none;font:900 13px/1 var(--dot);color:var(--mut);pointer-events:none;border-radius:0}
+html[data-style=orbit]:root .srow.needs-input::after{left:14px;color:var(--need);content:counter(ch,decimal-leading-zero)}
+html[data-style=orbit]:root .srow.needs-input{background:color-mix(in srgb,var(--lamp-need) 13%,transparent);padding-left:38px}
+html[data-style=orbit]:root .srow .n{font-weight:800;font-size:14px;letter-spacing:.01em;color:var(--fg)}
+html[data-style=orbit]:root .srow .st{display:inline-flex;align-items:center;gap:5px;justify-self:end;padding:2px 6px 2px 7px;border:2px solid var(--bezel);border-radius:4px;background:var(--scr);
+ font:900 12.5px/1.15 var(--dot);letter-spacing:.04em;text-transform:uppercase}
+html[data-style=orbit]:root .srow .st,html[data-style=orbit]:root .srow.idle .st{color:var(--lcd-idle)}
+html[data-style=orbit]:root .srow.working .st{color:var(--lcd-work)}
+html[data-style=orbit]:root .srow.needs-input .st{color:var(--lcd-inv);background:var(--lcd-need);font-weight:900}
+html[data-style=orbit]:root .srow .st .sw{display:inline}
+html[data-style=orbit]:root .srow.needs-input .st .sw::before{content:"! "}
+html[data-style=orbit]:root .srow .st .num{font:900 12.5px/1.15 var(--dot);color:inherit;letter-spacing:0;text-transform:none}
+html[data-style=orbit]:root .srow .st,html[data-style=orbit]:root .kpis::before,html[data-style=orbit]:root .kpis::after,html[data-style=orbit]:root .srow::after{-webkit-text-stroke:.4px currentColor}
+html[data-style=orbit]:root .srow .t{color:var(--mut);font-size:12px}
+/* a narrow list: the lamp-style status is too wide to share its line, so "from 00:32" goes under it (it wrapped a few letters per line) */
+@container plist (max-width:320px){html[data-style=orbit]:root .srow .st{grid-column:2/5;justify-self:start}html[data-style=orbit]:root .srow .sl1{grid-column:2/5;grid-row:3}html[data-style=orbit]:root .srow .sl2{grid-row:4}}
+html[data-style=orbit]:root .srow.needs-input .t{color:var(--fg)}
+html[data-style=orbit]:root .srow .m .num{font-family:var(--mono)}
+/* the context meter: a segmented bar */
+html[data-style=orbit]:root .srow .mg,html[data-style=orbit]:root .gauge{border:0;border-radius:0;background:var(--line);-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px);mask-image:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px)}
+html[data-style=orbit]:root .srow .mg{height:8px;width:54px;opacity:1}
+html[data-style=orbit]:root .gauge{height:10px}
+html[data-style=orbit]:root .gauge b,html[data-style=orbit]:root .srow .mg b{border-radius:0}
+html[data-style=orbit]:root .srow .endx{border-radius:6px;border:1px solid var(--key-b);background:var(--key);color:var(--key-t);box-shadow:0 2px 0 var(--key-e)}
+html[data-style=orbit]:root .srow .endx:active{transform:translateY(2px);box-shadow:none}
+html[data-style=orbit]:root .srow .endx:hover,html[data-style=orbit]:root .srow .endx:focus-visible{background:var(--kd);border-color:var(--kd-e);color:var(--kd-t)}
+html[data-style=orbit]:root .srow.sel{background:var(--sel);box-shadow:inset 0 0 0 2px var(--accent-t)}
+html[data-style=orbit]:root .srow.sel .ck{background:var(--kp);border-color:var(--kp-e);color:var(--kp-t)}
+html[data-style=orbit]:root .srow .ck{border-radius:5px!important}
+html[data-style=orbit]:root .srow:hover,html[data-style=orbit]:root .srow.kb{background:var(--hover)}
+html[data-style=orbit]:root .srow.kb{box-shadow:inset 0 0 0 2px var(--accent-t)}
+html[data-style=orbit]:root #needbar{border:2px solid var(--lamp-need);border-radius:8px;background:color-mix(in srgb,var(--lamp-need) 13%,var(--bg));box-shadow:0 3px 0 var(--plate-e)}
+html[data-style=orbit]:root #feed li{border-bottom:1px solid var(--line)}
+html[data-style=orbit]:root #feed time{color:var(--mut);font-family:var(--mono)}
+
+/* ---------------- the phone's key row (the board's own bottom nav) ---------------- */
+html[data-style=orbit]:root #nav{background:var(--bg2);border-top:2px solid var(--plate-e);-webkit-backdrop-filter:none;backdrop-filter:none;gap:6px;padding-top:7px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+html[data-style=orbit]:root #nav button,html[data-style=orbit]:root #nav a{min-height:46px;border-radius:7px;border:1px solid var(--key-b);background:var(--key);color:var(--key-t);box-shadow:0 3px 0 var(--key-e);font-size:9.5px;letter-spacing:.08em;transition:none;gap:0}
+html[data-style=orbit]:root #nav button:active,html[data-style=orbit]:root #nav a:active{transform:translateY(3px);box-shadow:none}
+html[data-style=orbit]:root #nav [aria-pressed=true]{transform:translateY(2px);box-shadow:inset 0 4px 0 var(--lamp-on),0 1px 0 var(--key-e);color:var(--key-t)}
+html[data-style=orbit]:root #nav .nvi,html[data-style=orbit]:root #nav [aria-pressed=true] .nvi{background:none;color:inherit;height:22px;transition:none}
+html[data-style=orbit]:root #nav .nvb{top:5px;left:calc(50% + 8px);border-radius:3px;background:var(--bdg);color:var(--bdg-t)}
+@media (max-width:699px){html[data-style=orbit]:root.hasnav #app{padding-bottom:calc(70px + var(--askres,0px) + env(safe-area-inset-bottom,0px))}}
+
+/* ---------------- Ask Claude: a slot in the faceplate ---------------- */
+html[data-style=orbit]:root #ask .bar{border:1px solid var(--key-b);border-radius:8px;background:var(--panel2);box-shadow:inset 0 2px 0 var(--well);-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-style=orbit]:root #ask .apanel{border:1px solid var(--key-b);border-radius:10px;background:var(--panel);box-shadow:var(--e2);-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ---------------- overlays: a plate with a display strip for its title ---------------- */
+html[data-style=orbit]:root .dlg,html[data-style=orbit]:root .lgb,html[data-style=orbit]:root .ctl-box{background:var(--panel);border:1px solid var(--key-b);border-radius:12px;box-shadow:0 6px 0 rgba(0,0,0,.35);overflow:hidden;-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-style=orbit]:root .pbar{background:var(--scr);border-bottom:5px solid var(--bezel);border-top:5px solid var(--bezel);min-height:54px;background-image:radial-gradient(circle,var(--ghost) 1px,transparent 1.3px);background-size:4px 4px}
+html[data-style=orbit]:root .pbar .pb-t b,html[data-style=orbit]:root .pbar .pb-t h2,html[data-style=orbit]:root .pbar .pb-t h3{font:900 17px/1.15 var(--dot);letter-spacing:.03em;text-transform:uppercase;color:var(--lcd)}
+html[data-style=orbit]:root .pbar .pb-t .sub,html[data-style=orbit]:root .pbar .pb-t span.sub{font:500 11px/1.3 var(--mono);color:var(--lcd2)}
+html[data-style=orbit]:root .pbar .pb-i{color:var(--lcd)}
+html[data-style=orbit]:root .pbar .pb-i:hover{background:var(--ghost);color:var(--lcd)}
+html[data-style=orbit]:root .ctl-modal,html[data-style=orbit]:root .ovl,html[data-style=orbit]:root .es-ovl,html[data-style=orbit]:root .nt-ovl{-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-style=orbit]:root .ctl-row input,html[data-style=orbit]:root .ctl-box input,html[data-style=orbit]:root .ctl-box select,html[data-style=orbit]:root .ctl-box textarea,html[data-style=orbit]:root .dlg input[type=text]{border:1px solid var(--key-b);border-radius:6px;background:var(--panel2);color:var(--fg);box-shadow:inset 0 2px 0 var(--well)}
+html[data-style=orbit]:root .toast,html[data-style=orbit]:root .ctl-toast{background:var(--scr);color:var(--lcd);border:4px solid var(--bezel);border-radius:8px;font-family:var(--mono);font-size:12.5px;box-shadow:none}
+html[data-style=orbit]:root .toast .td{border-radius:1px;background:var(--lcd)}
+html[data-style=orbit]:root .pi.on{background:var(--key);color:var(--key-t);box-shadow:inset 4px 0 0 var(--lamp-on)}
+
+/* ---------------- the drawer menu, Settings, About ---------------- */
+html[data-style=orbit]:root #menud .mnl{background:var(--bg);border-right:2px solid var(--plate-e);box-shadow:none}
+html[data-style=orbit]:root #menud .mnl .mnh{background:var(--scr);border-bottom:5px solid var(--bezel);background-image:radial-gradient(circle,var(--ghost) 1px,transparent 1.3px);background-size:4px 4px}
+html[data-style=orbit]:root #menud .mnl .mnh *{color:var(--lcd)}
+html[data-style=orbit]:root #menud .mnt b,html[data-style=orbit]:root #menud .mdt b{font:900 17px/1.15 var(--dot);letter-spacing:.03em;text-transform:uppercase}
+html[data-style=orbit]:root #menud .mnt span,html[data-style=orbit]:root #menud .mdt span{font-family:var(--mono);font-size:11px;color:var(--lcd2)}
+html[data-style=orbit]:root #menud .mnmark,html[data-style=orbit]:root #menud .mbig.mnmark{background:var(--bezel);color:var(--lcd);border-radius:6px;box-shadow:none;border:1px solid var(--lcd-rule)}
+html[data-style=orbit]:root #menud .mnr{border-radius:0;border-bottom:1px solid var(--line)}
+html[data-style=orbit]:root #menud .mrl{font-weight:700}
+html[data-style=orbit]:root #menud .msw{border-radius:4px;background:var(--well);border:1px solid var(--key-b)}
+html[data-style=orbit]:root #menud .msw::after{border-radius:2px;background:var(--key);box-shadow:0 0 0 1px var(--key-b)}
+html[data-style=orbit]:root #menud [aria-checked=true] .msw{background:var(--lamp-on)}
+html[data-style=orbit]:root #menud .mcard{border:1px solid var(--key-b);border-radius:8px;background:var(--key);box-shadow:0 3px 0 var(--key-e)}
+html[data-style=orbit]:root #menud .mcard[aria-checked=true]{transform:translateY(2px);box-shadow:inset 0 4px 0 var(--lamp-on),0 1px 0 var(--key-e);border-color:var(--key-b);background:var(--key)}
+html[data-style=orbit]:root #menud .mcn{font-weight:800;color:var(--key-t)}
+html[data-style=orbit]:root #menud .mcs{background:var(--lamp-on);color:#111312;border-radius:3px;font-family:var(--mono)}
+html[data-style=orbit]:root #menud .mstep button{border:1px solid var(--key-b);border-radius:6px;background:var(--key);color:var(--key-t);box-shadow:0 2px 0 var(--key-e)}
+
+/* ---------------- Files, Secrets and the other app pages ---------------- */
+html[data-style=orbit]:root .rnav button{border-radius:7px;font-weight:700}
+html[data-style=orbit]:root .rnav button[aria-selected=true]{background:var(--key);color:var(--key-t);box-shadow:inset 4px 0 0 var(--lamp-on),0 0 0 1px var(--key-b)}
+html[data-style=orbit]:root .rail .new{border-radius:7px;border:1px solid var(--kp-e);background:var(--kp);color:var(--kp-t);box-shadow:0 3px 0 var(--kp-e);font-weight:700}
+html[data-style=orbit]:root .rlink{border-radius:6px}
+html[data-style=orbit]:root .th{border-radius:6px;border:1px solid var(--line);background:var(--panel2)}
+html[data-style=orbit]:root .row{border-bottom:1px solid var(--line)}
+html[data-style=orbit]:root .row .t{font-weight:600}
+html[data-style=orbit]:root .row.card:not(.hit):not(.open){box-shadow:none;border-radius:0;border-width:0 0 1px;background:none}
+html[data-style=orbit]:root .day{font-size:10.5px;color:var(--mut)}
+html[data-style=orbit]:root .empty .big{border-radius:8px;background:var(--scr);color:var(--lcd);border:5px solid var(--bezel)}
+html[data-style=orbit]:root .foot{border-top:1px solid var(--line)}
+
+/* ---------------- sign-in ---------------- */
+html[data-style=orbit]:root body.si{background:var(--bg)}
+html[data-style=orbit]:root .si-card{border:1px solid var(--key-b);border-radius:12px;box-shadow:0 6px 0 var(--plate-e);background:var(--panel)}
+html[data-style=orbit]:root .si-card h2,html[data-style=orbit]:root .si-top h1{font-family:var(--ui);font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+html[data-style=orbit]:root .si-pill{border-radius:4px;border:2px solid var(--bezel);background:var(--scr);color:var(--lcd);font-family:var(--mono)}
+html[data-style=orbit]:root .si-pill:empty{display:none}
+html[data-style=orbit]:root .si-mark{border-radius:8px;box-shadow:none;background:var(--bezel);color:var(--lcd)}
+html[data-style=orbit]:root .si-ico{border-radius:8px}
+html[data-style=orbit]:root .si-steps i{border-radius:2px}
+html[data-style=orbit]:root .si-codes li,html[data-style=orbit]:root .si-big{border-radius:6px;font-family:var(--mono)}
+
+
+/* ---------------- dot-matrix headings: a hair of stroke so small dots read as letters ---------------- */
+html[data-style=orbit]:root .pbar .pb-t b,html[data-style=orbit]:root .pbar .pb-t h2,html[data-style=orbit]:root .pbar .pb-t h3,html[data-style=orbit]:root #menud .mnt b,html[data-style=orbit]:root #menud .mdt b,html[data-style=orbit]:root #menud .mnst,html[data-style=orbit]:root #focus .fx-n b,html[data-style=orbit]:root .pill,html[data-style=orbit]:root #usage .tiles .v,html[data-style=orbit]:root #usage .big b{-webkit-text-stroke:.45px currentColor}
+html[data-style=orbit]:root .pbar .pb-i:focus-visible,html[data-style=orbit]:root #menud .mnib:focus-visible{outline:2px solid var(--lcd);outline-offset:-5px;border-radius:8px}
+
+/* ---------------- the state pill (a session's own page): the same display window as a row's state ---------------- */
+html[data-style=orbit]:root .pill{border:2px solid var(--bezel);border-radius:4px;background:var(--scr);color:var(--lcd-idle);font:900 13px/1.2 var(--dot);letter-spacing:.04em;text-transform:uppercase;box-shadow:none}
+html[data-style=orbit]:root .pill .num{font:inherit;color:inherit}
+html[data-style=orbit]:root .pill.working{color:var(--lcd-work)}
+html[data-style=orbit]:root .pill.needs-input{background:var(--lcd-need);color:var(--lcd-inv)}
+html[data-style=orbit]:root .pill i,html[data-style=orbit]:root .pill .pd{border-radius:1px}
+html[data-style=orbit]:root .cxchip{border:1px solid var(--key-b);border-radius:6px;background:var(--key);color:var(--key-t);box-shadow:0 2px 0 var(--key-e)}
+html[data-style=orbit]:root .cxchip:active{transform:translateY(2px);box-shadow:none}
+html[data-style=orbit]:root .model{font-family:var(--mono);border-radius:4px}
+/* a session's own page: the name row's buttons are keys */
+html[data-style=orbit]:root.solo #crumb{background:var(--bg);border-bottom:1px solid var(--line);box-shadow:none}
+html[data-style=orbit]:root.solo .pn-acts{border:0;background:none;gap:6px;overflow:visible;box-shadow:none;border-radius:0}
+html[data-style=orbit]:root.solo .pn-b{border:1px solid var(--key-b);border-radius:7px;background:var(--key);color:var(--key-t);box-shadow:0 3px 0 var(--key-e);height:36px;margin-bottom:3px}
+html[data-style=orbit]:root.solo .pn-b:active{transform:translateY(3px);box-shadow:none}
+html[data-style=orbit]:root.solo .pn-b.pn-end{color:var(--need)}
+html[data-style=orbit]:root.solo .pn-b[aria-pressed=true],html[data-style=orbit]:root.solo .pn-b.on{transform:translateY(2px);box-shadow:inset 0 3px 0 var(--lamp-on),0 1px 0 var(--key-e)}
+html[data-style=orbit]:root.solo .pn-ns{border-radius:4px}
+
+/* ---------------- focus mode: the header is a display, the controls are keys ---------------- */
+html[data-style=orbit]:root #focus{background:var(--bg)}
+html[data-style=orbit]:root #focus .fx-nav,html[data-style=orbit]:root #focus .fx-big,html[data-style=orbit]:root #focus .fx-send{border:1px solid var(--key-b);border-radius:8px;background:var(--key);color:var(--key-t);box-shadow:0 3px 0 var(--key-e);transition:none}
+html[data-style=orbit]:root #focus .fx-nav:active,html[data-style=orbit]:root #focus .fx-big:active,html[data-style=orbit]:root #focus .fx-send:active{transform:translateY(3px);box-shadow:none}
+html[data-style=orbit]:root #focus .fx-big.mic{background:var(--kp);color:var(--kp-t);border-color:var(--kp-e);box-shadow:0 3px 0 var(--kp-e)}
+html[data-style=orbit]:root #focus .fx-big.mic.rec{background:var(--kd);color:var(--kd-t);border-color:var(--kd-e);box-shadow:0 3px 0 var(--kd-e)}
+html[data-style=orbit]:root #focus .fx-big.mic.rec::before{border-radius:10px}
+html[data-style=orbit]:root #focus .fx-big.spk.play{background:var(--lamp-work);color:#111312;border-color:var(--key-b)}
+html[data-style=orbit]:root #focus .fx-nav.fx-end{color:var(--need)}
+html[data-style=orbit]:root #focus .fx-n b{font:900 17px/1.15 var(--dot);letter-spacing:.03em;text-transform:uppercase;color:var(--lcd)}
+html[data-style=orbit]:root #focus .fx-st{font-family:var(--mono);font-size:12px;color:var(--lcd2)}
+html[data-style=orbit]:root #focus .fx-st.working{color:var(--lcd-work)}
+html[data-style=orbit]:root #focus .fx-st.needs-input{color:var(--lcd-need)}
+html[data-style=orbit]:root #focus .fx-dots i{width:8px;height:8px;border-radius:1px;background:transparent;border:1.5px solid var(--lcd2)}
+html[data-style=orbit]:root #focus .fx-dots i.working{background:var(--lcd-work);border-color:var(--lcd-work)}
+html[data-style=orbit]:root #focus .fx-dots i.needs-input{background:var(--lcd-need);border-color:var(--lcd-need);width:12px}
+html[data-style=orbit]:root #focus .fx-dots i.cur{outline:2px solid var(--lcd);outline-offset:2px}
+html[data-style=orbit]:root #focus .fx-opt{color:var(--lcd2);font-family:var(--mono)}
+html[data-style=orbit]:root #focus .fx-opt input{accent-color:var(--lamp-on)}
+html[data-style=orbit]:root #focus .fx-reply{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 0 var(--plate-e)}
+html[data-style=orbit]:root #focus .fx-reply .fx-lab{font-weight:800;letter-spacing:.14em;color:var(--mut)}
+html[data-style=orbit]:root #focus .fx-hint{background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+html[data-style=orbit]:root #focus .fx-hint button{color:var(--accent-t)}
+html[data-style=orbit]:root #focus .fx-say textarea,html[data-style=orbit]:root .nt-ta,html[data-style=orbit]:root .si-card input{border:1px solid var(--key-b);border-radius:6px;background:var(--panel2);color:var(--fg);box-shadow:inset 0 2px 0 var(--well)}
+html[data-style=orbit]:root #focus .fx-say textarea:focus,html[data-style=orbit]:root .nt-ta:focus,html[data-style=orbit]:root .ctl-row input:focus,html[data-style=orbit]:root .si-card input:focus{outline:3px solid var(--accent-t);outline-offset:1px;border-color:var(--key-b);box-shadow:inset 0 2px 0 var(--well)}
+html[data-style=orbit]:root #focus .fx-note{font-family:var(--mono)}
+
+/* ---------------- sheets: End session, Rename, Notes ---------------- */
+html[data-style=orbit]:root .es-dlg,html[data-style=orbit]:root .nt-dlg{background:var(--panel);border:1px solid var(--key-b);border-radius:12px 12px 0 0;box-shadow:none;overflow:hidden}
+html[data-style=orbit]:root .es-b.go{background:var(--kd);color:var(--kd-t);border-color:var(--kd-e);box-shadow:0 3px 0 var(--kd-e)}
+html[data-style=orbit]:root .nt-b.go{background:var(--kp);color:var(--kp-t);border-color:var(--kp-e);box-shadow:0 3px 0 var(--kp-e)}
+html[data-style=orbit]:root .nt-b.mic.rec{background:var(--kd);color:var(--kd-t);border-color:var(--kd-e)}
+html[data-style=orbit]:root .es-b:hover,html[data-style=orbit]:root .nt-b:hover{border-color:var(--key-b)}
+html[data-style=orbit]:root .es-b.go:hover{border-color:var(--kd-e)}
+html[data-style=orbit]:root .nt-b.go:hover{border-color:var(--kp-e)}
+html[data-style=orbit]:root .es-st{border-radius:6px;border:1px solid var(--line);background:var(--panel2)}
+html[data-style=orbit]:root .es-st i{border-radius:1px}
+html[data-style=orbit]:root .es-st.no{border:2px solid var(--lamp-need)}
+html[data-style=orbit]:root .es-st.no i{background:var(--lamp-need)}
+html[data-style=orbit]:root .es-st.ok i{background:var(--lamp-on)}
+html[data-style=orbit]:root .es-ft,html[data-style=orbit]:root .nt-ft{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+html[data-style=orbit]:root .es-menu{border:1px solid var(--key-b);border-radius:8px;background:var(--panel);box-shadow:var(--e2)}
+
+/* ---------------- the drawer's other headers, Usage ---------------- */
+html[data-style=orbit]:root #menud .mnh{background-color:var(--scr);border-bottom:5px solid var(--bezel);background-image:radial-gradient(circle,var(--ghost) 1px,transparent 1.3px);background-size:4px 4px;color:var(--lcd)}
+html[data-style=orbit]:root #menud .mnh .mnst{font:900 17px/1.15 var(--dot);letter-spacing:.03em;text-transform:uppercase;color:var(--lcd)}
+html[data-style=orbit]:root #menud .mnh .mnib{color:var(--lcd);border-radius:8px}
+html[data-style=orbit]:root #menud .mns h3{font-weight:800;letter-spacing:.14em;color:var(--mut)}
+html[data-style=orbit]:root #menud .mnsp,html[data-style=orbit]:root #menud .mnpg{background:var(--bg)}
+html[data-style=orbit]:root #usage .uh h3 .plan{border:1px solid var(--lcd-rule);border-radius:3px;color:var(--lcd2);font:500 11px/1.3 var(--mono);-webkit-text-stroke:0;letter-spacing:0;text-transform:none}
+html[data-style=orbit]:root #usage .big b{font:900 24px/1 var(--dot);color:var(--fg)}
+html[data-style=orbit]:root #usage .tiles .t{border:5px solid var(--bezel);border-radius:10px;background-color:var(--scr);background-image:radial-gradient(circle,var(--ghost) 1px,transparent 1.3px);background-size:4px 4px;box-shadow:none}
+html[data-style=orbit]:root #usage .tiles .k{font:700 10px/1.3 var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--lcd2)}
+html[data-style=orbit]:root #usage .tiles .v{font:900 21px/1.25 var(--dot);letter-spacing:.01em;color:var(--lcd)}
+html[data-style=orbit]:root #usage .tiles .s{font:500 11px/1.35 var(--mono);color:var(--lcd2)}
+html[data-style=orbit]:root #usage h4,html[data-style=orbit]:root #usage .ub h3{font-weight:800;letter-spacing:.11em}
+html[data-style=orbit]:root #usage .ub h3::before,html[data-style=orbit]:root #usage h4::before{display:none}
+
+/* ---------------- Files: the question banner ---------------- */
+html[data-style=orbit]:root .qlink{border-radius:8px;border:2px solid var(--lamp-need);background:color-mix(in srgb,var(--lamp-need) 13%,var(--bg));box-shadow:0 3px 0 var(--plate-e)}
+html[data-style=orbit]:root .qlink svg.i,html[data-style=orbit]:root .qlink i{color:var(--need)}
+html[data-style=orbit]:root .qlink.sec{border-color:var(--lamp-on);background:color-mix(in srgb,var(--lamp-on) 13%,var(--bg))}
+html[data-style=orbit]:root .qlink.sec i{color:var(--accent-t)}
+
+
+/* round-three fixes: the clock inverts with an alarm, header keys are square, the search field is a well */
+html[data-style=orbit]:root .kpis[data-alarm]::after{color:var(--lcd-inv);animation:tac-inv-c 1.2s steps(1,end) infinite}
+@keyframes tac-inv-c{0%,59%{color:var(--lcd-inv)}60%,100%{color:var(--lcd2)}}
+html[data-style=orbit]:root header .menubtn,html[data-style=orbit]:root header .ctl-btn,html[data-style=orbit]:root header #link,html[data-style=orbit]:root header .chip,html[data-style=orbit]:root #menubtn,html[data-style=orbit]:root #ctl-new,html[data-style=orbit]:root #ctl-adhoc{border-radius:7px!important}
+html[data-style=orbit]:root .ctl-bd>div[style*=color]{color:var(--mut)!important}
+html[data-style=orbit]:root #menud .mnmark,html[data-style=orbit]:root #menud .mbig.mnmark{background:#0a0d0c;color:#7af7df;border-color:#0a0d0c}
+html[data-style=orbit]:root header #me,html[data-style=orbit]:root header #me>*{border-radius:7px}
+html[data-style=orbit]:root .sbox{border:1px solid var(--key-b);border-radius:6px;background:var(--panel2);box-shadow:inset 0 2px 0 var(--well)}
+html[data-style=orbit]:root .sbox:focus-within{outline:3px solid var(--accent-t);outline-offset:1px}
+html[data-style=orbit]:root .sbox input{background:none;border:0;box-shadow:none;outline:0}
+
+
+/* contrast sweep fixes (light): state colours inside a display use the display's own inks */
+html[data-style=orbit]:root #usage .tiles .t{--warn:var(--lcd-work);--need:var(--lcd-need);--accent:var(--lcd);--work:var(--lcd)}
+html[data-style=orbit]:root #usage .tiles .v,html[data-style=orbit]:root #usage .tiles .v *{color:var(--lcd)}
+html[data-style=orbit]:root #focus .fx-opt{color:var(--lcd);background:none}
+@media (prefers-reduced-motion:reduce){html[data-style=orbit]:root .btn,html[data-style=orbit]:root .chip,html[data-style=orbit]:root .ctl-btn,html[data-style=orbit]:root #nav button,html[data-style=orbit]:root #nav a,html[data-style=orbit]:root .srow,html[data-style=orbit]:root .tile{transition:none}}
+
+/* ---------------- the phone ---------------- */
+@media (max-width:699px){
+ /* the display: three big numerals, then four small readouts */
+ html[data-style=orbit]:root .kpis{grid-template-columns:repeat(24,minmax(0,1fr));gap:0}
+ html[data-style=orbit]:root .tile,html[data-style=orbit]:root .tile.k2,html[data-style=orbit]:root .tile.lit{grid-column:span 8;margin:0;padding:6px 9px 5px;text-align:left}
+ html[data-style=orbit]:root #k-idle{border-right:0}
+ html[data-style=orbit]:root .tile .l{font-size:0;gap:0;justify-content:flex-start}
+ html[data-style=orbit]:root .tile .l::after{content:attr(data-s);font-size:9.5px;letter-spacing:.14em}
+ html[data-style=orbit]:root .tile.alarm .l::after{content:"! " attr(data-s)}
+ html[data-style=orbit]:root .tile .v{font-size:56px;margin-top:2px}
+ html[data-style=orbit]:root #k-helpers,html[data-style=orbit]:root #k-out,html[data-style=orbit]:root #k-fh,html[data-style=orbit]:root #k-sd{border-top:1px dashed var(--lcd-rule);padding:6px 6px 5px 9px}
+ html[data-style=orbit]:root #k-helpers,html[data-style=orbit]:root #k-out{grid-column:span 5}
+ html[data-style=orbit]:root #k-fh,html[data-style=orbit]:root #k-sd{grid-column:span 7;padding:6px 4px 5px 6px}
+ html[data-style=orbit]:root #k-helpers .l::after,html[data-style=orbit]:root #k-out .l::after{letter-spacing:.08em}
+ html[data-style=orbit]:root #k-helpers .v,html[data-style=orbit]:root #k-out .v{font-size:20px;margin-top:6px}
+ html[data-style=orbit]:root #k-gm,html[data-style=orbit]:root #k-cu{grid-column:span 12;border-top:1px dashed var(--lcd-rule);padding:6px 6px 5px 9px}
+ html[data-style=orbit]:root .ring{gap:5px;min-height:36px}
+ html[data-style=orbit]:root .ring svg{width:34px;height:34px}
+ html[data-style=orbit]:root .ring .t b{font-size:9px;letter-spacing:.1em}
+ html[data-style=orbit]:root .ring .t span{font-size:10px}
+ html[data-style=orbit]:root .tabs button{min-height:44px}
+ html[data-style=orbit]:root .srow .n{font-size:14.5px}
+}
+@media (max-width:340px){html[data-style=orbit]:root .tile .v{font-size:36px}html[data-style=orbit]:root #k-helpers .v,html[data-style=orbit]:root #k-out .v{font-size:18px}html[data-style=orbit]:root .tile .l::after{font-size:8.5px;letter-spacing:.06em}html[data-style=orbit]:root .ring svg{display:none}}
+
+/* ---------------- reduced motion: every lamp is steady ---------------- */
+@media (prefers-reduced-motion:reduce){
+ html[data-style=orbit]:root .tile.alarm,html[data-style=orbit]:root .kpis[data-alarm]::before,html[data-style=orbit]:root .kpis[data-alarm]::after,html[data-style=orbit]:root .srow.working::before,html[data-style=orbit]:root .srow.needs-input::before{animation:none}
+}
+@media (forced-colors:active){html[data-style=orbit]:root .srow .st,html[data-style=orbit]:root .kpis{forced-color-adjust:auto;border-color:CanvasText}}

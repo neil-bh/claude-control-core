@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="cc_glance_accent">@android:color/system_accent1_600</color>
+    <color name="cc_glance_accent_fill">@android:color/system_accent1_600</color>
+    <color name="cc_glance_on_accent">@android:color/system_accent1_0</color>
+    <color name="cc_glance_accent_end">@android:color/system_accent1_800</color>
+    <color name="widget_chip">@android:color/system_accent1_100</color>
+</resources>

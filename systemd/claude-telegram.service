@@ -1,0 +1,13 @@
+[Unit]
+Description=Claude Control: Telegram inbound (what the owner sends the bot lands in Files; /sessions /reconnect)
+After=network-online.target
+
+[Service]
+# No EnvironmentFile: the poller reads ~/.config/claude-board/telegram.env (mode 600) itself.
+ExecStart=%h/projects/claude-control/server/bin/claude-telegram
+Restart=on-failure
+RestartSec=15
+Nice=5
+
+[Install]
+WantedBy=default.target

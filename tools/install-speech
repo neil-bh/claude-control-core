@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# install-speech — set up Claude Control's voice on this machine (the server), once. Safe to re-run.
+#
+#   tools/install-speech            venv + pinned engines + models + the claude-speech user service, then a check
+#
+# Everything is free and local: Parakeet TDT 0.6B v3 (speech to text, via onnx-asr, fetched from Hugging Face
+# on first load) and Kokoro 82M v1.0 (text to speech, via kokoro-onnx, model files from its GitHub release).
+# Needs: uv, ffmpeg (with libopus). About 1.5 GB on disk.
+set -euo pipefail
+tmpl="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+home="$HOME/.local/share/claude-speech"
+mkdir -p "$home/models"
+command -v ffmpeg >/dev/null || { echo "install-speech: needs ffmpeg (sudo apt install ffmpeg)" >&2; exit 1; }
+command -v uv >/dev/null || { echo "install-speech: needs uv (https://docs.astral.sh/uv/)" >&2; exit 1; }
+[ -x "$home/venv/bin/python" ] || uv venv -q --python 3.12 "$home/venv"
+VIRTUAL_ENV="$home/venv" uv pip install -q "kokoro-onnx==0.6.1" "onnx-asr[cpu,hub]==0.12.0" "onnxruntime==1.32.0" "numpy==2.5.5"
+# Models are pinned in server/speech-models.lock (name, bytes, sha256, url). A file is kept only when its size and SHA-256 match;
+# a download is resumed (curl -C -), retried, and checked before it replaces anything.
+lock="$tmpl/server/speech-models.lock"
+grep -v '^#' "$lock" | while read -r f size sum url; do
+  [ -n "$f" ] || continue
+  if [ -s "$home/models/$f" ] && [ "$(sha256sum "$home/models/$f" | cut -d' ' -f1)" = "$sum" ]; then continue; fi
+  ok=0
+  for try in 1 2 3; do
+    curl -fsSL -C - --retry 2 -o "$home/models/$f.part" "$url" || true
+    if [ -s "$home/models/$f.part" ] && [ "$(sha256sum "$home/models/$f.part" | cut -d' ' -f1)" = "$sum" ]; then ok=1; break; fi
+    echo "install-speech: $f did not match its pinned SHA-256 (try $try of 3)" >&2; rm -f "$home/models/$f.part"
+  done
+  [ "$ok" = 1 ] || { echo "install-speech: could not get a verified $f; nothing was changed" >&2; exit 1; }
+  mv -f "$home/models/$f.part" "$home/models/$f"
+done
+mkdir -p "$HOME/.config/systemd/user" "$HOME/.config/claude-speech"
+[ -f "$HOME/.config/claude-speech/vocab.txt" ] || printf '# heard => written, one per line (added to the built-in list in server/bin/claude-speech)\n# e.g.  alex sam => my-game\n' > "$HOME/.config/claude-speech/vocab.txt"
+# the unit runs THIS checkout's claude-speech (the repo copy names the main checkout)
+unit="$HOME/.config/systemd/user/claude-speech.service"
+rm -f "$unit"
+sed "s#%h/projects/claude-control#$tmpl#g" "$tmpl/systemd/claude-speech.service" > "$unit"
+"$home/venv/bin/python" "$tmpl/server/bin/claude-speech" --check
+systemctl --user daemon-reload
+systemctl --user enable --now claude-speech.service
+systemctl --user restart claude-speech.service
+echo "install-speech: claude-speech is running on 127.0.0.1:8791 (journalctl --user -u claude-speech)"

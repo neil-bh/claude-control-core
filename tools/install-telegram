@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# install-telegram — install Claude Control's Telegram inbound poller as a systemd --user unit. Safe to re-run.
+#
+#   tools/install-telegram --dry-run   show what it would do; change nothing
+#   tools/install-telegram             write the unit, then enable and start it  (the owner runs this, at cut-over)
+#   tools/install-telegram --remove    stop, disable and remove the unit
+#
+# Cut-over order (docs/telegram.md): the claude-bridge stops its own Telegram poller FIRST (two pollers on one bot get
+# HTTP 409), ~/.config/claude-board/telegram.env must exist (mode 600), then this. Logs: journalctl --user -u claude-telegram.
+set -euo pipefail
+tmpl="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+env="$HOME/.config/claude-board/telegram.env"
+case "${1:-}" in
+  --remove)
+    systemctl --user disable --now claude-telegram.service 2>/dev/null || true
+    rm -f "$dir/claude-telegram.service"
+    systemctl --user daemon-reload
+    echo "install-telegram: removed"; exit 0 ;;
+  --dry-run)
+    echo "would write $dir/claude-telegram.service (runs $tmpl/server/bin/claude-telegram)"
+    echo "would run: systemctl --user daemon-reload; systemctl --user enable --now claude-telegram.service"
+    if [ -f "$env" ]; then
+      mode="$(stat -c %a "$env")"; echo "config: $env present (mode $mode$([ "$mode" = 600 ] || echo ", NOT 600: fix with chmod 600"))"
+      for k in BRIDGE_BOT_TOKEN BRIDGE_ALLOWED_CHAT_ID; do grep -q "^$k=." "$env" && echo "  $k set" || echo "  $k MISSING"; done
+    else echo "config: $env ABSENT (the poller will not start without it)"; fi
+    exit 0 ;;
+  "") ;;
+  *) echo "usage: install-telegram [--dry-run|--remove]" >&2; exit 2 ;;
+esac
+[ -f "$env" ] || { echo "install-telegram: $env is missing; nothing installed" >&2; exit 1; }
+[ "$(stat -c %a "$env")" = 600 ] || { echo "install-telegram: $env must be mode 600" >&2; exit 1; }
+mkdir -p "$dir"
+sed "s#%h/projects/claude-control#$tmpl#g" "$tmpl/systemd/claude-telegram.service" > "$dir/claude-telegram.service"
+systemctl --user daemon-reload
+systemctl --user enable --now claude-telegram.service
+echo "install-telegram: running (journalctl --user -u claude-telegram -f; claude-control health)"

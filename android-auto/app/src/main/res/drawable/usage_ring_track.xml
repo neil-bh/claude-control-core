@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget ring's track; its colour follows the home screen's light or dark theme. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:strokeColor="@color/usage_track" android:strokeWidth="6.4" android:pathData="M24,3.7a20.3,20.3 0 1,1 0,40.6a20.3,20.3 0 1,1 0,-40.6" />
+</vector>

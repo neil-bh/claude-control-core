@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# build — re-render the Tower view's art with Blender and pack it into server/bin/pwa/tower/.
+#   tools/tower-art/build [work-dir]          (about ten minutes on the server: Cycles on the CPU, seven jobs at once)
+#   tools/tower-art/build boss [work-dir]     (only the boss sheet; the building and robot files are not touched)
+#   tools/tower-art/build gemini [work-dir]          (only Gemini's robot sheet and its light pass)
+#   tools/tower-art/build robots [work-dir]   (only the robot sheet, its light pass and its wear pass)
+# Needs blender (4.2 or later) and python3 with Pillow. Never run by the board or the gate: the packed files are
+# committed, this is only how they were made. Edit build.py (the model) or pack.py (the sheets), run this, look at
+# the result in the page (?demo=1&sky=tower), then commit server/bin/pwa/tower/.
+set -euo pipefail
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+repo="$(cd "$here/../.." && pwd)"
+only=""
+if [ "${1:-}" = "boss" ] || [ "${1:-}" = "robots" ] || [ "${1:-}" = "gemini" ]; then only="$1"; shift; fi
+work="${1:-${TMPDIR:-/tmp}/tower-art}"
+mkdir -p "$work"
+command -v blender >/dev/null || { echo "build: blender is not on PATH" >&2; exit 2; }
+pids=()
+if [ -n "$only" ]; then jobs=("$only"); else
+  jobs=("building wide night" "building wide day" "building tall night" "building tall day" "lift" "robots" "boss" "gemini"); fi
+for job in "${jobs[@]}"; do
+  name="${job// /_}"
+  # shellcheck disable=SC2086
+  blender -b --python "$here/build.py" -- $job "$work" >"$work/log_$name.txt" 2>&1 &
+  pids+=("$!")
+done
+fail=0
+for p in "${pids[@]}"; do wait "$p" || fail=1; done
+[ "$fail" -eq 0 ] || { echo "build: a render failed, see $work/log_*.txt" >&2; exit 1; }
+python3 "$here/pack.py" "$work" "$repo/server/bin/pwa/tower" $only

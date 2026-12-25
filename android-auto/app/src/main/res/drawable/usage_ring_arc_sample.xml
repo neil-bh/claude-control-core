@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sample ring arc (62%) shown in the widget picker and before the first reading; the real widget replaces it
+     with a bitmap (usage/RingArt). Brand blue, light or dark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:strokeColor="@color/usage_arc_sample" android:strokeWidth="6" android:pathData="M24,3.5A20.5,20.5 0 1,1 9.97,38.95" />
+</vector>

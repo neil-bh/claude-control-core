@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# web-viewing [tmux-session]: exit 0 (and print "web") when a browser tab on the board is viewing that tmux
+# session right now, 1 otherwise. With no argument it asks about the session of $TMUX_PANE (the caller's own),
+# which is how the status band decides to step aside. Markers come from term-attach; a marker whose
+# process has gone is stale and ignored.
+s="${1:-}"
+if [ -z "$s" ]; then
+  [ -n "${TMUX_PANE:-}" ] || exit 1
+  s=$(tmux display-message -p -t "$TMUX_PANE" '#{session_name}' 2>/dev/null) || exit 1
+  # a pane in a grouped session can report the browser's own session (webview_<session>_<pid>) as its name
+  if [[ "$s" =~ ^webview_(.+)_([0-9]+)$ ]]; then echo web; exit 0; fi
+fi
+dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/claude-web"
+for m in "$dir/$s".*; do
+  [ -e "$m" ] || continue
+  pid="${m##*.}"
+  if [ -d "/proc/$pid" ]; then echo web; exit 0; fi
+  rm -f "$m" 2>/dev/null
+done
+exit 1

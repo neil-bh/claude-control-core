@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Usage widget, medium (4x2): both rings with their resets and pace, who is waiting, the fullest context, when it was read. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/usage_widget_bg"
+    android:orientation="vertical"
+    android:padding="14dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+        <FrameLayout
+            android:id="@+id/ring_fh"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:background="@drawable/widget_ring_bg"
+            android:padding="1dp"
+            android:contentDescription="@string/usage_open">
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/usage_ring_track" />
+            <ImageView
+                android:id="@+id/arc_fh"
+                android:src="@drawable/usage_ring_arc_sample"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no" />
+            <TextView
+                android:id="@+id/pct_fh"
+                android:text="@string/sample_pct_fh"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:textColor="@color/usage_fg"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+        </FrameLayout>
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:orientation="vertical">
+            <TextView
+                android:id="@+id/name_fh"
+                android:text="@string/sample_name_fh"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/usage_fg"
+                android:textSize="15sp" android:textStyle="bold" />
+            <TextView
+                android:id="@+id/reset_fh"
+                android:text="@string/sample_reset_fh"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/usage_fg"
+                android:textSize="14sp" />
+            <TextView
+                android:id="@+id/pace_fh"
+                android:text="@string/sample_pace_fh"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/usage_muted"
+                android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+        <FrameLayout
+            android:id="@+id/ring_sd"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:background="@drawable/widget_ring_bg"
+            android:padding="1dp"
+            android:contentDescription="@string/usage_open">
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/usage_ring_track" />
+            <ImageView
+                android:id="@+id/arc_sd"
+                android:src="@drawable/usage_ring_arc_sample"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no" />
+            <TextView
+                android:id="@+id/pct_sd"
+                android:text="@string/sample_pct_sd"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:textColor="@color/usage_fg"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+        </FrameLayout>
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:orientation="vertical">
+            <TextView
+                android:id="@+id/name_sd"
+                android:text="@string/sample_name_sd"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/usage_fg"
+                android:textSize="15sp" android:textStyle="bold" />
+            <TextView
+                android:id="@+id/reset_sd"
+                android:text="@string/sample_reset_sd"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/usage_fg"
+                android:textSize="14sp" />
+            <TextView
+                android:id="@+id/pace_sd"
+                android:text="@string/sample_pace_sd"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/usage_muted"
+                android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <TextView
+        android:id="@+id/waiting"
+        android:text="@string/sample_waiting"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textColor="@color/usage_fg"
+        android:textSize="14sp" />
+    <TextView
+        android:id="@+id/busiest"
+        android:text="@string/sample_busiest"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/usage_fg"
+        android:textSize="14sp" />
+    <TextView
+        android:id="@+id/status"
+        android:text="@string/sample_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/usage_muted"
+        android:textSize="13sp" />
+</LinearLayout>

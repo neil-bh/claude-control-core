@@ -1,0 +1,339 @@
+#!/usr/bin/env python3
+"""make-icons: every Claude Control Android icon, generated from the one master mark.
+
+Since the CC release the Android app icon is CC's head (branding/cc-icon.svg, drawn by tools/make-brand: cc_svg, cc_head,
+cc_badge_svg) on the night-blue ground, the same as the board's tab and install icon and Windows. The launcher layers are
+the small-size head (flat fills, no ear pods, no glow) and the themed layer is the one-colour badge silhouette. The
+sunburst (branding/claude-control-mark.svg) remains in the app only as the widgets' small mark (ic_sunburst) and, with a
+phone badge, as the board's Apps-list entry glyph (pwa/companion.svg, "on a phone"). The files keep their cccc- names. tools/make-brand runs this last, so one command regenerates everything.
+
+Writes (run from anywhere; needs rsvg-convert, and Pillow for the preview sheet):
+  android-auto/branding/cccc-icon.svg          the full square icon (the source to look at)
+  android-auto/branding/cccc-foreground.svg    adaptive-icon foreground, 108x108, mark inside the safe zone
+  android-auto/branding/cccc-monochrome.svg    the same in one colour (Android 13 themed icons)
+  android-auto/branding/cccc-glyph.svg         the small one-colour-pair mark with no ground
+  android-auto/branding/cccc-icon-512.png      the full icon, 512x512 (store listings, release pages)
+  android-auto/app/src/main/res/drawable/ic_launcher_{bg,fg,mono}.xml   (vector drawables)
+  android-auto/app/src/main/res/mipmap-*dpi/ic_launcher.png, ic_launcher_round.png   (legacy launchers)
+  server/bin/pwa/companion.svg                 what the board shows beside its Android app entry
+  android-auto/app/src/main/res/mipmap-anydpi/ic_launcher{,_round}.xml   (the adaptive icon: bg, fg, monochrome)
+  server/bin/pwa/companion.svg                 (as above)
+  --preview DIR                                also renders PNGs and a preview sheet into DIR
+
+Not made here, on purpose: notification small icons (ic_alert, ic_ring, ic_dot and the usage ring bitmap) say what
+the notification is about, not which app; and the Android Auto car tile uses this same launcher icon (the manifest's
+application and CarAppService android:icon are both @mipmap/ic_launcher).
+"""
+import argparse
+import importlib.machinery
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+APP = os.path.dirname(HERE)
+REPO = os.path.dirname(APP)
+RES = os.path.join(APP, "app", "src", "main", "res")
+BRAND = os.path.join(APP, "branding")
+
+def _load_brand():
+    loader = importlib.machinery.SourceFileLoader("make_brand", os.path.join(REPO, "tools", "make-brand"))
+    spec = importlib.util.spec_from_loader("make_brand", loader)
+    m = importlib.util.module_from_spec(spec)
+    loader.exec_module(m)
+    return m
+
+
+MB = _load_brand()
+RAY, RAY2, NIGHT = "#e8794f", "#f0a868", "#0d1120"
+# THE mark, read from branding/claude-control-mark.svg (the single source; tools/make-brand makes the rest from it).
+_M = open(os.path.join(REPO, "branding", "claude-control-mark.svg"), encoding="utf-8").read()
+LONG, SHORT = re.findall(r'stroke-width="2\.[25]" d="([^"]+)"', _M)
+CORE_R = float(re.search(r'<circle cx="12" cy="12" r="([0-9.]+)"', _M).group(1))
+PHONE = ("M9.2 1.8H14.8Q17.6 1.8 17.6 4.6V19.4Q17.6 22.2 14.8 22.2H9.2Q6.4 22.2 6.4 19.4V4.6Q6.4 1.8 9.2 1.8Z"
+         "M8.5 4.6H15.5V17.4H8.5Z"
+         "M10.85 19.75a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0Z")
+PHONE_CY = 12.0  # the glyph's centre on its grid
+
+
+def mark(cx, cy, s, long=RAY, short=RAY2, dot=RAY, mono=False):
+    """The master mark: rays round a core (mono is the same shape in one colour)."""
+    rays = (f'<path stroke="{long}" stroke-width="2.5" d="{LONG}"/><path stroke="{short}" stroke-width="2.2" d="{SHORT}"/>')
+    core = f'<circle cx="12" cy="12" r="{CORE_R}" fill="{dot}" stroke="none"/>'
+    return (f'<g transform="translate({cx} {cy}) scale({s}) translate(-12 -12)" fill="none" stroke-linecap="round">{rays}{core}</g>')
+
+
+DEFS = ('<defs><radialGradient id="bg" cx="30%" cy="22%" r="95%"><stop offset="0" stop-color="#1b2034"/>'
+        '<stop offset=".55" stop-color="#0d1120"/><stop offset="1" stop-color="#07090f"/></radialGradient>'
+        '<radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ec8a63" stop-opacity=".32"/>'
+        '<stop offset="1" stop-color="#ec8a63" stop-opacity="0"/></radialGradient>'
+        '<linearGradient id="bd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4b27a"/>'
+        '<stop offset="1" stop-color="#e8794f"/></linearGradient>' + '</defs>')
+
+
+def icon_svg():
+    """The full Android icon (512, rounded square, green ground, phone badge): branding/cc-android.svg, made by tools/make-brand."""
+    return MB.app_svg("android")
+
+
+def foreground_svg(mono=False):
+    """The adaptive-icon layers on the 108 grid: head and phone badge inside the 66 dp safe circle (themed: one colour)."""
+    return MB.app_mono_svg("android") if mono else MB.app_adaptive_fg_svg("android")
+
+
+def glyph_svg():
+    """No ground: for the board's own dark and light themes (the gap round the badge is transparent)."""
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+            '<defs><mask id="cccc-m"><rect width="24" height="24" fill="#fff"/><circle cx="19" cy="19" r="5.4" fill="#000"/></mask>'
+            + '</defs>'
+            f'<g mask="url(#cccc-m)">{mark(11, 11, 0.9)}</g><circle cx="19" cy="19" r="4.6" fill="{RAY}"/>'
+            f'<path transform="translate(19 19) scale(0.27) translate(-12 -{PHONE_CY})" fill="{NIGHT}" fill-rule="evenodd" d="{PHONE}"/></svg>\n')
+
+
+# ---- Android vector drawables (the same geometry, written out: VectorDrawable has no masks or filters) ----
+def _rr(x, y, w, h, r):
+    """A rounded rectangle as path data."""
+    return (f"M{x + r},{y}H{x + w - r}A{r},{r} 0 0 1 {x + w},{y + r}V{y + h - r}A{r},{r} 0 0 1 {x + w - r},{y + h}H{x + r}"
+            f"A{r},{r} 0 0 1 {x},{y + h - r}V{y + r}A{r},{r} 0 0 1 {x + r},{y}Z")
+
+
+def _disc(cx, cy, r):
+    return f"M{cx - r:.2f},{cy}a{r:.2f},{r:.2f} 0 1,0 {2 * r:.2f},0a{r:.2f},{r:.2f} 0 1,0 -{2 * r:.2f},0Z"
+
+
+def _ell(cx, cy, rx, ry):
+    return f"M{cx - rx:.2f},{cy}a{rx:.2f},{ry:.2f} 0 1,0 {2 * rx:.2f},0a{rx:.2f},{ry:.2f} 0 1,0 -{2 * rx:.2f},0Z"
+
+
+def _p(path, fill=None, stroke=None, sw=None, cap=None, even=False, grad=None):
+    a = f'        <path android:pathData="{path}"'
+    if fill:
+        a += f' android:fillColor="{fill}"'
+    if stroke:
+        a += f' android:strokeColor="{stroke}" android:strokeWidth="{sw}"'
+    if cap:
+        a += f' android:strokeLineCap="{cap}"'
+    if even:
+        a += ' android:fillType="evenOdd"'
+    if grad:
+        y0, y1 = (grad[2], grad[3]) if len(grad) > 3 else (15, 65)
+        return (a + '>\n            <aapt:attr name="android:fillColor">\n'
+                f'                <gradient android:type="linear" android:startX="48" android:startY="{y0}" android:endX="48" android:endY="{y1}">\n'
+                f'                    <item android:offset="0" android:color="{grad[0]}" />\n                    <item android:offset="1" android:color="{grad[1]}" />\n'
+                '                </gradient>\n            </aapt:attr>\n        </path>\n')
+    return a + " />\n"
+
+
+def _group(s, inner, cx=54, cy=54, gx=48, gy=34.1):
+    return (f'    <group android:translateX="{cx - gx * s:.3f}" android:translateY="{cy - gy * s:.3f}" android:scaleX="{s}" android:scaleY="{s}">\n'
+            f'{inner}    </group>\n')
+
+
+def _vd(body, size=108):
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated by android-auto/tools/make-icons: edit that, not this. -->\n'
+            f'<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"\n    android:width="{size}dp" android:height="{size}dp" '
+            f'android:viewportWidth="108" android:viewportHeight="108">\n{body}</vector>\n')
+
+
+def _chip_vd():
+    """The phone badge on the 108 grid (branding/cc-android.svg's chip): a disc with a ring, a phone outline and a speaker bar."""
+    t = MB.APP_THEMES["android"]
+    cx, cy, r = MB.ADAPTIVE["chip"]
+    k = r / 76
+    g = _p(_disc(0, 0, 76), fill=t["chip"], stroke=t["ring"], sw=8)
+    g += _p(_rr(-24, -42, 48, 84, 11), stroke=t["ink"], sw=9) .replace('android:strokeWidth', 'android:strokeLineJoin="round" android:strokeLineCap="round" android:strokeWidth')
+    g += _p("M-9,28H9", stroke=t["ink"], sw=9, cap="round")
+    return _group(k, g, cx=cx, cy=cy, gx=0, gy=0)
+
+
+def vd_foreground():
+    """The adaptive foreground: the full head (flat, without the eye glow, which VectorDrawable cannot blur) at 0.52 and the
+    phone badge, all inside the 66 dp safe circle."""
+    INK, EYE, CORAL = MB.INK, MB.EYE, MB.CORAL
+    g = _p("M48,17V9", stroke=INK, sw=4, cap="round")
+    g += _p(_disc(48, 7.5, 4.6), fill=CORAL, stroke=INK, sw=2.6)
+    g += "".join(_p(_rr(x, 33, 11, 22, 5.5), fill=CORAL, stroke=INK, sw=3.2) for x in (8, 77))
+    g += _p(_rr(16, 15, 64, 50, 24), stroke=INK, sw=3.2, grad=("#FFFFFF", "#C9D3E8"))
+    g += _p(_rr(24, 24, 48, 31, 15.5), grad=("#1B2342", "#0A0F20", 24, 55))
+    g += _p("M30,31q4,-5 11,-5", stroke="#59FFFFFF", sw=2.6, cap="round")
+    g += "".join(_p(_ell(x, 40, 5, 6.2), fill=EYE) for x in (38, 58))
+    g += "".join(_p(_disc(x + 1.6, 37.6, 1.6), fill="#FFFFFF") for x in (38, 58))
+    hx, hy, hs = MB.ADAPTIVE["head"]
+    return _vd(_group(hs, g, cx=hx, cy=hy) + _chip_vd())
+
+
+def mono_png(out, size=432):
+    """The themed layer is a bitmap (alpha only): a vector cannot cut the gap round the badge out of the head."""
+    render(os.path.join(BRAND, "cccc-monochrome.svg"), out, size)
+
+
+def vd_background():
+    t = MB.APP_THEMES["android"]
+    c = [x[1:].upper() for x in t["bg"]]
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated by android-auto/tools/make-icons: Claude Control for Android\'s green ground. -->\n'
+            '<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"\n'
+            '    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">\n'
+            '    <path android:pathData="M0,0h108v108h-108z">\n        <aapt:attr name="android:fillColor">\n'
+            '            <gradient android:type="radial" android:centerX="32.4" android:centerY="23.8" android:gradientRadius="102">\n'
+            f'                <item android:offset="0" android:color="#FF{c[0]}" />\n                <item android:offset="0.55" android:color="#FF{c[1]}" />\n'
+            f'                <item android:offset="1" android:color="#FF{c[2]}" />\n            </gradient>\n        </aapt:attr>\n    </path>\n'
+            '    <path android:pathData="' + _disc(54, 54, 45) + '">\n        <aapt:attr name="android:fillColor">\n'
+            '            <gradient android:type="radial" android:centerX="54" android:centerY="54" android:gradientRadius="45">\n'
+            f'                <item android:offset="0" android:color="#52{t["glow"][1:].upper()}" />\n                <item android:offset="1" android:color="#00{t["glow"][1:].upper()}" />\n'
+            '            </gradient>\n        </aapt:attr>\n    </path>\n</vector>\n')
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def render(svg, png, size):
+    subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), svg, "-o", png], check=True)
+
+
+def legacy(size, out, round_=False):
+    """A pre-adaptive launcher PNG: the full icon with rounded corners (or a circle)."""
+    from PIL import Image, ImageDraw
+    big = size * 4
+    tmp = out + ".tmp.png"
+    render(os.path.join(BRAND, "cccc-icon.svg"), tmp, big)
+    im = Image.open(tmp).convert("RGBA")
+    m = Image.new("L", (big, big), 0)
+    d = ImageDraw.Draw(m)
+    if round_:
+        d.ellipse((0, 0, big - 1, big - 1), fill=255)
+    else:
+        d.rounded_rectangle((0, 0, big - 1, big - 1), radius=int(big * 0.22), fill=255)
+    im.putalpha(m)
+    im.resize((size, size), Image.LANCZOS).save(out, optimize=True)
+    os.remove(tmp)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--preview", metavar="DIR")
+    a = ap.parse_args()
+    write(os.path.join(BRAND, "cccc-icon.svg"), icon_svg())
+    write(os.path.join(BRAND, "cccc-foreground.svg"), foreground_svg())
+    write(os.path.join(BRAND, "cccc-monochrome.svg"), foreground_svg(mono=True))
+    write(os.path.join(BRAND, "cccc-glyph.svg"), glyph_svg())
+    write(os.path.join(REPO, "server", "bin", "pwa", "companion.svg"), glyph_svg())
+    write(os.path.join(RES, "drawable", "ic_launcher_bg.xml"), vd_background())
+    write(os.path.join(RES, "drawable", "ic_launcher_fg.xml"), vd_foreground())
+    mono_xml = os.path.join(RES, "drawable", "ic_launcher_mono.xml")
+    if os.path.exists(mono_xml):       # replaced by the bitmap below: both would be one resource twice
+        os.remove(mono_xml)
+    adaptive = ('<?xml version="1.0" encoding="utf-8"?>\n<!-- Claude Control: THE mark (branding/claude-control-mark.svg), generated by android-auto/tools/make-icons. -->\n'
+                '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                '    <background android:drawable="@drawable/ic_launcher_bg" />\n    <foreground android:drawable="@drawable/ic_launcher_fg" />\n'
+                '    <monochrome android:drawable="@drawable/ic_launcher_mono" />\n</adaptive-icon>\n')
+    for n in ("ic_launcher.xml", "ic_launcher_round.xml"):
+        write(os.path.join(RES, "mipmap-anydpi", n), adaptive)
+    mono_png(os.path.join(RES, "drawable-nodpi", "ic_launcher_mono.png"))
+    render(os.path.join(BRAND, "cccc-icon.svg"), os.path.join(BRAND, "cccc-icon-512.png"), 512)
+    for name, px in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+        d = os.path.join(RES, f"mipmap-{name}")
+        os.makedirs(d, exist_ok=True)
+        legacy(px, os.path.join(d, "ic_launcher.png"))
+        legacy(px, os.path.join(d, "ic_launcher_round.png"), round_=True)
+    if a.preview:
+        preview(a.preview)
+    print("icons written")
+
+
+def preview(out):
+    """What each icon looks like where it is used: PNGs and one sheet to look at."""
+    from PIL import Image, ImageDraw
+    os.makedirs(out, exist_ok=True)
+    board = os.path.join(REPO, "server", "bin", "pwa", "icon.svg")
+    full = os.path.join(BRAND, "cccc-icon.svg")
+    for n in (512, 192, 96, 48):
+        render(full, os.path.join(out, f"cccc-icon-{n}.png"), n)
+    # the adaptive icon as a launcher draws it: background + foreground, cut to a circle and a squircle
+    comp = os.path.join(out, "_adaptive.svg")
+    fg = open(os.path.join(BRAND, "cccc-foreground.svg")).read().split(">", 1)[1].rsplit("</svg>", 1)[0]
+    i = fg.index("<g transform")
+    fg = fg[:i] + '<rect width="108" height="108" fill="url(#bg)"/><circle cx="54" cy="54" r="45" fill="url(#halo)"/>' + fg[i:]
+    write(comp, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">' + fg + '</svg>')
+    render(comp, os.path.join(out, "_adaptive.png"), 108 * 8)
+    ad = Image.open(os.path.join(out, "_adaptive.png")).convert("RGBA")
+    # launchers show the middle 72 of 108
+    c = ad.crop((18 * 8, 18 * 8, 90 * 8, 90 * 8))
+
+    def cut(im, shape):
+        m = Image.new("L", im.size, 0)
+        d = ImageDraw.Draw(m)
+        w = im.size[0]
+        if shape == "circle":
+            d.ellipse((0, 0, w - 1, w - 1), fill=255)
+        else:
+            d.rounded_rectangle((0, 0, w - 1, w - 1), radius=int(w * 0.28), fill=255)
+        o = im.copy()
+        o.putalpha(m)
+        return o
+    circle, squircle = cut(c, "circle"), cut(c, "squircle")
+    circle.resize((192, 192), Image.LANCZOS).save(os.path.join(out, "cccc-adaptive-circle-192.png"))
+    squircle.resize((192, 192), Image.LANCZOS).save(os.path.join(out, "cccc-adaptive-squircle-192.png"))
+    # themed (monochrome) icon: the one colour on a tinted ground
+    mono_png = os.path.join(out, "_mono.png")
+    render(os.path.join(BRAND, "cccc-monochrome.svg"), mono_png, 108 * 8)
+    mono = Image.open(mono_png).convert("RGBA").crop((18 * 8, 18 * 8, 90 * 8, 90 * 8))
+    themed = Image.new("RGBA", mono.size, (214, 227, 255, 255))
+    ink = Image.new("RGBA", mono.size, (22, 44, 96, 255))
+    themed.paste(ink, (0, 0), mono.split()[3])
+    themed = cut(themed, "circle")
+    themed.resize((192, 192), Image.LANCZOS).save(os.path.join(out, "cccc-themed-192.png"))
+    render(os.path.join(BRAND, "cccc-glyph.svg"), os.path.join(out, "cccc-glyph-96.png"), 96)
+    render(board, os.path.join(out, "_board.png"), 512)
+    b = Image.open(os.path.join(out, "_board.png")).convert("RGBA")
+    glyph = Image.open(os.path.join(out, "cccc-glyph-96.png")).convert("RGBA")
+
+    W, H = 1680, 580
+    sheet = Image.new("RGBA", (W, H), (236, 238, 243, 255))
+    d = ImageDraw.Draw(sheet)
+
+    def put(im, x, y, size, label):
+        im = im.resize((size, size), Image.LANCZOS)
+        sheet.paste(im, (x, y), im)
+        d.text((x, y + size + 6), label, fill=(30, 34, 48, 255))
+    d.text((20, 12), "Claude Control Companion (CC Companion): icon preview. Left: the board's own icon, for comparison.", fill=(30, 34, 48, 255))
+    put(cut(b, "squircle"), 20, 44, 192, "Claude Control (board)")
+    put(squircle, 240, 44, 192, "Companion adaptive, squircle")
+    put(circle, 460, 44, 192, "Companion adaptive, circle")
+    put(themed, 680, 44, 192, "Companion themed (Android 13+)")
+    put(cut(Image.open(os.path.join(out, "cccc-icon-512.png")).convert("RGBA"), "squircle"), 900, 44, 192, "Companion legacy / full icon")
+    d.text((20, 290), "At real sizes (48 px phone, 72 and 96 px car tile): board icon, then the companion as a squircle, a circle,", fill=(30, 34, 48, 255))
+    d.text((20, 304), "themed (Android 13+), and the legacy square and round PNGs exactly as shipped (mdpi, hdpi, xhdpi).", fill=(30, 34, 48, 255))
+    x = 20
+    for n, dpi in ((48, "mdpi"), (72, "hdpi"), (96, "xhdpi")):
+        put(cut(b, "squircle"), x, 326, n, f"board {n}")
+        x += n + 14
+        put(squircle, x, 326, n, f"squircle")
+        x += n + 14
+        put(circle, x, 326, n, f"circle")
+        x += n + 14
+        put(themed, x, 326, n, f"themed")
+        x += n + 14
+        for f in ("ic_launcher.png", "ic_launcher_round.png"):
+            im = Image.open(os.path.join(RES, f"mipmap-{dpi}", f)).convert("RGBA")
+            sheet.paste(im, (x, 326), im)
+            d.text((x, 326 + n + 6), "legacy" if f == "ic_launcher.png" else "round", fill=(30, 34, 48, 255))
+            x += n + 14
+        x += 16
+    for bx, by, ground, label in ((20, 482, (13, 17, 32, 255), "board entry glyph, dark theme"), (320, 482, (250, 250, 252, 255), "board entry glyph, light theme")):
+        d.rectangle((bx, by, bx + 260, by + 64), fill=ground)
+        for i, n in enumerate((20, 28, 40)):
+            g = glyph.resize((n, n), Image.LANCZOS)
+            sheet.paste(g, (bx + 15 + i * 60, by + 32 - n // 2), g)
+        d.text((bx, by + 70), label, fill=(30, 34, 48, 255))
+    sheet.convert("RGB").save(os.path.join(out, "cccc-icon-preview.png"))
+    for f in ("_adaptive.svg", "_adaptive.png", "_mono.png", "_board.png"):
+        os.remove(os.path.join(out, f))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

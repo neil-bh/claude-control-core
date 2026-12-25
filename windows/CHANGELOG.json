@@ -1,0 +1,265 @@
+{
+  "app": "windows",
+  "entries": [
+    {
+      "version": "1.7.13",
+      "date": "2026-12-25",
+      "title": "A shorter tray menu",
+      "notes": [
+        "The tray menu is shorter: sign-in, Tunnel Control, RBV Control, Check for updates and About now sit under More (was Settings), \"Shared with you\" is just Files, and the sessions-waiting line only shows when more sessions wait than have their own row."
+      ]
+    },
+    {
+      "version": "1.7.12",
+      "date": "2026-12-25",
+      "title": "Wake your server",
+      "notes": [
+        "When Claude Control cannot be reached, the launcher page and the tray menu now offer Wake. It sends the wake signal over your home network, and through Home Assistant when you are away if that is set up. Connect once at home first so the app learns how to wake it."
+      ]
+    },
+    {
+      "version": "1.7.11",
+      "date": "2026-12-24",
+      "title": "Its own icon",
+      "notes": [
+        "Claude Control for Windows now has its own icon: CC on a blue ground with a window badge, so it is easy to tell apart from the Android app."
+      ]
+    },
+    {
+      "version": "1.7.10",
+      "date": "2026-11-27",
+      "title": "CC is the app icon",
+      "notes": [
+        "The app, taskbar, Start menu and title-bar icon is now CC, Claude Control's new face, matching the board."
+      ]
+    },
+    {
+      "version": "1.7.9",
+      "date": "2026-11-25",
+      "title": "Detached views close properly",
+      "notes": [
+        "In a detached view the Back button is now Close and closes only that window, rather than taking it back to the Overview."
+      ]
+    },
+    {
+      "version": "1.7.8",
+      "date": "2026-11-24",
+      "title": "Safer uninstall",
+      "notes": [
+        "The uninstall question now has No as the default, so pressing Enter keeps Claude Control installed."
+      ]
+    },
+    {
+      "version": "1.7.7",
+      "date": "2026-11-24",
+      "title": "Safer address change",
+      "notes": [
+        "Changing the Claude Control address now asks with an OK and Cancel box where Cancel is the default, so pressing Enter keeps your current address."
+      ]
+    },
+    {
+      "version": "1.7.6",
+      "date": "2026-11-24",
+      "title": "Settings finally reaches the app",
+      "notes": [
+        "Fixed: the Windows rows in Settings, including the Claude Control address, never appeared because the app refused the page's request. They show now."
+      ]
+    },
+    {
+      "version": "1.7.5",
+      "date": "2026-11-24",
+      "title": "Change the address in Settings",
+      "notes": [
+        "Settings now has a Claude Control address row. Pressing Save asks, and Windows shows its own Change or Cancel box before anything is saved; Change restarts the app on the new address and you sign in again there."
+      ]
+    },
+    {
+      "version": "1.7.4",
+      "date": "2026-11-24",
+      "title": "A shorter address",
+      "notes": [
+        "A new install now opens Claude Control at cc.example.com. If you already set an address, nothing changes."
+      ]
+    },
+    {
+      "version": "1.7.3",
+      "date": "2026-11-23",
+      "title": "Tidier inside",
+      "notes": [
+        "No visible change: the app's code is reorganised so later updates are safer and quicker to make."
+      ]
+    },
+    {
+      "version": "1.7.2",
+      "date": "2026-11-23",
+      "title": "A lighter tray icon",
+      "notes": [
+        "The tray icon is drawn once per state instead of every second and a half while a session is working, which saves CPU.",
+        "The check for the old PowerShell tray no longer runs at every start once it has found nothing."
+      ]
+    },
+    {
+      "version": "1.7.1",
+      "date": "2026-11-22",
+      "title": "A small build to show the update bar",
+      "notes": [
+        "No visible change to the app itself. This build exists so the update bar (a coloured strip at the top that says a newer version is ready) can be seen working in Windows too."
+      ]
+    },
+    {
+      "version": "1.7.0",
+      "date": "2026-11-21",
+      "title": "Detached views are real windows",
+      "notes": [
+        "The pop-out buttons on Claude Control's cards (Tower, Live feed, Office, Sessions, Orbits) now open a window of their own instead of sending you to your browser. Drag it to another monitor or a TV, snap it to a screen edge with Win+arrow keys, and minimise the main window: the detached views stay where they are.",
+        "Press F11 (or the small button that shows when you move the mouse) to make a view full screen on the monitor it is on; Esc leaves full screen. In full screen the mouse pointer hides after a few seconds and the screen is kept awake, so it suits a TV.",
+        "Each view remembers where it was, which monitor, and whether it was full screen, and comes back there next time. If a monitor has been unplugged it opens on a screen you still have. Opening a view that is already open brings it to the front.",
+        "The tray menu has a Detached views list (bring to front, close, close all, always on top). Closing the main window keeps the app running in the tray while any detached view is open."
+      ]
+    },
+    {
+      "version": "1.6.0",
+      "date": "2026-11-21",
+      "title": "One Claude Control icon",
+      "notes": [
+        "The app, title bar, taskbar and shortcut icons are redrawn from the one Claude Control mark, so they match the page header, the browser tab and the Android app exactly (the tray's number tiles are unchanged)."
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "date": "2026-11-21",
+      "title": "Settings in one place",
+      "notes": [
+        "Close to tray, start with Windows, alerts and quiet hours are now in Claude Control's one Settings page, in the same style as everything else. The tray menu still works."
+      ]
+    },
+    {
+      "version": "1.4.1",
+      "date": "2026-11-20",
+      "title": "Safer sign-in",
+      "notes": [
+        "The app now forgets this PC's sign-in only when Claude Control says it was revoked. A hiccup on the server no longer signs the PC out: you see a calm Can't confirm you right now, try again, and stay signed in.",
+        "The sign-in is never sent to a different address if Claude Control redirects a request.",
+        "Nothing changes while Claude Control's sign-in is off."
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "date": "2026-11-20",
+      "title": "Signs in to Claude Control",
+      "notes": [
+        "When Claude Control asks this PC to sign in, a small window opens. The first time it asks for the code from the server; after that it shows a short code to approve from a device that is already signed in.",
+        "The sign-in is kept safely for your Windows account only, and the tray menu shows when you are signed in, with Sign out.",
+        "Things that need your authenticator code, like updating the app, now ask for the 6-digit code.",
+        "Nothing changes while Claude Control's sign-in is off."
+      ]
+    },
+    {
+      "version": "1.3.4",
+      "date": "2026-11-19",
+      "title": "Called Claude Control everywhere",
+      "notes": [
+        "Messages, settings and screens now say \"Claude Control\" where they used to say \"the board\"."
+      ]
+    },
+    {
+      "version": "1.3.3",
+      "date": "2026-11-19",
+      "title": "Paste works in the terminal and Files",
+      "notes": [
+        "Paste from the clipboard now works in the terminal and Files.",
+        "The start-up screen no longer flashes inside the terminal."
+      ]
+    },
+    {
+      "version": "1.3.2",
+      "date": "2026-11-19",
+      "title": "A simpler tray menu",
+      "notes": [
+        "The temporary Remove old web-app installs item is gone."
+      ]
+    },
+    {
+      "version": "1.3.1",
+      "date": "2026-11-19",
+      "title": "Calmer tray, a friendlier start-up, one toast for many",
+      "notes": [
+        "The tray icons carry a small dot: orange when a session waits on you, a hollow ring when the board cannot be reached; nothing when all is quiet. The tooltip says how many wait (and for how long, the oldest) and how many are working.",
+        "Several sessions needing you at once give one notification listing them, and every session or usage notification has an Open button. Set quiet_hours (start and end, such as 22:00 and 07:00) in settings.json to hold notifications back at night; the tray icon still shows them.",
+        "The start-up screen has a new three-dot animation, says it is connecting to your board, counts down to its next try (3 seconds growing to 30), and lists what usually fixes it. A calm loading veil covers the window while the board page loads.",
+        "The microphone is allowed for the board's Voice and Ask bar without a prompt each time; camera, location, notifications and clipboard reading are refused rather than asking again and again.",
+        "The window's place and size are saved shortly after you move or resize it, not only when you close it."
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-11-19",
+      "title": "Open Tunnel Control and RBV Control from the tray",
+      "notes": [
+        "The tray menu is tidier: settings, board address and clean-up moved into a Settings submenu; the common actions stay on top.",
+        "The tray menu lists Tunnel Control and RBV Control when they are installed on this PC, shows when each is running, and opens it with one click. Apps that only exist on Android (CC Companion) are never offered here.",
+        "Sessions waiting on you appear in the tray menu, and clicking one (or its notification) opens that session's page.",
+        "The 5-hour tray icon pulses gently while a session is working, and is still when nothing is.",
+        "The start-up screen fades in, announces connection problems to screen readers, and respects Windows' reduced-motion setting."
+      ]
+    },
+    {
+      "version": "1.2.1",
+      "date": "2026-11-18",
+      "title": "Tells the board which apps are running",
+      "notes": [
+        "Claude Control now shows Tunnel Control as Running while it is open on this PC. Its SSH forwards leave nothing on the server to see, so this app tells the board instead.",
+        "RBV Control shows as running even when its tunnel to the server is down, and says so.",
+        "The PC is checked every 2 minutes. While an app is open it is reported again every 5 minutes, so after the PC sleeps it stops showing as running within about 12 minutes."
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-11-18",
+      "title": "Updates from GitHub; tray numbers stay coloured",
+      "notes": [
+        "Updates now come from app-releases on GitHub, so they arrive wherever the PC is, not only on the tailnet.",
+        "Each download's size and SHA-256 are checked before it replaces the app, as before.",
+        "When GitHub cannot be reached, it updates from the board on the server instead.",
+        "The tray numbers keep their colour when no Claude session has run for a while, or the board is out of reach; they used to turn grey. The tooltip says how old the figure is, and a limit whose reset time has passed shows 0%."
+      ]
+    },
+    {
+      "version": "1.1.2",
+      "date": "2026-11-18",
+      "title": "Bigger, crisper tray numbers",
+      "notes": [
+        "The numbers in the tray icons fill their tiles and are sharper at every display scaling."
+      ]
+    },
+    {
+      "version": "1.1.1",
+      "date": "2026-11-18",
+      "title": "Tray numbers coloured by their value",
+      "notes": [
+        "Both tray tiles use one colour scale: green to 50%, amber around 70% and red from 90%.",
+        "The tooltip says which tile is the 5-hour limit and which is the weekly one."
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-11-18",
+      "title": "Two usage numbers in the tray, and the old web app cleaned up",
+      "notes": [
+        "Two tray icons: your 5-hour and weekly usage, each with its own tooltip and reset time.",
+        "Uses the board's own icon, and tells the board which family apps are installed on this PC.",
+        "Removes the old Claude Control web-app installs and the old PowerShell tray, and never installs an older version over a newer one."
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-11-18",
+      "title": "Claude Control for Windows",
+      "notes": [
+        "The board in a window of its own, with your usage in the notification area and Windows notifications when a session needs you.",
+        "Installs itself like a normal Windows app, starts with Windows if you want, and updates itself from the board.",
+        "Replaces the old PowerShell tray script, which it removes."
+      ]
+    }
+  ]
+}

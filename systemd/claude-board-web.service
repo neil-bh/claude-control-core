@@ -1,0 +1,11 @@
+[Unit]
+Description=claude-board live web page (loopback :8787; reached through tailscale serve)
+After=network-online.target
+
+[Service]
+ExecStart=%h/projects/claude-control/server/bin/board --serve 127.0.0.1:8787
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""build-term-index: the web terminal's page with Claude Control's terminal font (Board Mono and its symbol fonts)
+built in, so /term looks like the terminal on a session page. ttyd serves this file (-I in systemd/claude-term.service).
+It takes ttyd's own page from the running ttyd (stock or already customised: our block is replaced, not stacked),
+adds the @font-face rules (server/bin/board_control.py FONT_CSS, files under /pwa/fonts on the same host) and a
+script that sets the terminal's font once the fonts have loaded. Run it again if ttyd is upgraded, then
+`systemctl --user restart claude-term` (that drops open web terminals). Output: ~/.local/share/claude-board/term-index.html
+Rollback: git checkout the unit file, `systemctl --user daemon-reload && systemctl --user restart claude-term`."""
+import os, re, sys, urllib.request
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server", "bin"))
+import board_control as bc
+
+OUT = os.path.expanduser("~/.local/share/claude-board/term-index.html")
+BEGIN, END = "<!--cc-font-->", "<!--/cc-font-->"
+req = urllib.request.Request("http://127.0.0.1:7681/term/", headers={"Tailscale-User-Login": "owner"})
+page = urllib.request.urlopen(req, timeout=10).read().decode("utf-8")
+page = re.sub(re.escape(BEGIN) + ".*?" + re.escape(END), "", page, flags=re.S)
+if "</head>" not in page or "ttyd" not in page:
+    sys.exit("build-term-index: that does not look like ttyd's page")
+js = ("(function(){var F=%r;function go(){var t=window.term;if(!t||!t.options)return false;"
+      "t.options.fontFamily='monospace';t.options.fontFamily=F;return true}"
+      "var S='\\u23fa\\u23bf\\u23f5\\u203b\\u29c9\\u2026\\u2190\\u2500';"
+      "Promise.all(['400','700'].map(function(w){return document.fonts.load(w+' 14px \"Board Mono\"')}).concat(['Board Symbols','Board Symbols 2','Board Symbols 3','Board Punct'].map(function(f){return document.fonts.load('14px \"'+f+'\"',S)}))).then(function(){"
+      "var n=0,i=setInterval(function(){if(go()||++n>100)clearInterval(i)},100)})})();" % bc.BOARD_FONT)
+block = BEGIN + "<style>" + bc.FONT_CSS + "</style><script>" + js + "</script>" + END
+page = page.replace("</head>", block + "</head>", 1)
+os.makedirs(os.path.dirname(OUT), exist_ok=True)
+tmp = OUT + ".tmp"
+open(tmp, "w", encoding="utf-8").write(page)
+os.replace(tmp, OUT)
+print("wrote %s (%d bytes)" % (OUT, len(page)))

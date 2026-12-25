@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Drive the Android Auto Desktop Head Unit on the owner's Windows laptop from the server: tap, press d-pad keys, take
+# screenshots, no hands needed (E4: worked 19 Nov 2026). the owner starts the laptop side himself, in a visible window:
+#   1. phone: Android Auto > Developer settings > Start head unit server (one connection per start)
+#   2. laptop: powershell -ExecutionPolicy Bypass -File C:\Users\owner\dhu-serve.ps1   (copy of tools/dhu-serve.ps1)
+# It opens the head unit's normal window and takes console commands on 127.0.0.1:5278 (loopback only); Ctrl+C ends it.
+#
+#   tools/dhu-drive open            forward the laptop's port 5278 here (ssh -L), once per session
+#   tools/dhu-drive cmd "tap X Y"   any DHU console command: tap X Y, dpad up|down|left|right|click|back, daynight, help
+#   tools/dhu-drive shot NAME       screenshot to docs/reviews/android-auto/real3/NAME.png (then Read it)
+#   tools/dhu-drive close           drop the forward
+#
+# Screen is 1280x720 (default_wide); (0,0) is top-left. In the "Claude Control" car app the tabs sit at y=170:
+# Needs you x=600, Working x=767, All x=933, Ask x=1100. Headless over ssh does NOT work (exits at once, E4).
+set -euo pipefail
+HOST=${DHU_HOST:-box}
+PORT=5278
+here=$(cd "$(dirname "$0")/.." && pwd)
+send() { printf '%s\n' "$1" | timeout 5 nc -q1 127.0.0.1 "$PORT"; }
+case "${1:-}" in
+  open)
+    pgrep -f "ssh.*-L 127.0.0.1:$PORT" >/dev/null && { echo "already open"; exit 0; }
+    ssh -f -N -o BatchMode=yes -o ExitOnForwardFailure=yes -L "127.0.0.1:$PORT:127.0.0.1:$PORT" "$HOST" && echo "open"
+    ;;
+  cmd) shift; send "$*"; sleep 1 ;;
+  shot)
+    name=${2:?name}; out=$here/docs/reviews/android-auto/real3/$name.png
+    mkdir -p "$(dirname "$out")"
+    send 'screenshot C:\Users\owner\dhu-drive-shot.png'; sleep 2
+    scp -q "$HOST:dhu-drive-shot.png" "$out" && ssh -o BatchMode=yes "$HOST" 'del dhu-drive-shot.png' && echo "$out"
+    ;;
+  close)
+    pid=$(pgrep -f "ssh.*-L 127.0.0.1:$PORT" | head -1 || true); [ -n "$pid" ] && kill "$pid"; echo closed
+    ;;
+  *) sed -n 2,16p "$0"; exit 2 ;;
+esac

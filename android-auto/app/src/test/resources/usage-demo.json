@@ -1,0 +1,8 @@
+{"ok": true, "now": 1794945600.0, "tz": "Europe/London", "demo": false,
+ "fh": {"pct": 59.0, "reset": 1794950820.0, "start": 1794932820.0, "span": 18000, "rate_h": 44.7, "eta": 1794948900.0, "at_reset": null, "rate_from": "samples"},
+ "sd": {"pct": 43.0, "reset": 1795165200.0, "start": 1794560400.0, "span": 604800, "rate_h": 0.42, "eta": null, "at_reset": 68.6, "rate_from": "samples"},
+ "age": 40, "stale": false, "verdict": "ok",
+ "sessions": {"needs": 2, "working": 3, "idle": 4, "total": 9},
+ "needs": [{"project": "my-app", "who": "Sam", "what": "Allow Bash?"}, {"project": "my-game--visual", "who": "my-game--visual", "what": "Which colour?"}],
+ "busiest": {"id": "a", "project": "project-improver", "who": "", "name": "", "state": "working", "ctx": 212000, "window": 300000, "left": 88000, "band": "red", "model": "claude-opus-5-5"},
+ "tray": {"version": "1.0.0", "sha256": "00"}}

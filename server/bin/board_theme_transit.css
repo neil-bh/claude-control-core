@@ -1,0 +1,53 @@
+/* board_theme_transit.css: the "Transit" style (board_themes.py). Design mock F: station signage: white (black at night), one signal red, a neutral grotesque, square.
+   Tokens only (the board's own custom properties, redefined per mode); components are the Default ones. Everything sits under html[data-style=transit].
+   Colour rules as Bridge: coloured text uses --work/--need/--idle/--warn/--accent-t, all >= 4.5:1 on --bg and --panel; --on-warn/--bt sit on fills. */
+html[data-style=transit]:root{
+ --ui:"Inter Tight","Nimbus Sans","DejaVu Sans",ui-sans-serif,system-ui,sans-serif;--r1:0px;--r2:0px;--r3:0px;--r4:0px;--rf:0px;}
+html[data-style=transit]:root{
+ --bg:#FFFFFF;--bg2:#F0F0EE;--bar:#FFFFFF;--panel:#FFFFFF;--panel2:#F5F5F3;--seg:#F0F0EE;--line:#D2D2CE;--line2:#111111;--fg:#111111;--fg2:#565652;--mut:#62625E;--accent:#C8102E;--accent-t:#C8102E;--accent2:#F6D0D6;--on-warn:#FFFFFF;--work:#111111;--need:#C8102E;--idle:#565652;--warn:#8A5A00;--verc:#62625E;--brand:#C8102E;--brand2:#111111;--h1:#111111;--h2:#C8102E;--h3:#565652;--h4:#8A5A00;--h5:#C8102E;--term:#FFFFFF;--glass:rgba(255,255,255,.95);
+ --pk:#FFFFFF;--psky:#F0F0EE;--ptl:#FFFFFF;--plist:#FFFFFF;--pfeed:#FFFFFF;--sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;--hover:rgba(17,17,17,.08);--press:rgba(17,17,17,.15);--sel:rgba(17,17,17,.16);--scrim:rgba(17,17,17,.55);--glass:rgba(255,255,255,.95);--shadow:none;--e1:none;--e2:none;--e3:none;
+ color-scheme:light}
+@media (prefers-color-scheme:dark){html[data-style=transit]:root:not([data-theme=light]){
+ --bg:#000000;--bg2:#141414;--bar:#000000;--panel:#0A0A0A;--panel2:#141414;--seg:#141414;--line:#3A3A3A;--line2:#FFFFFF;--fg:#FFFFFF;--fg2:#B4B4B0;--mut:#A4A4A0;--accent:#FF4D40;--accent-t:#FF4D40;--accent2:#4A1511;--on-warn:#000000;--work:#FFFFFF;--need:#FF4D40;--idle:#B4B4B0;--warn:#FFC247;--verc:#A4A4A0;--brand:#FF4D40;--brand2:#FFFFFF;--h1:#FFFFFF;--h2:#FF4D40;--h3:#B4B4B0;--h4:#FFC247;--h5:#FF4D40;--term:#000000;--glass:rgba(0,0,0,.95);
+ --pk:#0A0A0A;--psky:#141414;--ptl:#0A0A0A;--plist:#000000;--pfeed:#000000;--sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;--hover:rgba(255,77,64,.08);--press:rgba(255,77,64,.15);--sel:rgba(255,77,64,.16);--scrim:rgba(0,0,0,.55);--glass:rgba(0,0,0,.95);--shadow:none;--e1:none;--e2:none;--e3:none;
+ color-scheme:dark}
+}
+html[data-style=transit]:root[data-theme=dark]{
+ --bg:#000000;--bg2:#141414;--bar:#000000;--panel:#0A0A0A;--panel2:#141414;--seg:#141414;--line:#3A3A3A;--line2:#FFFFFF;--fg:#FFFFFF;--fg2:#B4B4B0;--mut:#A4A4A0;--accent:#FF4D40;--accent-t:#FF4D40;--accent2:#4A1511;--on-warn:#000000;--work:#FFFFFF;--need:#FF4D40;--idle:#B4B4B0;--warn:#FFC247;--verc:#A4A4A0;--brand:#FF4D40;--brand2:#FFFFFF;--h1:#FFFFFF;--h2:#FF4D40;--h3:#B4B4B0;--h4:#FFC247;--h5:#FF4D40;--term:#000000;--glass:rgba(0,0,0,.95);
+ --pk:#0A0A0A;--psky:#141414;--ptl:#0A0A0A;--plist:#000000;--pfeed:#000000;--sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;--hover:rgba(255,77,64,.08);--press:rgba(255,77,64,.15);--sel:rgba(255,77,64,.16);--scrim:rgba(0,0,0,.55);--glass:rgba(0,0,0,.95);--shadow:none;--e1:none;--e2:none;--e3:none;
+ color-scheme:dark}
+html[data-style=transit]:root[data-theme=light]{
+ --bg:#FFFFFF;--bg2:#F0F0EE;--bar:#FFFFFF;--panel:#FFFFFF;--panel2:#F5F5F3;--seg:#F0F0EE;--line:#D2D2CE;--line2:#111111;--fg:#111111;--fg2:#565652;--mut:#62625E;--accent:#C8102E;--accent-t:#C8102E;--accent2:#F6D0D6;--on-warn:#FFFFFF;--work:#111111;--need:#C8102E;--idle:#565652;--warn:#8A5A00;--verc:#62625E;--brand:#C8102E;--brand2:#111111;--h1:#111111;--h2:#C8102E;--h3:#565652;--h4:#8A5A00;--h5:#C8102E;--term:#FFFFFF;--glass:rgba(255,255,255,.95);
+ --pk:#FFFFFF;--psky:#F0F0EE;--ptl:#FFFFFF;--plist:#FFFFFF;--pfeed:#FFFFFF;--sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;--hover:rgba(17,17,17,.08);--press:rgba(17,17,17,.15);--sel:rgba(17,17,17,.16);--scrim:rgba(17,17,17,.55);--glass:rgba(255,255,255,.95);--shadow:none;--e1:none;--e2:none;--e3:none;
+ color-scheme:light}
+@font-face{font-family:"Inter Tight";font-weight:100 900;font-style:normal;font-display:swap;src:url(/theme/fonts/inter-tight.woff2) format("woff2")}
+html[data-style=transit] .ph h2,html[data-style=transit] .tile .v,html[data-style=transit] .brand .bn,html[data-style=transit] .srow .n{font-weight:800;letter-spacing:-.02em}
+html[data-style=transit] .panel,html[data-style=transit] .card,html[data-style=transit] .tile{border:0;border-radius:0;box-shadow:none;background:var(--panel)}
+html[data-style=transit] .panel,html[data-style=transit] .card{border-top:4px solid var(--fg)}
+html[data-style=transit] .ph{border-bottom:2px solid var(--fg);padding-bottom:4px}
+html[data-style=transit] .tile{border-top:4px solid var(--fg)}
+html[data-style=transit] .tile .l{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+html[data-style=transit] .tile .v{font-size:60px;line-height:1;font-variant-numeric:tabular-nums}
+html[data-style=transit] .tile.alarm{background:var(--accent);color:var(--on-warn);border-top-color:var(--accent)}
+html[data-style=transit] .tile.alarm .l,html[data-style=transit] .tile.alarm .v,html[data-style=transit] .tile.alarm .s{color:var(--on-warn)}
+html[data-style=transit] .srow{border-radius:0;border-bottom:1px solid var(--line)}
+html[data-style=transit] .srow .n{font-size:20px;font-weight:700}
+html[data-style=transit] .srow .st{font-weight:800;font-size:15px;text-transform:uppercase;letter-spacing:.06em}
+html[data-style=transit] .srow.working .st{color:var(--fg)}S .srow.idle .st{color:var(--fg2)}
+html[data-style=transit] .srow.needs-input{box-shadow:inset 6px 0 0 var(--accent);background:var(--bg2)}
+html[data-style=transit] .srow.needs-input .st{background:var(--accent);color:var(--on-warn);padding:1px 8px}
+html[data-style=transit] .tabs{border:2px solid var(--fg);border-radius:0}
+html[data-style=transit] .tabs button{border-radius:0;text-transform:uppercase;font-weight:700;letter-spacing:.05em}
+html[data-style=transit] .tabs button[aria-pressed=true],html[data-style=transit] .tabs button[aria-selected=true]{background:var(--fg);color:var(--bg)}
+html[data-style=transit] .toast{border-radius:0;background:var(--fg);color:var(--bg);box-shadow:none}
+html[data-style=transit] button,html[data-style=transit] .shbtn{border-radius:0}
+@media (max-width:699px){
+html[data-style=transit] .tile{padding:6px 5px;min-width:0;overflow:hidden}
+html[data-style=transit] .tile .l{font-size:0;justify-content:flex-start;gap:0}
+html[data-style=transit] .tile .l::after{font-size:10px;letter-spacing:.02em}
+html[data-style=transit] .tile .l svg,html[data-style=transit] .tile .l .ico{display:none}
+html[data-style=transit] .tile .v{font-size:34px}
+html[data-style=transit] .tile .s{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-style=transit] .srow .st{font-size:12px;padding:1px 6px;letter-spacing:.03em}
+html[data-style=transit] .srow .n{font-size:17px}
+}

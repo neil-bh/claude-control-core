@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# build-fonts: rebuild the web terminal's fonts in server/bin/pwa/fonts/ (subset WOFF2).
+#
+# Why: the phone has none of the desktop terminal fonts, and its fallback monospace lacks the marks Claude
+# Code draws (⏺ ⎿ ⏵⏵ ⏸ ※ ⧉ ⏳), which showed as empty boxes. The board ships its own:
+#   board-mono*      DejaVu Sans Mono (regular, bold, oblique), cut to Latin + symbol blocks
+#   board-sym2/sym1  Noto Sans Symbols 2 / Noto Sans Symbols, cut to U+2190-2BFF
+#   board-math       Noto Sans Math, cut to U+2190-2BFF (⧉ ⎯)
+#   board-punct      DejaVu Sans, general punctuation and letterlike symbols (※)
+# Licences: DejaVu (Bitstream Vera licence + public-domain changes), Noto (SIL OFL 1.1). See fonts/README.md.
+#
+# Needs: fonts-dejavu-core (installed on Ubuntu), network (Noto from the @fontsource npm packages on jsDelivr)
+# and fontTools + brotli, which this script installs into a throwaway venv.
+set -euo pipefail
+here="$(cd "$(dirname "$0")/.." && pwd)"
+out="$here/server/bin/pwa/fonts"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+python3 -m venv "$tmp/venv" && "$tmp/venv/bin/pip" install -q fonttools brotli
+S="$tmp/venv/bin/pyftsubset"
+dv=/usr/share/fonts/truetype/dejavu
+cdn=https://cdn.jsdelivr.net/npm/@fontsource
+curl -sfLo "$tmp/sym2.woff2" "$cdn/noto-sans-symbols-2/files/noto-sans-symbols-2-symbols-400-normal.woff2"
+curl -sfLo "$tmp/sym1.woff2" "$cdn/noto-sans-symbols/files/noto-sans-symbols-symbols-400-normal.woff2"
+curl -sfLo "$tmp/math.woff2" "$cdn/noto-sans-math/files/noto-sans-math-math-400-normal.woff2"
+R="U+0020-007E,U+00A0-024F,U+2000-206F,U+2070-20CF,U+2100-214F,U+2190-21FF,U+2200-22FF,U+2300-23FF,U+2400-24FF,U+2500-25FF,U+2600-27BF,U+27C0-27EF,U+2900-297F,U+2980-29FF,U+2B00-2BFF"
+mkdir -p "$out"
+for pair in "DejaVuSansMono:board-mono" "DejaVuSansMono-Bold:board-mono-bold" "DejaVuSansMono-Oblique:board-mono-italic"; do
+  "$S" "$dv/${pair%%:*}.ttf" --unicodes="$R" --flavor=woff2 --layout-features='*' --output-file="$out/${pair##*:}.woff2" 2>/dev/null
+done
+"$S" "$tmp/sym2.woff2" --unicodes="U+2190-2BFF" --flavor=woff2 --output-file="$out/board-sym2.woff2"
+"$S" "$tmp/sym1.woff2" --unicodes="U+2190-2BFF" --flavor=woff2 --output-file="$out/board-sym1.woff2"
+"$S" "$tmp/math.woff2" --unicodes="U+2190-2BFF" --flavor=woff2 --output-file="$out/board-math.woff2"
+"$S" "$dv/DejaVuSans.ttf" --unicodes="U+2000-206F,U+2100-214F" --flavor=woff2 --output-file="$out/board-punct.woff2"
+ls -la "$out"

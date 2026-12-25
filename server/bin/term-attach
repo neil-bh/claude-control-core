@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# term-attach <tmux-session>: what the board's web terminal (ttyd at /term) runs for each browser tab.
+# It only ever attaches to a tmux session that already exists; it never starts a shell of its own, so the
+# web terminal cannot be used to get a bare login shell on the server. A bad or missing name just says so.
+#
+# The board already shows everything the tmux status bar and the status band say (usage, hold, context,
+# model), so a web viewer attaches through its own GROUPED session (same windows, its own options) with the
+# status bar off, which gives the pane that row back. A marker file says "a browser is viewing <session>";
+# `web-viewing` reads it so the in-session status band can step aside too. Both go when the tab closes.
+s="${1:-}"
+if [[ ! "$s" =~ ^[A-Za-z0-9._-]{1,80}$ ]]; then
+  echo "term-attach: no (valid) tmux session given. Open terminals from the session cards in Claude Control."; [ -n "${TERM_ATTACH_NOWAIT:-}" ] || sleep 30; exit 2
+fi
+if ! tmux has-session -t "=$s" 2>/dev/null; then
+  echo "term-attach: tmux session '$s' is not running. Start it from Claude Control (or: claude-session ensure $s)."; [ -n "${TERM_ATTACH_NOWAIT:-}" ] || sleep 30; exit 1
+fi
+dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/claude-web"
+mkdir -p "$dir" 2>/dev/null
+web="webview_${s//./_}_$$"   # plain characters only: tmux target lookup chokes on some symbols
+marker="$dir/$s.$$"
+# sweep viewers left behind by a tab that died without its HUP (their pid is gone)
+for o in $(tmux list-sessions -F '#{session_name}' 2>/dev/null | grep '^webview_'); do
+  [ -d "/proc/${o##*_}" ] || tmux kill-session -t "=$o" 2>/dev/null
+done
+# -T hyperlinks: this client (xterm.js in the browser) understands OSC 8 links. Claude Code draws its links that way
+# under tmux 3.4 (label shown, address hidden), and tmux drops them for a client that does not say so, which left
+# links that looked clickable but did nothing (the owner, 17 Nov). Per client: the tmux server's options are untouched.
+if tmux new-session -d -t "=$s" -s "$web" 2>/dev/null; then
+  tmux set-option -t "$web" status off >/dev/null 2>&1   # (set-option takes no "=" exact-match prefix)
+  : > "$marker"
+  trap 'rm -f "$marker"; tmux kill-session -t "=$web" 2>/dev/null' EXIT HUP TERM INT
+  tmux -T hyperlinks attach-session -t "=$web"
+else
+  exec tmux -T hyperlinks attach-session -t "=$s"   # grouping failed: plain attach, status bar and all
+fi

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accent for the new widgets: the brand blue; Android 12+ (values-v31) takes the wallpaper's Material You accent instead. -->
+<resources>
+    <color name="cc_glance_accent">#2A78D6</color>
+    <color name="cc_glance_accent_fill">#2A78D6</color>
+    <color name="cc_glance_on_accent">#FFFFFF</color>
+    <color name="cc_glance_accent_end">#1B4FA3</color>
+    <color name="widget_chip">#262A78D6</color>
+</resources>

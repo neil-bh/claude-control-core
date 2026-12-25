@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# install-term-proxy: cut the web terminal over to the board's sign-in-checked relay (0.79.0, phase 5).
+#
+#   tools/install-term-proxy            print what it would do (changes nothing)
+#   tools/install-term-proxy --apply    do it, then show `tailscale serve status`
+#   tools/install-term-proxy --undo     put the old mount back (tailscale serve /term -> ttyd directly); add --apply to run it
+#
+# Before: tailscale serve sends https://<host>/term straight to ttyd (127.0.0.1:7681), so the board never sees it.
+# After:  the /term mount is removed, so /term falls under the "/" mount (the board, 127.0.0.1:8787), whose /term
+#         relay applies the sign-in check and forwards to ttyd. ttyd itself is unchanged (loopback only, -H, -O).
+# Needs the board from 0.79.0 running (restart claude-board-web first). With `auth` off the relay behaves exactly like
+# the old direct mount, so the cut-over is safe to do before `auth mode on`; `claude-control auth mode off` always
+# restores plain access with no restart. Note: the board's http mount (:8787) now also answers /term (a Secure device
+# cookie is not sent over plain http, so with auth on that path is refused; with auth off it is as open as the board).
+set -euo pipefail
+apply=0; undo=0
+for a in "$@"; do
+  case "$a" in --apply) apply=1;; --undo) undo=1;; *) echo "usage: $0 [--apply] [--undo]" >&2; exit 2;; esac
+done
+run() { if [ "$apply" = 1 ]; then "$@"; else printf 'would run:'; printf ' %q' "$@"; echo; fi; }
+
+if [ "$apply" = 1 ] && [ "$undo" = 0 ]; then
+  # a board with the relay answers /term with no Tailscale header (403 not_owner since 0.80.0, 401 on, 407 on older relays); an older board has no such route
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:8787/term/ || true)"
+  case "$code" in
+    401|403|407) ;;
+    *) echo "install-term-proxy: the board on 127.0.0.1:8787 has no /term relay (got $code); restart claude-board-web on 0.79.0 first" >&2; exit 1;;
+  esac
+fi
+
+if [ "$undo" = 1 ]; then
+  run tailscale serve --bg --https=443 --set-path=/term http://127.0.0.1:7681/term
+else
+  run tailscale serve --https=443 --set-path=/term off
+fi
+if [ "$apply" = 1 ]; then tailscale serve status; fi
+exit 0

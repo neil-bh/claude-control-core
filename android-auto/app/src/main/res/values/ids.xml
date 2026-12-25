@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 1.3.0: a view tag for the count-up animation in flight on a TextView (phone/Ui.countUp). -->
+    <item name="cc_count_anim" type="id" />
+</resources>

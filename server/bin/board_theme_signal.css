@@ -1,0 +1,55 @@
+/* board_theme_signal.css: the "Signal Board" style (board_themes.py). Design mock B: black, off-white and one signal yellow, flat blocks, no radius, no shadow. Yellow is a fill (needs input), never text on light.
+   Tokens only (the board's own custom properties, redefined per mode); components are the Default ones. Everything sits under html[data-style=signal].
+   Colour rules as Bridge: coloured text uses --work/--need/--idle/--warn/--accent-t, all >= 4.5:1 on --bg and --panel; --on-warn/--bt sit on fills. */
+html[data-style=signal]:root{
+ --ui:"Inter Tight","Nimbus Sans","DejaVu Sans",ui-sans-serif,system-ui,sans-serif;--r1:0px;--r2:0px;--r3:0px;--r4:0px;--rf:0px;}
+html[data-style=signal]:root{
+ --bg:#F4F4EF;--bg2:#E6E6DF;--bar:#F4F4EF;--panel:#FBFBF7;--panel2:#ECECE6;--seg:#E6E6DF;--line:#C9C9C0;--line2:#0A0A0A;--fg:#0A0A0A;--fg2:#505050;--mut:#5C5C58;--accent:#FFD400;--accent-t:#0A0A0A;--accent2:#FFD400;--on-warn:#0A0A0A;--work:#0A0A0A;--need:#8A5F00;--idle:#505050;--warn:#7A5600;--verc:#5C5C58;--brand:#0A0A0A;--brand2:#505050;--h1:#0A0A0A;--h2:#505050;--h3:#0A0A0A;--h4:#7A5600;--h5:#8A1F1F;--term:#FFFFFF;--glass:rgba(244,244,239,.94);
+ --pk:#FBFBF7;--psky:#E6E6DF;--ptl:#FBFBF7;--plist:#F4F4EF;--pfeed:#F4F4EF;--sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;--hover:rgba(10,10,10,.08);--press:rgba(10,10,10,.15);--sel:rgba(10,10,10,.16);--scrim:rgba(10,10,10,.55);--glass:rgba(244,244,239,.94);--shadow:none;--e1:none;--e2:none;--e3:none;
+ color-scheme:light}
+@media (prefers-color-scheme:dark){html[data-style=signal]:root:not([data-theme=light]){
+ --bg:#0A0A0A;--bg2:#1A1A1A;--bar:#0A0A0A;--panel:#101010;--panel2:#1A1A1A;--seg:#1A1A1A;--line:#3A3A38;--line2:#F4F4EF;--fg:#F4F4EF;--fg2:#A8A8A0;--mut:#9A9A92;--accent:#FFD400;--accent-t:#FFD400;--accent2:#3A3200;--on-warn:#0A0A0A;--work:#F4F4EF;--need:#FFD400;--idle:#A8A8A0;--warn:#FFD400;--verc:#9A9A92;--brand:#FFD400;--brand2:#F4F4EF;--h1:#F4F4EF;--h2:#A8A8A0;--h3:#FFD400;--h4:#F4F4EF;--h5:#FF8A80;--term:#050505;--glass:rgba(10,10,10,.94);
+ --pk:#101010;--psky:#1A1A1A;--ptl:#101010;--plist:#0A0A0A;--pfeed:#0A0A0A;--sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;--hover:rgba(255,212,0,.08);--press:rgba(255,212,0,.15);--sel:rgba(255,212,0,.16);--scrim:rgba(0,0,0,.55);--glass:rgba(10,10,10,.94);--shadow:none;--e1:none;--e2:none;--e3:none;
+ color-scheme:dark}
+}
+html[data-style=signal]:root[data-theme=dark]{
+ --bg:#0A0A0A;--bg2:#1A1A1A;--bar:#0A0A0A;--panel:#101010;--panel2:#1A1A1A;--seg:#1A1A1A;--line:#3A3A38;--line2:#F4F4EF;--fg:#F4F4EF;--fg2:#A8A8A0;--mut:#9A9A92;--accent:#FFD400;--accent-t:#FFD400;--accent2:#3A3200;--on-warn:#0A0A0A;--work:#F4F4EF;--need:#FFD400;--idle:#A8A8A0;--warn:#FFD400;--verc:#9A9A92;--brand:#FFD400;--brand2:#F4F4EF;--h1:#F4F4EF;--h2:#A8A8A0;--h3:#FFD400;--h4:#F4F4EF;--h5:#FF8A80;--term:#050505;--glass:rgba(10,10,10,.94);
+ --pk:#101010;--psky:#1A1A1A;--ptl:#101010;--plist:#0A0A0A;--pfeed:#0A0A0A;--sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;--hover:rgba(255,212,0,.08);--press:rgba(255,212,0,.15);--sel:rgba(255,212,0,.16);--scrim:rgba(0,0,0,.55);--glass:rgba(10,10,10,.94);--shadow:none;--e1:none;--e2:none;--e3:none;
+ color-scheme:dark}
+html[data-style=signal]:root[data-theme=light]{
+ --bg:#F4F4EF;--bg2:#E6E6DF;--bar:#F4F4EF;--panel:#FBFBF7;--panel2:#ECECE6;--seg:#E6E6DF;--line:#C9C9C0;--line2:#0A0A0A;--fg:#0A0A0A;--fg2:#505050;--mut:#5C5C58;--accent:#FFD400;--accent-t:#0A0A0A;--accent2:#FFD400;--on-warn:#0A0A0A;--work:#0A0A0A;--need:#8A5F00;--idle:#505050;--warn:#7A5600;--verc:#5C5C58;--brand:#0A0A0A;--brand2:#505050;--h1:#0A0A0A;--h2:#505050;--h3:#0A0A0A;--h4:#7A5600;--h5:#8A1F1F;--term:#FFFFFF;--glass:rgba(244,244,239,.94);
+ --pk:#FBFBF7;--psky:#E6E6DF;--ptl:#FBFBF7;--plist:#F4F4EF;--pfeed:#F4F4EF;--sheen:transparent;--skyglow:transparent;--glow1:transparent;--glow2:transparent;--glow3:transparent;--hover:rgba(10,10,10,.08);--press:rgba(10,10,10,.15);--sel:rgba(10,10,10,.16);--scrim:rgba(10,10,10,.55);--glass:rgba(244,244,239,.94);--shadow:none;--e1:none;--e2:none;--e3:none;
+ color-scheme:light}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-style:normal;font-display:swap;src:url(/theme/fonts/barlow-condensed-700.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:800;font-style:normal;font-display:swap;src:url(/theme/fonts/barlow-condensed-800.woff2) format("woff2")}
+@font-face{font-family:"Archivo";font-weight:400 700;font-style:normal;font-display:swap;src:url(/theme/fonts/archivo.woff2) format("woff2")}
+html[data-style=signal]:root{--ui:"Archivo","Nimbus Sans",system-ui,sans-serif;--disp:"Barlow Condensed","Nimbus Sans Narrow","DejaVu Sans Condensed","Arial Narrow",sans-serif}
+html[data-style=signal] .ph h2,html[data-style=signal] .tile .v,html[data-style=signal] .brand .bn,html[data-style=signal] .srow .n,html[data-style=signal] .pbar .pb-t b{font-family:var(--disp);font-weight:800;text-transform:uppercase;letter-spacing:.01em}
+html[data-style=signal] .panel,html[data-style=signal] .card,html[data-style=signal] .tile{border:2px solid var(--fg);border-radius:0;box-shadow:none;background:var(--panel)}
+html[data-style=signal] .ph{border-bottom:2px solid var(--fg)}
+html[data-style=signal] .tile .l{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em}
+html[data-style=signal] .tile .v{font-size:52px;line-height:1}
+html[data-style=signal] .tile.alarm{background:var(--accent);color:var(--on-warn);border-color:var(--fg)}
+html[data-style=signal] .tile.alarm .l,html[data-style=signal] .tile.alarm .v,html[data-style=signal] .tile.alarm .s{color:var(--on-warn)}
+html[data-style=signal] .srow{border-radius:0;border-bottom:2px solid var(--line)}
+html[data-style=signal] .srow .n{font-size:20px}
+html[data-style=signal] .srow .st{font-family:var(--disp);font-weight:700;font-size:14px;text-transform:uppercase;letter-spacing:.06em;padding:2px 10px;border:2px solid var(--fg);border-radius:0;color:var(--fg);background:transparent}
+html[data-style=signal] .srow.working .st{background:var(--fg);color:var(--bg)}
+html[data-style=signal] .srow.needs-input{background:var(--accent);color:var(--on-warn)}
+html[data-style=signal] .srow.needs-input .n,html[data-style=signal] .srow.needs-input .t,html[data-style=signal] .srow.needs-input .st{color:var(--on-warn)}
+html[data-style=signal] .srow.needs-input .st{background:var(--on-warn);color:var(--accent);border-color:var(--on-warn)}
+html[data-style=signal] .tabs{border:2px solid var(--fg);border-radius:0}
+html[data-style=signal] .tabs button{border-radius:0;text-transform:uppercase;font-weight:700;letter-spacing:.05em}
+html[data-style=signal] .tabs button[aria-pressed=true],html[data-style=signal] .tabs button[aria-selected=true]{background:var(--fg);color:var(--bg)}
+html[data-style=signal] .toast{border-radius:0;border:2px solid var(--fg);background:var(--accent);color:var(--on-warn);box-shadow:none}
+html[data-style=signal] button,html[data-style=signal] .shbtn{border-radius:0}
+@media (max-width:699px){
+html[data-style=signal] .tile{padding:6px 5px;min-width:0;overflow:hidden}
+html[data-style=signal] .tile .l{font-size:0;justify-content:flex-start;gap:0}
+html[data-style=signal] .tile .l::after{font-size:10px;letter-spacing:.02em}
+html[data-style=signal] .tile .l svg,html[data-style=signal] .tile .l .ico{display:none}
+html[data-style=signal] .tile .v{font-size:34px}
+html[data-style=signal] .tile .s{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-style=signal] .srow .st{font-size:12px;padding:1px 6px;letter-spacing:.03em}
+html[data-style=signal] .srow .n{font-size:17px}
+}

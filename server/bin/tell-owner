@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+# tell-owner — get a file in front of the user BOTH ways, and prove it got there.
+#
+#   tell-owner <file> [caption]
+#
+# The standing rule is `bridge send` AND `bridge show`, every time. Each of those
+# can succeed without the user seeing anything: `send` trusts Telegram's reply, and
+# `show` only copies the file into the gallery's outbox -- the Telegram link is
+# pinged later by the bridge DAEMON, which may be down. So a handoff "sent" could
+# be one the user never saw, and the task marked done anyway.
+#
+# This runs both, then waits for the daemon's own delivery receipt: it writes
+# outbox/.notified/<name> only after the Telegram ping for that file succeeded.
+# The result is one word, DELIVERED or NOT DELIVERED, and an exit status:
+#
+#   0  delivered both ways      1  send failed       2  show failed
+#   3  shown, but no receipt in time -- the daemon did not ping; hold the artifact
+#
+# Claude Control (0.36.0 of the project template, phase 3 of "Shared with you replaces claude-bridge"):
+# when `claude-control` (old name `board-share`) is on PATH, the file is ALSO put into the board's share store with one phone push
+# (--notify push; Telegram stays the bridge's job, so no double ping), in parallel with the bridge, and one
+# more line says how that went: `board: DELIVERED (...)`, `board: NOT DELIVERED (<reason>)` or
+# `board: not available (...)`. Every line above and the exit codes stay as they were; the one change is
+# that a delivery the board confirmed counts: if the bridge failed but the board delivered, the result is
+# DELIVERED (saying it was Claude Control) and exit 0. With no claude-control, or the board not running, the
+# result is exactly what it always was.
+#
+# The switch (BRIDGE_MODE env, else the first word of ~/.config/claude-bridge/mode):
+#   both    bridge + board as above (needs the retired bridge containers running)
+#   board   (default since 20 Nov 2026, the bridge is retired) skip the bridge: claude-control put --notify push,telegram --wait, the same DELIVERED: <name>
+#           line and exit codes, and the outbox/.notified/<dest> receipt written here (callers check it).
+#           Falls back to `both` when claude-control is missing.
+#   bridge  the bridge only, as before 0.36.0
+#
+# Never marks anything done itself; it is the check a "sent to the user" claim
+# has to pass. Global, project-agnostic -- works from any project's directory,
+# same as `bridge` itself. Moved out of ~/projects/claude-bridge/bin on 3 Dec 2026
+# when that project was deleted; its source history is on GitHub. Originated in a game project as `tools/tell-owner`
+# (a ticket); promoted here 2026-09-12 to be a standard cross-project habit.
+set -uo pipefail
+
+FILE="${1:-}"; CAPTION="${2:-}"
+[[ -n "$FILE" ]] || { echo "usage: tell-owner <file> [caption]" >&2; exit 64; }
+[[ -f "$FILE" ]] || { echo "tell-owner: no such file: $FILE" >&2; exit 64; }
+
+WAIT="${TELL_OWNER_WAIT:-30}"   # the daemon scans every 2 s and pings once a file has settled
+# The bridge checkout, found through `bridge` on PATH so a moved install still works.
+# claude-bridge was removed on 3 Dec 2026; the receipt markers (outbox/.notified/<dest>) now live in a state dir.
+BRIDGE_DIR="${TELL_OWNER_BRIDGE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/tell-owner}"
+
+MODE="${BRIDGE_MODE:-}"
+if [[ -z "$MODE" && -f "${XDG_CONFIG_HOME:-$HOME/.config}/claude-bridge/mode" ]]; then
+	MODE="$(head -n 1 "${XDG_CONFIG_HOME:-$HOME/.config}/claude-bridge/mode" | tr -d '[:space:]')"
+fi
+case "$MODE" in both | bridge) ;; *) MODE=board ;; esac   # board is the default since the bridge retired (20 Nov 2026)
+BOARD="$(command -v claude-control || command -v board-share || true)"  # claude-control; board-share is its old name
+
+# outbox-style name, as `bridge show` makes it, for the receipt marker in board mode
+gallery_name() {
+	local name safe stem ext stamp dest n=1
+	name="$(basename "$1")"; safe="$(printf '%s' "$name" | tr -c 'A-Za-z0-9._-' '_')"
+	stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+	case "$safe" in *.*) ext=".${safe##*.}"; stem="${safe%.*}" ;; *) ext=""; stem="$safe" ;; esac
+	dest="${stamp}_${stem}${ext}"
+	while [[ -e "$BRIDGE_DIR/outbox/$dest" || -e "$BRIDGE_DIR/outbox/.notified/$dest" ]]; do dest="${stamp}_${stem}_${n}${ext}"; n=$((n + 1)); done
+	printf '%s' "$dest"
+}
+
+# claude-control's "NOT DELIVERED: <title> (<reason>)" -> <reason>; the title comes from its "shared: <title> -> url"
+board_reason() {  # <claude-control output>
+	local title verdict r
+	title="$(printf '%s\n' "$1" | sed -n 's/^shared: \(.*\) -> .*$/\1/p' | tail -n 1)"
+	verdict="$(printf '%s\n' "$1" | grep -E '^NOT DELIVERED: ' | tail -n 1)"
+	if [[ -n "$verdict" ]]; then
+		r="${verdict#"NOT DELIVERED: $title ("}"; [[ "$r" != "$verdict" ]] && r="${r%)}" || r="${verdict#NOT DELIVERED: }"
+	else
+		r="$(printf '%s\n' "$1" | grep -v -E '^(shared: |rc=)' | grep . | tail -n 1)"
+	fi
+	printf '%s' "$r"
+}
+
+# ---- board only: the bridge is skipped entirely --------------------------------------------------------------
+if [[ "$MODE" == board && -n "$BOARD" ]]; then
+		out="$("$BOARD" put --notify push,telegram --wait "$WAIT" -- "$FILE" "$CAPTION" 2>&1)"; rc=$?
+	link="$(printf '%s\n' "$out" | sed -n 's/^shared: .* -> \(.*\)$/\1/p' | tail -n 1)"
+	verdict="$(printf '%s\n' "$out" | grep -E '^(NOT )?DELIVERED: ' | tail -n 1)"
+	case "$rc" in 0) status=0 ;; 1) status=1 ;; 4) status=3 ;; *) status=2 ;; esac
+	if (( status == 0 )); then
+		echo "  board  ok   ${link:-shared}"
+		dest="$(gallery_name "$FILE")"
+		mkdir -p "$BRIDGE_DIR/outbox/.notified" &&
+			printf '%s:%s' "$(stat -c %s "$FILE")" "$(stat -c %Y "$FILE")" > "$BRIDGE_DIR/outbox/.notified/$dest" &&
+			echo "  ping   ok   Claude Control told the owner (receipt $dest)"
+		echo "DELIVERED: $(basename "$FILE") reached Claude Control (push and Telegram)."
+	else
+		reason="$(board_reason "$out")"
+		echo "  board  FAIL ${reason:-claude-control exited $rc}"
+		echo "NOT DELIVERED: hold this until it's actually been seen; do not mark the task done on its account."
+	fi
+	exit "$status"
+fi
+
+# ---- the board, in parallel with the bridge (both) --------------------------------------------------------------
+board_pid="" board_out="" board_line=""
+if [[ "$MODE" == bridge ]]; then
+	board_line="board: not available (BRIDGE_MODE=bridge)"
+elif [[ -z "$BOARD" ]]; then
+	board_line="board: not available (claude-control is not installed)"
+elif ! "$BOARD" alive >/dev/null 2>&1; then
+	# kept for the history, never pinged later (a ping minutes from now would only confuse)
+	"$BOARD" put --quiet --notify none -- "$FILE" "$CAPTION" >/dev/null 2>&1
+	board_line="board: not available (Claude Control is not running)"
+else
+	board_out="$(mktemp "${TMPDIR:-/tmp}/tell-owner.XXXXXX")"
+	( "$BOARD" put --notify push --wait "$WAIT" -- "$FILE" "$CAPTION" > "$board_out" 2>&1; echo "rc=$?" >> "$board_out" ) &
+	board_pid=$!
+fi
+export BRIDGE_NO_BOARD=1   # `bridge send/show` below must not put it into the board a second time
+
+status=0
+if out="$(bridge send "$FILE" "$CAPTION" 2>&1)"; then
+	echo "  send   ok   $out"
+else
+	echo "  send   FAIL $out"
+	status=1
+fi
+
+if out="$(bridge show "$FILE" "$CAPTION" 2>&1)"; then
+	echo "  show   ok   $out"
+	dest="$(printf '%s' "$out" | sed -n 's/^published to gallery: \([^ ]*\).*/\1/p')"
+	if [[ -z "$dest" ]]; then
+		echo "  ping   ?    could not read the gallery name from bridge's output; cannot confirm the ping"
+		(( status )) || status=3
+	else
+		marker="$BRIDGE_DIR/outbox/.notified/$dest"
+		deadline=$(( $(date +%s) + WAIT ))
+		pinged=0
+		while (( $(date +%s) <= deadline )); do
+			if [[ -f "$marker" ]]; then pinged=1; break; fi
+			sleep 1
+		done
+		if (( pinged )); then
+			echo "  ping   ok   the bridge daemon sent the Telegram link ($dest)"
+		else
+			echo "  ping   FAIL no receipt in ${WAIT}s — the bridge daemon did not ping about $dest (is it running? bridge status)"
+			(( status )) || status=3
+		fi
+	fi
+else
+	echo "  show   FAIL $out"
+	(( status )) || status=2
+fi
+
+board_ok=0
+if [[ -n "$board_pid" ]]; then
+	wait "$board_pid" 2>/dev/null
+	brc="$(sed -n 's/^rc=\([0-9]*\)$/\1/p' "$board_out" | tail -n 1)"
+	link="$(sed -n 's/^shared: .* -> \(.*\)$/\1/p' "$board_out" | tail -n 1)"
+	verdict="$(grep -E '^(NOT )?DELIVERED: ' "$board_out" | tail -n 1)"
+	if [[ "$brc" == 0 && "$verdict" == DELIVERED:* ]]; then
+		board_ok=1
+		board_line="board: DELIVERED (Claude Control push${link:+, $link})"
+	else
+		reason="$(board_reason "$(cat "$board_out")")"
+		board_line="board: NOT DELIVERED (${reason:-claude-control exited ${brc:-?}})"
+	fi
+	rm -f "$board_out"
+fi
+echo "$board_line"
+
+if (( status == 0 )); then
+	echo "DELIVERED: $(basename "$FILE") reached Telegram and the gallery."
+elif (( board_ok )); then
+	echo "DELIVERED: $(basename "$FILE") reached Claude Control (the bridge did not confirm it, exit $status; see above)."
+	status=0
+else
+	echo "NOT DELIVERED: hold this until it's actually been seen; do not mark the task done on its account."
+fi
+exit "$status"

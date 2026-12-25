@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# selftest-board-core — the first suite of tools/selftest-board ("core"): the board end to end on a throwaway project,
+# without touching any real project. Run by tools/selftest-board (which runs it beside every tools/test-board-* suite in
+# parallel); it can also be run alone: tools/selftest-board-core. Prints PASS/FAIL lines, exits 1 on any FAIL.
+# (Was the first 180 lines of selftest-board itself until the parallel runner of 23 Nov 2026; checks unchanged.)
+#
+# Split out of new-project-template's tools/selftest on 19 Nov 2026 (every board check moved here unchanged).
+# Makes a throwaway project with the TEMPLATE's new-from-template, feeds the template's activity-log hook a
+# scripted day (a request, a running helper, a finished helper, a permission prompt, an ended session, a
+# harness-injected turn) and checks the board shows each state, then runs every tools/test-board-* suite.
+# The hook is an input this project does not own: it is called by absolute path from the template, so a log
+# format change there breaks these tests, not the live board. The checks that matter most are the ones
+# that must NOT look healthy: a session waiting on the owner has to read "needs-input", and an ended session
+# must disappear.
+set -uo pipefail
+tmpl="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"   # this repo (claude-control); the name is kept from the template's selftest
+TEMPLATE="$(readlink -f "${BOARD_TEMPLATE_DIR:-$HOME/projects/new-project-template}")"
+[ -x "$TEMPLATE/plugin/hooks/activity-log" ] && [ -x "$TEMPLATE/tools/new-from-template" ] || {
+  echo "selftest-board: the project template is not at $TEMPLATE (set BOARD_TEMPLATE_DIR)" >&2; exit 2; }
+work="$(mktemp -d "${TMPDIR:-/tmp}/board-selftest.XXXXXX")"
+# Every `board --serve` a test starts inherits this run's working folder ($work, below), so one still running at the
+# end was left behind by a test of this run (18 Nov: one leaked per run, found by its deleted selftest cwd).
+left_boards() { local b; for b in $(pgrep -f 'server/bin/board --serve' 2>/dev/null); do
+  case "$(readlink "/proc/$b/cwd" 2>/dev/null)" in "$work"|"$work"/*) echo "$b";; esac; done; }
+trap 'b="$(left_boards)"; [ -n "$b" ] && kill $b 2>/dev/null; rm -rf "$work"' EXIT
+export CLAUDE_ACTIVITY_DIR="$work/activity"
+# 0.80.2: the real sign-in mode, keys and audit log must never reach a test board (with sign-in ON the control suites failed, and
+# test traffic landed in the live audit log): every suite gets an empty config (sign-in off) and its own audit folder.
+export BOARD_CONFIG_DIR="$work/cfg" BOARD_AUTH_DIR="$work/authstate"
+# 0.58.0: no test board ever asks app-releases on GitHub (board_releases.py); the tests that need it run a local stand-in
+export BOARD_APP_RELEASES_BASE=off
+# A stub `bridge` so the needs-input ping is observed, never sent to Telegram.
+mkdir -p "$work/bin"; printf '#!/bin/sh\necho "$@" >> "%s/pings"\n' "$work" > "$work/bin/bridge"; chmod +x "$work/bin/bridge"
+export PATH="$work/bin:$PATH"
+pass=0 fail=0
+ok()  { printf '  \033[32mPASS\033[0m %s\n' "$1"; pass=$((pass + 1)); }
+bad() { printf '  \033[31mFAIL\033[0m %s\n' "$1"; fail=$((fail + 1)); }
+check() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else bad "$1"; fi; }
+
+echo "board selftest · claude-control $tmpl ($(cat "$tmpl/VERSION")) · template $TEMPLATE"
+p="$work/selftest-proj"
+check "new-from-template (template) creates a project"  "'$TEMPLATE/tools/new-from-template' selftest-proj --dest '$p'"
+hook="$TEMPLATE/plugin/hooks/activity-log"  # the template's hook: an input this project reads, not one it owns
+ev() { printf '%s' "$1" | CLAUDE_PROJECT_DIR="$p" "$hook"; }
+# The transcript starts with a compaction boundary (0.14.0): the board reads its time, trigger and token counts.
+printf '%s\n' '{"type":"system","subtype":"compact_boundary","timestamp":"'"$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"'","content":"SUMMARY-MARK-55","compactMetadata":{"trigger":"auto","preTokens":312000,"postTokens":20000,"durationMs":1000}}' \
+  '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":10,"cache_read_input_tokens":41990,"output_tokens":500}}}' \
+  '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":10,"cache_read_input_tokens":41990,"output_tokens":500}}}' > "$work/t.jsonl"
+ev '{"hook_event_name":"SessionStart","session_id":"aaaa0001","source":"startup","transcript_path":"'"$work"'/t.jsonl"}'
+ev '{"hook_event_name":"PreCompact","session_id":"aaaa0001","trigger":"auto"}' >/dev/null
+ev '{"hook_event_name":"PostCompact","session_id":"aaaa0001","trigger":"auto","compact_summary":"SUMMARY-MARK-55 what the session was doing"}'
+ev '{"hook_event_name":"UserPromptSubmit","session_id":"aaaa0001","prompt":"Build the widget"}'
+ev '{"hook_event_name":"SubagentStart","session_id":"aaaa0001","agent_id":"h1","agent_type":"implementer"}'
+ev '{"hook_event_name":"SubagentStart","session_id":"aaaa0001","agent_id":"h2","agent_type":"explorer"}'
+ev '{"hook_event_name":"SubagentStop","session_id":"aaaa0001","agent_id":"h2","agent_type":"explorer"}'
+ev '{"hook_event_name":"UserPromptSubmit","session_id":"aaaa0001","prompt":"<task-notification> done"}'
+ev '{"hook_event_name":"SessionStart","session_id":"bbbb0002","source":"resume"}'
+ev '{"hook_event_name":"Notification","session_id":"bbbb0002","message":"Claude needs your permission to use Bash","notification_type":"permission_prompt"}'
+ev '{"hook_event_name":"SessionStart","session_id":"cccc0003","source":"startup"}'
+ev '{"hook_event_name":"SessionEnd","session_id":"cccc0003"}'
+sleep 1
+check "needs-input pinged Telegram (stub) once"         "[ \"\$(wc -l < '$work/pings')\" = 1 ]"
+ev '{"hook_event_name":"Notification","session_id":"bbbb0002","message":"Claude needs your permission to use Edit","notification_type":"permission_prompt"}'
+sleep 1
+check "second prompt within 10 min is not re-pinged"    "[ \"\$(wc -l < '$work/pings')\" = 1 ]"
+check "plain idle never pings"                          "! grep -q aaaa '$work/pings'"
+check "hook survives junk input silently"               "[ -z \"\$(printf 'not json' | '$hook')\" ]"
+# Tool calls (0.6.0): a name and a short safe label only. The command text, a message body and a file's
+# directory must never reach the log; CANARY-7731 stands in for a secret in each of them.
+tool_out="$(ev '{"hook_event_name":"PreToolUse","session_id":"aaaa0001","tool_name":"Bash","tool_input":{"command":"curl -H token=CANARY-7731 https://example.invalid","description":"Run the fast gate"}}' 2>&1)"
+ev '{"hook_event_name":"PreToolUse","session_id":"aaaa0001","tool_name":"Edit","tool_input":{"file_path":"/home/x/CANARY-7731/widget.py","old_string":"CANARY-7731","new_string":"y"}}'
+ev '{"hook_event_name":"PreToolUse","session_id":"aaaa0001","tool_name":"Grep","tool_input":{"pattern":"CANARY-7731"}}'
+ev '{"hook_event_name":"PreToolUse","session_id":"aaaa0001","tool_name":"Bash","tool_input":{"command":"echo CANARY-7731","description":"Check the build"}}'
+ev '{"hook_event_name":"PostToolUse","session_id":"aaaa0001","tool_name":"SendMessage","tool_input":{"to":"bbbb0002","summary":"Widget is ready","message":"body CANARY-7731"},"tool_response":{"success":true}}'
+ev '{"hook_event_name":"PostToolUse","session_id":"aaaa0001","tool_name":"Agent","tool_input":{"subagent_type":"explorer","description":"Find the widget","prompt":"CANARY-7731"},"tool_response":{}}'
+ev '{"hook_event_name":"PostToolUse","session_id":"aaaa0001","tool_name":"Bash","tool_input":{"command":"echo CANARY-7731"},"tool_response":{"stdout":"CANARY-7731"}}'
+alog="$CLAUDE_ACTIVITY_DIR/selftest-proj.jsonl"
+check "hook: a tool call prints nothing"                "[ -z \"\$tool_out\" ]"
+check "hook: Bash logs its description"                 "grep -q '\"ev\": \"Tool\".*\"tool\": \"Bash\".*Run the fast gate' '$alog'"
+check "hook: Edit logs the file's basename only"        "grep -q '\"tool\": \"Edit\", \"what\": \"widget.py\"' '$alog'"
+check "hook: SendMessage logs recipient + summary"      "grep -q '\"ev\": \"Msg\".*\"to\": \"bbbb0002\".*Widget is ready' '$alog'"
+check "hook: Agent result logged, other PostToolUse not" "grep -q '\"ev\": \"AgentDone\".*Find the widget' '$alog' && [ \"\$(grep -c 'AgentDone\\|\"Msg\"' '$alog')\" = 2 ]"
+check "hook: no command, body or path leaks (canary)"   "! grep -rq 'CANARY-7731' '$CLAUDE_ACTIVITY_DIR'"
+
+cd "$work"  # every board and test from here on runs in $work (left_boards finds a leaked one by it)
+board="$("$tmpl/server/bin/board" -p selftest-proj --history 2>&1)"
+check "board: working session shown as working"         "grep -q 'aaaa.*working' <<<\"\$board\""
+check "board: running helper listed"                    "grep -q 'implementer' <<<\"\$board\""
+check "board: finished helper in history"               "grep -q 'explorer .*ran' <<<\"\$board\""
+check "board: permission prompt shows needs-input"      "grep -q 'bbbb.*needs-input' <<<\"\$board\""
+check "board: injected turn does not replace the task"  "grep -q 'Build the widget' <<<\"\$board\""
+check "board: context tokens from transcript (42k)"     "grep -q 'aaaa.* 42k' <<<\"\$board\""
+check "board: ended session hidden"                     "! grep -q 'cccc' <<<\"\$board\""
+check "board: --html writes a page"                     "'$tmpl/server/bin/board' --html '$work/b.html' && grep -q 'needs-input' '$work/b.html'"
+port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"   # a free port, not a random one: suites run in parallel
+"$tmpl/server/bin/board" --serve "127.0.0.1:$port" -p selftest-proj >/dev/null 2>&1 & srv=$!
+sleep 1
+check "board --serve: page has timeline + needs-input"  "curl -fs 'http://127.0.0.1:$port/' -o '$work/page.html' && grep -q 'Last 6 hours' '$work/page.html' && grep -q needs-input '$work/page.html'"
+check "board --serve: /api returns JSON"                "curl -fs 'http://127.0.0.1:$port/api' | python3 -c 'import json,sys; assert json.load(sys.stdin)'"
+# The live page draws from /api/state, so the alarm has to be provable there, not only in the plain table.
+state_py='import json,sys; d=json.load(sys.stdin); s={x["sid"]: x for x in d["sessions"]}'
+check "board --serve: /api/state says bbbb needs input"  "curl -fs 'http://127.0.0.1:$port/api/state' | python3 -c '$state_py; assert s[\"bbbb0002\"][\"state\"] == \"needs-input\" and d[\"kpi\"][\"needs\"] == 1 and not d[\"demo\"]'"
+check "board --serve: /api/state has helper + no ended"  "curl -fs 'http://127.0.0.1:$port/api/state' | python3 -c '$state_py; assert s[\"aaaa0001\"][\"helpers\"][0][\"type\"] == \"implementer\" and \"cccc0003\" not in s and s[\"aaaa0001\"][\"ctx_n\"] == 42500'"
+# Context and compaction (0.14.0): counts, times and the trigger only; the summary's text never reaches the page.
+check "board --serve: a compaction, its trigger and size" "curl -fs 'http://127.0.0.1:$port/api/state' -o '$work/st.json' && python3 -c '$state_py; c=s[\"aaaa0001\"][\"compact\"]; assert c[\"n\"] == 1 and c[\"last\"][\"trigger\"] == \"auto\" and c[\"last\"][\"pre\"] == 312000 and c[\"last\"][\"saved\"] is True and c[\"since\"] == 22500 and s[\"bbbb0002\"][\"compact\"][\"n\"] == 0; assert any(e[\"kind\"] == \"compact\" and e[\"text\"] == \"compacted (auto · 312k → summary) · summary saved\" for e in d[\"events\"])' < '$work/st.json' && ! grep -q 'SUMMARY-MARK' '$work/st.json'"
+cat > "$work/ctx.py" <<'PY'
+import importlib.machinery, importlib.util, os, sys
+path, sys.argv = sys.argv[1], ["board"]
+ld = importlib.machinery.SourceFileLoader("board", path)
+b = importlib.util.module_from_spec(importlib.util.spec_from_loader("board", ld)); ld.exec_module(b)
+# bands are absolute tokens: fine / compact at the next break / checkpoint now / at the auto-compact point
+assert [b.ctx_band(n, 500000) for n in (0, 149999, 150000, 299999, 300000, 499999, 500000)] == [0, 0, 1, 1, 2, 2, 3]
+assert b.ctx_band(260000, 250000) == 3            # a smaller window (Haiku) is reached before the red band
+assert b.compact_window("no-such-project")["n"] == 450000 and b.snapshot(project="x")["thresholds"]["ctx_window"] == 450000
+os.environ["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = "junk"; b._CACHE.clear()
+assert b.compact_window("no-such-project")["n"] != 450000   # a junk value is ignored, not trusted
+u = {"seen": 1000.0}                             # an "auto" compaction after 54 quiet minutes was the idle one
+b.note_compact(u, b'{"type":"system","subtype":"compact_boundary","timestamp":"1970-01-01T01:11:00Z","compactMetadata":{"trigger":"auto","preTokens":260000,"durationMs":20000}}')
+b.note_compact(u, b'{"type":"user","message":{"content":"compact_boundary"}}')
+assert u["ncompact"] == 1 and u["compacts"][0]["trigger"] == "idle" and u["compacts"][0]["pre"] == 260000
+PY
+check "board: context bands, window override, idle rule" "CLAUDE_CODE_AUTO_COMPACT_WINDOW=450000 python3 '$work/ctx.py' '$tmpl/server/bin/board'"
+cat > "$work/sl.py" <<'PY'
+import importlib.machinery, importlib.util, json, os, sys, time
+path, proj, sys.argv = sys.argv[1], sys.argv[2], ["board"]
+ld = importlib.machinery.SourceFileLoader("board", path)
+b = importlib.util.module_from_spec(importlib.util.spec_from_loader("board", ld)); ld.exec_module(b)
+# a STATUS.md line as a person wrote it: emphasis dropped, paths and a glob kept, a key still masked
+src = "_Detailed state lives in memory (`resume-*.md`); the table is `docs/experiment-register.md`; **Next:** see docs/plans/2026-11-17-baseline-migration.md_"
+got = b.status_line(src)
+assert got == "Detailed state lives in memory (resume-*.md); the table is docs/experiment-register.md; Next: see docs/plans/2026-11-17-baseline-migration.md", got
+for key in ("ghp_" + "aB3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0dF3gH6", "9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c", "sk-" + "Abcdefgh1jklmnop2rstuvwx3z"):
+    assert key not in b.status_line("token " + key + " here") and "[masked]" in b.status_line("token " + key + " here"), key
+for key in ("wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "123e4567-e89b-12d3-a456-426614174000"):
+    assert b.status_line("k " + key) == "k [masked]", key
+assert b.status_line("snake_case_name and 2 * 3 * 4") == "snake_case_name and 2 * 3 * 4"
+assert b.status_line("_Italic that runs on to the") == "Italic that runs on to the" and b.status_line("next line, ending memory/notes.md._") == "next line, ending memory/notes.md."
+assert b.status_line("see tools/x_ and resume-*") == "see tools/x_ and resume-*"
+# the gap check is redone when a file it reads changes, not five minutes later
+sig = b.gaps_sig(proj); time.sleep(0.02); os.utime(os.path.join(proj, ".baseline")); assert b.gaps_sig(proj) != sig
+PY
+check "board: STATUS lines shown properly, keys masked; gap recheck on change" "python3 '$work/sl.py' '$tmpl/server/bin/board' '$p'"
+check "board --serve: /events pushes a snapshot"        "[ -n \"\$(curl -sN --max-time 3 'http://127.0.0.1:$port/events' 2>/dev/null | grep -m1 '^data: {')\" ]"
+check "board --serve: ?demo=1 is labelled as a demo"    "curl -fs 'http://127.0.0.1:$port/api/state?demo=1' | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d[\"demo\"] is True and len(d[\"sessions\"]) == 7' && curl -fs 'http://127.0.0.1:$port/?demo=1' -o '$work/demo.html' && grep -q '\"demo\":true' '$work/demo.html'"
+check "board --serve: real page is not a demo"          "grep -q '\"demo\":false' '$work/page.html'"
+check "board --serve: what it is doing right now"       "curl -fs 'http://127.0.0.1:$port/api/state' | python3 -c '$state_py; assert s[\"aaaa0001\"][\"doing\"][\"what\"] == \"Check the build\" and s[\"aaaa0001\"][\"state\"] == \"working\"'"
+check "board --serve: message edge in the feed"         "curl -fs 'http://127.0.0.1:$port/api/state' | python3 -c 'import json,sys; d=json.load(sys.stdin); assert any(e[\"kind\"] == \"msg\" and e[\"to\"] == \"bbbb0002\" and \"Widget is ready\" in e[\"text\"] for e in d[\"events\"])'"
+check "board --serve: tool calls leave needs-input alone" "curl -fs 'http://127.0.0.1:$port/api/state' | python3 -c '$state_py; assert s[\"bbbb0002\"][\"state\"] == \"needs-input\"'"
+check "board --serve: project page (?p=) has its facts"  "curl -fs 'http://127.0.0.1:$port/api/state?p=selftest-proj' | python3 -c 'import json,sys; d=json.load(sys.stdin); m=d[\"detail\"][\"projects\"][\"selftest-proj\"]; assert len(d[\"sessions\"]) == 2 and d[\"kpi\"][\"needs\"] == 1 and d[\"view\"][\"p\"] == [\"selftest-proj\"] and any(r[\"type\"] == \"explorer\" for r in d[\"detail\"][\"runs\"]) and \"path\" in m'"
+check "board --serve: a view of another project is empty" "curl -fs 'http://127.0.0.1:$port/api/state?p=not-this-one' | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d[\"sessions\"] == [] and d[\"kpi\"][\"needs\"] == 0 and d[\"events\"] == []'"
+check "board --serve: group view (?g=) in demo"          "curl -fs 'http://127.0.0.1:$port/api/state?demo=1&g=my-game' | python3 -c 'import json,sys; d=json.load(sys.stdin); assert sorted(x[\"project\"] for x in d[\"sessions\"]) == [\"my-game--director\", \"my-game--integrator\", \"my-game--visual\"] and d[\"groups\"] == {\"my-game\": 3}'"
+check "board --serve: demo tells the relay story"        "curl -fs 'http://127.0.0.1:$port/api/state?demo=1' | python3 -c 'import json,sys; d=json.load(sys.stdin); k={e[\"kind\"] for e in d[\"events\"]}; assert {\"msg\", \"result\", \"hstart\", \"handoff\"} <= k'"
+check "board --serve: view pages render"                 "curl -fs 'http://127.0.0.1:$port/?p=selftest-proj' -o '$work/pv.html' && grep -q '\"view\":{' '$work/pv.html' && curl -fs 'http://127.0.0.1:$port/?g=selftest-proj' -o '$work/gv.html' && grep -q 'needs-input' '$work/gv.html'"
+if "$tmpl/tools/board-fit" --probe; then
+  # The overview must fit one screen with no scrolling. board-fit reads the page's own verdict AND measures
+  # from outside; the second check proves the test can say no (a 300-px-tall window cannot hold it).
+  check "board overview fits the laptop, no scroll"      "'$tmpl/tools/board-fit' 'http://127.0.0.1:$port/?demo=1' 1504x900"
+  check "board overview fits ultrawide, Fold in + out"   "'$tmpl/tools/board-fit' 'http://127.0.0.1:$port/?demo=1' 3440x1340 412x815 790x740"
+  check "board-fit can say it does NOT fit"              "! '$tmpl/tools/board-fit' 'http://127.0.0.1:$port/?demo=1' 1504x300"
+else
+  printf '  \033[33mSKIP\033[0m board no-scroll checks (no headless browser on this machine)\n'
+fi
+check "board --serve: unknown path is a 404"            "[ \"\$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:$port/etc/passwd')\" = 404 ]"
+kill $srv 2>/dev/null
+check "board page: nothing loaded from another host"    "! grep -qE '(src|href)=.?https?://' '$work/b.html'"
+check "board page: icon and character set is inline"    "grep -q 'var IC={' '$work/b.html' && grep -q 'function botSvg' '$work/b.html' && grep -q 'id=\"legend\"' '$work/b.html' && ! grep -v 'function odSig' '$work/b.html' | grep -q '<img'"
+check "board control: terminals open as in-page panels" "grep -q 'ctl-term-bar' '$tmpl/server/bin/board_control.py' && grep -q \"frame-src 'self'\" '$tmpl/server/bin/board'"
+if command -v node >/dev/null; then
+  python3 -c "import re,sys; open(sys.argv[2],'w').write(re.findall(r'<script>(.*?)</script>', open(sys.argv[1]).read(), re.S)[-1])" "$work/b.html" "$work/b.js"
+  check "board page: its script parses"                 "node --check '$work/b.js'"
+fi
+# Live registry (Claude Code's own list of running sessions): a session it says is waiting on a person must
+# read needs-input even with no hook log, a dead pid must not appear, and a logged session whose process
+# has gone must stop being shown.
+mkdir -p "$work/reg"
+printf '{"pid":%s,"sessionId":"dddd0004-0000-0000-0000-000000000000","cwd":"%s","name":"Reg Only","kind":"interactive","status":"waiting","statusUpdatedAt":%s000,"startedAt":%s000,"tmux":"regonly:@1.%%1"}\n' "$$" "$p" "$(date +%s)" "$(date +%s)" > "$work/reg/$$.json"
+printf '{"pid":999999999,"sessionId":"eeee0005-0000-0000-0000-000000000000","cwd":"%s","name":"Dead","kind":"interactive","status":"busy","statusUpdatedAt":1000,"startedAt":1000,"tmux":""}\n' "$p" > "$work/reg/999999999.json"
+regboard="$(CLAUDE_SESSIONS_DIR="$work/reg" "$tmpl/server/bin/board" -p selftest-proj 2>&1)"
+check "board: registry 'waiting' shows needs-input"     "grep -q 'dddd.*needs-input' <<<\"\$regboard\""
+check "board: dead pid in the registry is not shown"    "! grep -q 'eeee' <<<\"\$regboard\""
+check "board: logged session still shown inside grace"  "grep -q 'aaaa.*working' <<<\"\$regboard\""
+goneboard="$(CLAUDE_SESSIONS_DIR="$work/reg" CLAUDE_BOARD_GONE_GRACE=0 "$tmpl/server/bin/board" -p selftest-proj 2>&1)"
+check "board: logged session with no live process goes" "! grep -q 'aaaa' <<<\"\$goneboard\" && grep -q 'dddd.*needs-input' <<<\"\$goneboard\""
+check "board: --demo is labelled DEMO"                  "'$tmpl/server/bin/board' --demo | head -1 | grep -q DEMO"
+
+# a test that starts a board must stop it on every way out
+sleep 1; left="$(left_boards)"
+if [ -z "$left" ]; then ok "core: no board --serve left running"; else bad "core: board --serve left running (pid $(echo $left)); stopped now"; kill $left 2>/dev/null; fi
+[ "$fail" -eq 0 ]

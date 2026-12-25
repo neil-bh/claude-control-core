@@ -1,0 +1,253 @@
+#!/usr/bin/env python3
+"""activity-log: a Claude Code hook that records who is doing what, and since when, for claude-board.
+
+Wired by the plugin's hooks.json on SessionStart, UserPromptSubmit, Stop, Notification, SubagentStart,
+SubagentStop and SessionEnd, plus (since 0.6.0) PreToolUse and, for SendMessage and Agent only,
+PostToolUse: those feed the board's "what it is doing right now" bubble and its message-flow animation.
+
+Tool calls are logged as a tool NAME plus a short human label, never their real input:
+  Bash         the call's own "description" field. NEVER the command text, which can carry secrets.
+  Edit/Write/Read/NotebookEdit   the file's basename only.
+  Agent        helper type and its description.      SendMessage   recipient and its summary line.
+  Skill        the skill's name.                     anything else the tool name alone.
+A tool event is one short appended line and runs no subprocess (the project id and tmux name are
+remembered per session in a small cache file), because it fires on every tool call.
+
+Appends one compact JSON line per event to
+    ${CLAUDE_ACTIVITY_DIR:-~/.local/state/claude-activity}/<project-id>.jsonl
+so one board can read every baseline project at once. The project id comes from `projid id` (the
+estate's id rule: a group child is <group>--<child>), falling back to the folder name.
+
+Contract: prints nothing (SessionStart stdout would enter the model's context), never blocks, always
+exits 0. Prompt text is truncated to 80 characters and long token-like strings are masked, so a
+pasted secret does not land in the log whole.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+MAX_BYTES = 5 * 1024 * 1024
+TOKENISH = re.compile(r"[A-Za-z0-9_\-+/=]{24,}")
+
+
+def project_id(cwd):
+    try:
+        out = subprocess.run(["projid", "id", cwd], capture_output=True, text=True, timeout=2)
+        pid = out.stdout.strip()
+        if out.returncode == 0 and pid:
+            return pid
+    except Exception:
+        pass
+    return os.path.basename(cwd.rstrip("/")) or "unknown"
+
+
+def tmux_session():
+    pane = os.environ.get("TMUX_PANE")
+    if not pane:
+        return ""
+    try:
+        # a pane a browser is also viewing sits in a grouped session too (webview_<session>_<pid>, made by
+        # term-attach), and #S may name that one; the group is the real session's name
+        out = subprocess.run(["tmux", "display-message", "-p", "-t", pane,
+                              "#{?session_grouped,#{session_group},#{session_name}}"],
+                             capture_output=True, text=True, timeout=2)
+        return re.sub(r"^webview_(.+)_\d+$", r"\1", out.stdout.strip())
+    except Exception:
+        return ""
+
+
+def session_facts(d, sid, cwd, fresh=False):
+    """(project id, tmux session) for this session, remembered in <dir>/.sess-<sid> so that per-tool-call
+    events cost no subprocess. `fresh` re-derives them (session start)."""
+    cache = os.path.join(d, f".sess-{sid or 'none'}")
+    if not fresh:
+        try:
+            with open(cache, encoding="utf-8") as f:
+                proj, _, tmux = f.read().rstrip("\n").partition("\t")
+            if proj:
+                return proj, tmux
+        except OSError:
+            pass
+    proj, tmux = project_id(cwd), tmux_session()
+    try:
+        with open(cache, "w", encoding="utf-8") as f:
+            f.write(f"{proj}\t{tmux}\n")
+    except OSError:
+        pass
+    return proj, tmux
+
+
+def tool_label(name, ti):
+    """A short, safe description of one tool call. Never the command, never file contents, never a full path."""
+    ti = ti if isinstance(ti, dict) else {}
+    if name == "Bash":
+        return snippet(ti.get("description") or "")
+    if name in ("Edit", "Write", "Read", "NotebookEdit", "MultiEdit"):
+        return snippet(os.path.basename(str(ti.get("file_path") or ti.get("notebook_path") or "")), 60)
+    if name in ("Agent", "Task"):
+        return snippet(f"{ti.get('subagent_type') or 'agent'}: {ti.get('description') or ''}")
+    if name == "SendMessage":
+        return snippet(ti.get("summary") or "")
+    if name == "Skill":
+        return snippet(ti.get("skill") or "", 40)
+    return ""
+
+
+def address(to):
+    """A SendMessage recipient. A peer session is addressed by its socket path (uds:/…), which is kept whole
+    so the board can match it to a live session; it is a path, not a credential, and the board never shows it."""
+    to = str(to or "")
+    return to[:300] if to.startswith("uds:") else " ".join(to.split())[:60]
+
+
+def failed(resp):
+    return isinstance(resp, dict) and bool(resp.get("is_error") or resp.get("error") or resp.get("success") is False)
+
+
+def snippet(text, n=80):
+    text = " ".join(str(text or "").split())
+    text = TOKENISH.sub("[masked]", text)
+    return text if len(text) <= n else text[: n - 1] + "…"
+
+
+# What every compaction summary must keep (printed by the PreCompact hook: Claude Code appends a PreCompact
+# hook's stdout to the summary instructions). From the compaction research of 16 Nov 2026
+# (project-improver research_notes/Context compaction sweet spot): what is lost is what lived only in chat.
+COMPACT_KEEP = """When summarising, preserve these explicitly (they are not recoverable from files):
+1. The goal and acceptance criteria, in the user's own words.
+2. Decisions made and WHY, and approaches tried and rejected (so they are not retried).
+3. Current state: files changed (paths), branch/worktree, uncommitted work, commits made this session.
+4. The open problem: the exact failing test or error text, and the last command run.
+5. The next one to three steps.
+6. Constraints and instructions the user gave only in chat this session (verbatim where short).
+7. Background jobs still running, holds taken (e.g. autosleep-hold), and anything waiting on the user.
+8. Identifiers: ticket/issue/PR numbers, commit shas, artifact URLs, handoff targets, session names.
+9. What has actually been verified and how (evidence level), so nothing is later reported done without evidence.
+Drop: tool output already acted on, file contents that can be re-read, superseded plans."""
+
+
+def main():
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except Exception:
+        return
+    ev = data.get("hook_event_name", "")
+    if not ev:
+        return
+    cwd = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
+    d = os.environ.get("CLAUDE_ACTIVITY_DIR") or os.path.expanduser("~/.local/state/claude-activity")
+    os.makedirs(d, exist_ok=True)
+    sid = (data.get("session_id") or "")[:8]
+    project, tmux = session_facts(d, sid, cwd, fresh=(ev == "SessionStart"))
+    rec = {"ts": round(time.time(), 1), "ev": ev, "sid": sid}
+    if ev in ("PreToolUse", "PostToolUse"):
+        name = str(data.get("tool_name") or "")[:60]
+        ti = data.get("tool_input") if isinstance(data.get("tool_input"), dict) else {}
+        if ev == "PreToolUse":
+            rec.update(ev="Tool", tool=name, what=tool_label(name, ti))
+            if name == "SendMessage":
+                rec["to"] = address(ti.get("to"))
+        elif name == "SendMessage":
+            rec.update(ev="Msg", to=address(ti.get("to")), what=tool_label(name, ti),
+                       ok=0 if failed(data.get("tool_response")) else 1)
+        elif name in ("Agent", "Task"):
+            rec.update(ev="AgentDone", atype=str(ti.get("subagent_type") or "agent")[:60],
+                       what=snippet(ti.get("description") or ""), ok=0 if failed(data.get("tool_response")) else 1)
+        else:
+            return
+    else:
+        rec["tmux"] = tmux
+    if data.get("agent_id"):
+        rec["aid"] = str(data["agent_id"])[:12]
+    if data.get("agent_type") and "atype" not in rec:
+        rec["atype"] = data["agent_type"]
+    if ev == "UserPromptSubmit":
+        prompt = str(data.get("prompt") or "").lstrip()
+        m = re.match(r"<([a-z-]+)", prompt)
+        if m:  # a harness-injected turn (agent hand-back, task notification), not a request from the owner
+            rec["sys"] = 1
+            rec["what"] = m.group(1)
+        else:
+            # Conversation Flow's spoken-reply instruction (board_flow.py) is not part of the request
+            rec["what"] = snippet(re.sub(r"\s*\[Spoken via Conversation Flow:[^\]]*\]\s*$", "", prompt))
+    elif ev == "Notification":
+        rec["what"] = snippet(data.get("message"))
+        if data.get("notification_type"):
+            rec["ntype"] = data["notification_type"]
+    elif ev == "SessionStart":
+        rec["what"] = data.get("source", "")
+        if data.get("transcript_path"):
+            rec["tp"] = data["transcript_path"]
+    elif ev == "PreCompact":
+        rec["what"] = str(data.get("trigger") or "")
+        print(COMPACT_KEEP)
+    elif ev == "PostCompact":
+        # keep the summary (it is all the session now remembers of what came before) and log the event
+        summ = str(data.get("compact_summary") or "")
+        rec.update(ev="Compact", what=str(data.get("trigger") or ""), chars=len(summ))
+        if summ:
+            cd = os.path.join(d, "compacts", project)
+            try:
+                os.makedirs(cd, exist_ok=True)
+                fp = os.path.join(cd, time.strftime("%Y%m%d-%H%M%S") + f"-{sid}.md")
+                with open(fp, "w", encoding="utf-8") as f:
+                    f.write(summ)
+                os.chmod(fp, 0o600)
+                rec["file"] = fp
+            except OSError:
+                pass
+    elif ev == "SubagentStart" and data.get("description"):
+        rec["what"] = snippet(data.get("description"))
+
+    path = os.path.join(d, project + ".jsonl")
+    try:
+        if os.path.getsize(path) > MAX_BYTES:
+            os.replace(path, path + ".1")
+    except OSError:
+        pass
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    if ev == "Notification" and not data.get("agent_id") and blocked(rec):
+        ping(d, os.path.basename(path)[: -len(".jsonl")], rec)
+
+
+def blocked(rec):
+    nt = rec.get("ntype", "")
+    msg = rec.get("what", "").lower()
+    return nt in ("permission_prompt", "elicitation_dialog", "agent_needs_input") or "permission" in msg or "needs your" in msg
+
+
+def ping(d, project, rec):
+    """Telegram nudge when a session is BLOCKED on the owner (a permission prompt or a question), at most once per
+    session per 10 minutes. Plain idle ("waiting for your input") never pings. Off with BASELINE_PING=0 or
+    by creating ~/.config/baseline/no-ping. Runs `bridge send` detached so the hook returns at once."""
+    if os.environ.get("BASELINE_PING") == "0" or os.path.exists(os.path.expanduser("~/.config/baseline/no-ping")):
+        return
+    stamp = os.path.join(d, f".ping-{rec['sid']}")
+    try:
+        if time.time() - os.path.getmtime(stamp) < 600:
+            return
+    except OSError:
+        pass
+    open(stamp, "w").close()
+    note = os.path.join(d, f"needs-input-{rec['sid']}.txt")
+    with open(note, "w", encoding="utf-8") as f:
+        f.write(f"{project} ({rec.get('tmux') or rec['sid']}) is waiting on you:\n{rec.get('what', '')}\n\n"
+                f"Open it: attach to tmux session '{rec.get('tmux')}', or the Claude app (Remote Control).\n")
+    caption = f"⏸ {project} needs you: {rec.get('what', '')}"[:200]
+    try:
+        subprocess.Popen(["bridge", "send", note, caption], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        pass
+    sys.exit(0)

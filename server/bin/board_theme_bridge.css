@@ -1,0 +1,319 @@
+/* board_theme_bridge.css: the "Bridge" style (board_themes.py). A colour-block console look.
+   Phase 1 of 2: tokens, type and components on every page. Phase 2 adds the frame (elbow, rail, status strip) as CSS on
+   html[data-style=bridge] body and needs nothing from here but the tokens.
+   Everything sits under html[data-style=bridge]; it redefines the board's existing custom properties and overrides components.
+   Fonts (Antonio, Inter Tight, IBM Plex Mono) are bundled, SIL OFL, see server/fonts/OFL.txt.
+   Colour rules: block colours (--or --pe --sa --la --pw --sk --go --ask) are FILLS with --bt text on them; coloured TEXT or thin
+   lines on the field use the --t-* tokens (darker in the light variant) so every pair passes 4.5:1. Colour is never the only cue:
+   every state block carries a word, and "needs input" also a "!" and a tinted row. */
+@font-face{font-family:"Antonio";font-weight:400 700;font-style:normal;font-display:swap;src:url(/theme/fonts/antonio.woff2) format("woff2")}
+@font-face{font-family:"Inter Tight";font-weight:100 900;font-style:normal;font-display:swap;src:url(/theme/fonts/inter-tight.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-style:normal;font-display:swap;src:url(/theme/fonts/plex-mono-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:500;font-style:normal;font-display:swap;src:url(/theme/fonts/plex-mono-500.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:600 700;font-style:normal;font-display:swap;src:url(/theme/fonts/plex-mono-600.woff2) format("woff2")}
+
+/* ---------------- tokens: light ("daylight console"), the base; dark below ---------------- */
+html[data-style=bridge]:root{
+ --disp:"Antonio","Nimbus Sans Narrow","DejaVu Sans Condensed","Arial Narrow",sans-serif;
+ --ui:"Inter Tight","Nimbus Sans","DejaVu Sans",ui-sans-serif,system-ui,sans-serif;
+ --mono:"IBM Plex Mono","DejaVu Sans Mono",ui-monospace,monospace;
+ --bg:#F8F1E7;--bg2:#EDE1CF;--bar:#F8F1E7;--panel:#FFFAF2;--panel2:#F3E8D6;--seg:#EDE1CF;--line:#C7B49C;--line2:#85708F;
+ --fg:#24170B;--fg2:#5B4767;--mut:#6B5878;
+ --or:#F29100;--pe:#EFC090;--sa:#F29868;--la:#C698C8;--pw:#9C9CF2;--sk:#8CC4F0;--go:#F2C560;--tn:#C99560;--rd:#CF6A6A;--ask:#F0705C;--bt:#1A0F05;
+ --t-work:#8A4800;--t-idle:#4343B0;--t-ask:#A22B19;--t-la:#6E3F78;--t-sk:#1D5B8F;--t-pe:#7A4A18;--t-go:#6E5000;--t-sa:#9A3E0E;
+ --gt:#85708F;--edge:#7A4A18;--rule:#C7B49C;--title:#6E3A00;--term:#FFFFFF;
+ --work:var(--t-work);--need:var(--t-ask);--idle:var(--t-idle);--warn:var(--t-go);--verc:var(--fg2);
+ --accent:#8A4800;--accent-t:#8A4800;--accent2:#EFC090;--sel:#EFC090;--brand:#8A4800;--brand2:#9A3E0E;--on-warn:#1A0F05;
+ --h1:#1D5B8F;--h2:#9A3E0E;--h3:#6E3F78;--h4:#6E5000;--h5:#A03A3A;
+ --pk:var(--panel);--psky:var(--panel);--ptl:var(--panel);--plist:var(--bg);--pfeed:var(--bg);--sheen:transparent;--skyglow:rgba(156,156,242,.12);
+ --glow1:transparent;--glow2:transparent;--glow3:transparent;
+ --shadow:none;--e1:none;--e2:none;--e3:none;
+ --hover:rgba(138,72,0,.09);--press:rgba(138,72,0,.16);--scrim:rgba(36,23,11,.45);--glass:rgba(248,241,231,.94);
+ --r1:3px;--r2:6px;--r3:0px;--r4:0px;
+ --bz-font:var(--ui);color-scheme:light}
+@media (prefers-color-scheme:dark){html[data-style=bridge]:root:not([data-theme=light]){
+ --bg:#000000;--bg2:#0E0A13;--bar:#000000;--panel:#120D18;--panel2:#1A1324;--seg:#1A1324;--line:#3C2F48;--line2:#8F7FA0;
+ --fg:#FFE6CC;--fg2:#C4B3D2;--mut:#A99BB8;
+ --or:#FF9900;--pe:#FFCC99;--sa:#FF9966;--la:#CC99CC;--pw:#9999FF;--sk:#99CCFF;--go:#FFCC66;--tn:#CC9966;--rd:#CC6666;--ask:#FF7A68;--bt:#000000;
+ --t-work:#FF9900;--t-idle:#AAAAFF;--t-ask:#FF8D7E;--t-la:#CC99CC;--t-sk:#99CCFF;--t-pe:#FFCC99;--t-go:#FFCC66;--t-sa:#FF9966;
+ --gt:#8F7FA0;--edge:#FFCC99;--rule:#3C2F48;--title:#FFCC99;--term:#05040A;
+ --accent:#FF9900;--accent-t:#FF9900;--accent2:#2B2040;--sel:#2B2040;--brand:#FF9900;--brand2:#FFCC99;--on-warn:#000000;
+ --h1:#99CCFF;--h2:#FF9966;--h3:#CC99CC;--h4:#FFCC66;--h5:#CC6666;
+ --skyglow:rgba(153,153,255,.07);
+ --hover:rgba(255,204,153,.09);--press:rgba(255,204,153,.16);--scrim:rgba(0,0,0,.74);--glass:rgba(0,0,0,.92);color-scheme:dark}}
+html[data-style=bridge]:root[data-theme=dark]{
+ --bg:#000000;--bg2:#0E0A13;--bar:#000000;--panel:#120D18;--panel2:#1A1324;--seg:#1A1324;--line:#3C2F48;--line2:#8F7FA0;
+ --fg:#FFE6CC;--fg2:#C4B3D2;--mut:#A99BB8;
+ --or:#FF9900;--pe:#FFCC99;--sa:#FF9966;--la:#CC99CC;--pw:#9999FF;--sk:#99CCFF;--go:#FFCC66;--tn:#CC9966;--rd:#CC6666;--ask:#FF7A68;--bt:#000000;
+ --t-work:#FF9900;--t-idle:#AAAAFF;--t-ask:#FF8D7E;--t-la:#CC99CC;--t-sk:#99CCFF;--t-pe:#FFCC99;--t-go:#FFCC66;--t-sa:#FF9966;
+ --gt:#8F7FA0;--edge:#FFCC99;--rule:#3C2F48;--title:#FFCC99;--term:#05040A;
+ --accent:#FF9900;--accent-t:#FF9900;--accent2:#2B2040;--sel:#2B2040;--brand:#FF9900;--brand2:#FFCC99;--on-warn:#000000;
+ --h1:#99CCFF;--h2:#FF9966;--h3:#CC99CC;--h4:#FFCC66;--h5:#CC6666;
+ --skyglow:rgba(153,153,255,.07);
+ --hover:rgba(255,204,153,.09);--press:rgba(255,204,153,.16);--scrim:rgba(0,0,0,.74);--glass:rgba(0,0,0,.92);color-scheme:dark}
+
+/* ---------------- type: condensed caps for names and labels, Inter Tight for sentences, mono for data ---------------- */
+html[data-style=bridge] body{font-family:var(--ui);letter-spacing:0}
+html[data-style=bridge] body::before{display:none}
+html[data-style=bridge] h1,html[data-style=bridge] h2,html[data-style=bridge] h3,html[data-style=bridge] .ph h2,html[data-style=bridge] .abar .ab-t,
+html[data-style=bridge] .pbar .pb-t b,html[data-style=bridge] .brand .bn,html[data-style=bridge] .tile .l,html[data-style=bridge] .tile .v,
+html[data-style=bridge] .si-card h2,html[data-style=bridge] .si-top h1{font-family:var(--disp);text-transform:uppercase;font-weight:700;letter-spacing:.04em}
+html[data-style=bridge] .num,html[data-style=bridge] time,html[data-style=bridge] code,html[data-style=bridge] kbd,html[data-style=bridge] .ver,
+html[data-style=bridge] .ab-ver,html[data-style=bridge] .mono{font-family:var(--mono)}
+html[data-style=bridge] :focus-visible{outline:3px solid var(--t-pe);outline-offset:2px;border-radius:4px}
+html[data-style=bridge] ::selection{background:var(--pe);color:var(--bt)}
+
+/* ---------------- chips and buttons: capsules, 2px edge, caps ---------------- */
+html[data-style=bridge] .chip{border:2px solid var(--edge);background:transparent;color:var(--t-pe);box-shadow:none;border-radius:999px;font-family:var(--disp);font-weight:600;font-size:14px;letter-spacing:.05em;text-transform:uppercase;min-height:28px;padding:0 12px}
+html[data-style=bridge] .chip b{color:inherit;font-weight:700}
+html[data-style=bridge] a.chip:hover,html[data-style=bridge] button.chip:hover{background:var(--pe);border-color:var(--pe);color:var(--bt)}
+html[data-style=bridge] .chip.demo{background:var(--go);border-color:var(--go);color:var(--bt);border-radius:4px}
+html[data-style=bridge] .shbtn b,html[data-style=bridge] .nvb{background:var(--ask);color:var(--bt);border-radius:4px;font-family:var(--mono);font-weight:600}
+html[data-style=bridge] #me{box-shadow:0 0 0 3px var(--or)}
+html[data-style=bridge] .brand .bn{font-size:22px;color:var(--title)}html[data-style=bridge] .brand .bn b{color:var(--title)}
+html[data-style=bridge] .ver{font-size:10px;color:var(--fg2);letter-spacing:.06em;text-transform:uppercase}
+html[data-style=bridge] .seg{border:2px solid var(--edge);border-radius:999px}
+html[data-style=bridge] .seg button{font-family:var(--disp);font-weight:600;letter-spacing:.05em;text-transform:uppercase;font-size:14px;color:var(--t-pe)}
+html[data-style=bridge] .seg button[aria-pressed=true]{background:var(--pe);color:var(--bt);box-shadow:none}
+html[data-style=bridge] .tabs{border:2px solid var(--edge);border-radius:999px;background:transparent;padding:0}
+html[data-style=bridge] .tabs button{font-family:var(--disp);font-weight:600;letter-spacing:.05em;text-transform:uppercase;font-size:15px;color:var(--t-pe);border-radius:999px}
+html[data-style=bridge] .tabs button[aria-pressed=true],html[data-style=bridge] .tabs button[aria-selected=true]{background:var(--pe);color:var(--bt);box-shadow:none}
+html[data-style=bridge] .btn{border:2px solid var(--edge);background:transparent;color:var(--t-pe);font-family:var(--disp);font-weight:700;font-size:16px;letter-spacing:.05em;text-transform:uppercase;border-radius:999px}
+html[data-style=bridge] .btn.pri{background:var(--or);border-color:var(--or);color:var(--bt)}
+html[data-style=bridge] .btn.dz{color:var(--t-ask);border-color:var(--ask)}
+html[data-style=bridge] .btn.pri.dz{background:var(--ask);border-color:var(--ask);color:var(--bt)}
+html[data-style=bridge] .abar .ab-pri{background:var(--or);color:var(--bt);font-family:var(--disp);font-weight:700;font-size:16px;letter-spacing:.05em;text-transform:uppercase}
+html[data-style=bridge] .abar .ab-t{font-size:30px;color:var(--title);letter-spacing:.02em}
+html[data-style=bridge] .abar{border-bottom:0}
+html[data-style=bridge] .abar .ab-ver{background:transparent;border:2px solid var(--edge);color:var(--fg2);border-radius:999px;font-size:10px;letter-spacing:.06em}
+html[data-style=bridge] .abar .ab-demo{background:var(--go);color:var(--bt);border-radius:4px;font-family:var(--disp)}
+html[data-style=bridge] .abar .ab-i:hover,html[data-style=bridge] .ib:hover{background:var(--hover)}
+html[data-style=bridge] .mbtn{border:2px solid var(--edge);background:transparent;color:var(--t-pe);border-radius:999px;font-family:var(--disp);font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+html[data-style=bridge] .mbtn.pri{background:var(--or);border-color:var(--or);color:var(--bt)}
+html[data-style=bridge] .ctl-btn{border:2px solid var(--edge);background:transparent;color:var(--t-pe);border-radius:999px;font-family:var(--disp);font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+html[data-style=bridge] .ctl-btn.primary{background:var(--or);color:var(--bt);border:2px solid var(--or)}
+html[data-style=bridge] .toast button,html[data-style=bridge] #needbar .nb-b.pri,html[data-style=bridge] .selact #opensel{background:var(--or);border-color:var(--or);color:var(--bt);font-family:var(--disp);letter-spacing:.05em;text-transform:uppercase}
+
+/* ---------------- Overview: count tiles are a label block over a big numeral ---------------- */
+html[data-style=bridge] .tile{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0 0 2px;--c:var(--pe)}
+html[data-style=bridge] .tile::after,html[data-style=bridge] .tile::before{display:none}
+html[data-style=bridge] .tile.lit{--pc:transparent}
+html[data-style=bridge] #k-needs{--c:var(--ask);--tc:var(--t-ask)}html[data-style=bridge] #k-working{--c:var(--or);--tc:var(--t-work)}
+html[data-style=bridge] #k-idle{--c:var(--pw);--tc:var(--t-idle)}html[data-style=bridge] #k-helpers{--c:var(--la);--tc:var(--t-la)}
+html[data-style=bridge] #k-out{--c:var(--sk);--tc:var(--t-sk)}html[data-style=bridge] #k-fh,html[data-style=bridge] #k-sd{--c:var(--pe);--tc:var(--t-pe)}
+html[data-style=bridge] .tile .l{background:var(--c);color:var(--bt);border-radius:11px 0 0 11px;padding:0 12px;height:22px;font-size:15px;letter-spacing:.05em;gap:6px}
+html[data-style=bridge] .tile .l .ico{color:var(--bt)!important}
+html[data-style=bridge] .tile .v{font-size:44px;line-height:1;color:var(--tc);padding:6px 2px 0;letter-spacing:.01em}
+html[data-style=bridge] .tile .s{color:var(--fg2);font-size:12px}
+html[data-style=bridge] .tile.alarm{border:0}html[data-style=bridge] .tile.alarm .v{color:var(--t-ask)}
+html[data-style=bridge] .tile.alarm .l::after{content:"!";margin-left:4px;font-family:var(--mono);font-weight:700}
+/* a middle width (about 1040-1250px, e.g. a docked terminal beside the page) gives each tile label less room: smaller type so the words are not cut */
+@media (min-width:1040px) and (max-width:1250px){html[data-style=bridge] .tile .l{font-size:13px;padding:0 8px;gap:4px;letter-spacing:.02em}}
+/* with "!" on it (someone is waiting) the label needs the padding back too: "Needs input !" was cut at 1100px */
+@media (min-width:1040px) and (max-width:1439px){html[data-style=bridge] .tile.alarm .l{font-size:13px;padding:0 3px;gap:3px;letter-spacing:0}html[data-style=bridge] .tile.alarm .l::after{margin-left:1px}}
+/* usage rings: 24 segments (a mask over the ring only; the number in the middle stays whole), hollow track */
+html[data-style=bridge] .ring .trk{stroke:var(--gt);stroke-width:3}
+html[data-style=bridge] .ring .arc{stroke-width:6;stroke-linecap:butt}
+html[data-style=bridge] .ring svg{-webkit-mask-image:radial-gradient(circle,#000 0 11px,transparent 11.5px),repeating-conic-gradient(from -3deg,#000 0 12deg,transparent 12deg 15deg);mask-image:radial-gradient(circle,#000 0 11px,transparent 11.5px),repeating-conic-gradient(from -3deg,#000 0 12deg,transparent 12deg 15deg)}
+html[data-style=bridge] .ring text{font-family:var(--disp);font-weight:700;font-size:14px;fill:var(--fg)}
+html[data-style=bridge] .ring .t b{font-family:var(--disp);text-transform:uppercase;letter-spacing:.05em;font-size:15px;color:var(--t-pe)}
+html[data-style=bridge] .ring .t span{font-family:var(--mono);font-size:11px;color:var(--fg2)}
+
+/* ---------------- panels: a pane bar (round-left label block, a rule that fills the width) over the content ---------------- */
+html[data-style=bridge] .panel,html[data-style=bridge] .card{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0 0 6px}
+html[data-style=bridge] .card{background:var(--panel);border-left:10px solid var(--c,var(--pw));border-radius:0 0 0 18px;padding:10px 12px}
+html[data-style=bridge] #p-sky{--c:var(--pw);background:transparent}html[data-style=bridge] #p-tl{--c:var(--go)}html[data-style=bridge] #p-list{--c:var(--or)}
+html[data-style=bridge] #p-feed{--c:var(--la)}html[data-style=bridge] #p-charts{--c:var(--sk)}html[data-style=bridge] #p-runs{--c:var(--la)}
+html[data-style=bridge] .panel{--c:var(--pe)}
+html[data-style=bridge] .ph{height:30px;margin-bottom:6px;gap:4px;align-items:stretch;background:linear-gradient(var(--c),var(--c)) 0 50%/100% 8px no-repeat}
+html[data-style=bridge] .ph>*{align-self:center}
+html[data-style=bridge] .ph h2{align-self:stretch;display:flex;align-items:center;background:var(--c);color:var(--bt);border-radius:15px 0 0 15px;padding:0 14px 0 12px;font-size:18px;line-height:1;letter-spacing:.05em}
+html[data-style=bridge] .ph h2::before{display:none}
+html[data-style=bridge] .ph .pchev{align-self:stretch;height:auto;width:30px;margin:0;border-radius:15px 0 0 15px;background:var(--c);color:var(--bt)}
+html[data-style=bridge] .ph .pchev+h2{border-radius:0;margin-left:-4px}
+html[data-style=bridge] .ph .flive{background:var(--bg);padding:0 8px;line-height:22px;color:var(--fg2)}
+html[data-style=bridge] .ph .hint{background:var(--bg);color:var(--fg2);padding:0 8px;font-family:var(--mono);font-size:11px;line-height:22px}
+html[data-style=bridge] .ph .chip,html[data-style=bridge] .ph .seg,html[data-style=bridge] .ph .selbar{background:var(--bg)}
+html[data-style=bridge] .ph .chip.wpop{background:var(--pe);border-color:var(--pe);color:var(--bt);border-radius:0 15px 15px 0}
+html[data-style=bridge] .pb{border:0}
+
+/* ---------------- Sessions rows: state is a block with its word; needs-input also "!", a tinted row, a thicker underline ---------------- */
+html[data-style=bridge] .srow{--c:var(--pw);border-radius:0;border-bottom:2px solid color-mix(in srgb,var(--c) 55%,transparent);padding-top:6px;padding-bottom:6px}
+html[data-style=bridge] .srow.working{--c:var(--or)}html[data-style=bridge] .srow.needs-input{--c:var(--ask);border-bottom-width:3px;border-bottom-color:var(--ask)}
+html[data-style=bridge] .srow:last-child{border-bottom:2px solid color-mix(in srgb,var(--c) 55%,transparent)}
+html[data-style=bridge] .srow::before{display:none}
+html[data-style=bridge] .srow .n{font-family:var(--disp);font-weight:700;font-size:17px;letter-spacing:.03em;text-transform:uppercase;color:var(--t-pe)}
+html[data-style=bridge] .srow.needs-input .n{color:var(--fg)}
+html[data-style=bridge] .srow .st{display:inline-flex;align-items:center;gap:6px;padding:1px 10px;background:var(--c);color:var(--bt);border-radius:3px;font-family:var(--disp);font-weight:700;font-size:14px;letter-spacing:.05em;text-transform:uppercase;line-height:1.35}
+html[data-style=bridge] .srow .st .num{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--bt)}
+html[data-style=bridge] .srow.idle .st{border-radius:999px}
+html[data-style=bridge] .srow.working .st,html[data-style=bridge] .srow.idle .st,html[data-style=bridge] .srow.needs-input .st{color:var(--bt)}
+html[data-style=bridge] .srow.needs-input .st .sw{font-size:0}
+html[data-style=bridge] .srow.needs-input .st .sw::before{content:"! ASKS";font-size:14px}
+html[data-style=bridge] .srow .t{color:var(--fg2);font-size:12px}html[data-style=bridge] .srow.needs-input .t{color:var(--fg)}
+html[data-style=bridge] .srow.needs-input{background:color-mix(in srgb,var(--ask) 14%,transparent)}
+html[data-style=bridge] .srow .t b{color:var(--t-pe)!important}
+html[data-style=bridge] .srow .m .num{font-family:var(--mono);color:var(--fg)}
+html[data-style=bridge] .srow .mg{height:8px;width:56px;border:0;border-radius:0;background:var(--gt);opacity:1;-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px);mask-image:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px)}
+html[data-style=bridge] .srow .mg b{opacity:1}
+html[data-style=bridge] .srow .endx{border-radius:999px;border:2px solid var(--edge);background:transparent}
+html[data-style=bridge] .srow.sel{background:color-mix(in srgb,var(--pe) 16%,transparent);box-shadow:inset 0 0 0 2px var(--pe)}
+html[data-style=bridge] .pill{border:2px solid var(--c,var(--edge));border-radius:999px;font-family:var(--disp);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+html[data-style=bridge] .card.needs-input{border-color:var(--ask);box-shadow:none;background:color-mix(in srgb,var(--ask) 12%,var(--panel))}
+html[data-style=bridge] .card h3{font-size:18px}
+html[data-style=bridge] #needbar{border:3px solid var(--ask);border-radius:0 0 0 18px;background:color-mix(in srgb,var(--ask) 14%,var(--bg))}
+html[data-style=bridge] #feed li{border-bottom:2px solid color-mix(in srgb,var(--la) 40%,transparent)}
+html[data-style=bridge] #feed time{color:var(--t-la);font-family:var(--mono)}
+html[data-style=bridge] .gauge{border:0;border-radius:0;height:10px;background:var(--gt);-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px);mask-image:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px)}
+html[data-style=bridge] .gauge b{border-radius:0}
+
+/* ---------------- overlays: a 3px orange border, a large top-left radius, an orange title slab ---------------- */
+html[data-style=bridge] .dlg,html[data-style=bridge] .lgb,html[data-style=bridge] .ctl-box{background:var(--panel);border:3px solid var(--or);border-radius:34px 0 0 0;box-shadow:none;overflow:hidden}
+html[data-style=bridge] .pbar{background:var(--or);color:var(--bt);border-bottom:0;min-height:48px}
+html[data-style=bridge] .pbar .pb-t b,html[data-style=bridge] .pbar .pb-t h2,html[data-style=bridge] .pbar .pb-t h3{color:var(--bt);font-size:22px;font-weight:700}
+html[data-style=bridge] .pbar .pb-t .sub{color:var(--bt);opacity:.8}
+html[data-style=bridge] .pbar .pb-i{color:var(--bt)}html[data-style=bridge] .pbar .pb-i:hover{background:rgba(0,0,0,.14);color:var(--bt)}
+html[data-style=bridge] .toast{background:var(--bg);color:var(--fg);border:2px solid var(--la);border-radius:999px;padding-left:16px}
+html[data-style=bridge] .toast .td{border-radius:2px;background:var(--la)}
+html[data-style=bridge] #legend h4,html[data-style=bridge] #keys h4,html[data-style=bridge] #pal .ph2{font-family:var(--disp);letter-spacing:.05em;color:var(--t-pe)}
+html[data-style=bridge] .pi.on{background:var(--pe);color:var(--bt)}html[data-style=bridge] .pi.on .pic,html[data-style=bridge] .pi.on .pt span{color:var(--bt)}
+html[data-style=bridge] .pi .pt b{font-family:var(--disp);letter-spacing:.04em;text-transform:uppercase;font-size:15px}
+html[data-style=bridge] .kbd{border-radius:4px;font-family:var(--mono)}
+
+/* ---------------- the drawer menu and Settings ---------------- */
+html[data-style=bridge] #menud .mnl{background:var(--panel);border-right:14px solid var(--pw);border-radius:0 0 22px 0}
+html[data-style=bridge] #menud .mnl .mnh{background:var(--or);color:var(--bt);border-bottom:0}
+html[data-style=bridge] #menud .mnl .mnh *{color:var(--bt)}
+html[data-style=bridge] #menud .mnt b,html[data-style=bridge] #menud .mdt b{font-family:var(--disp);text-transform:uppercase;letter-spacing:.04em;font-size:20px}
+html[data-style=bridge] #menud .mnr{border-radius:0;border-bottom:2px solid color-mix(in srgb,var(--pw) 30%,transparent)}
+html[data-style=bridge] #menud .mrl{font-family:var(--disp);font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-size:18px}
+html[data-style=bridge] #menud .mrs,html[data-style=bridge] #menud .mrm{font-family:var(--ui)}
+html[data-style=bridge] #menud button.mnr:hover,html[data-style=bridge] #menud a.mnr:hover{background:var(--pe);color:var(--bt)}
+html[data-style=bridge] #menud button.mnr:hover .mrl,html[data-style=bridge] #menud button.mnr:hover .mrs,html[data-style=bridge] #menud button.mnr:hover .mic{color:var(--bt)}
+html[data-style=bridge] #menud .msw{border-radius:4px;background:var(--gt)}html[data-style=bridge] #menud .msw::after{border-radius:2px}
+html[data-style=bridge] #menud [aria-checked=true] .msw{background:var(--or)}
+html[data-style=bridge] #menud .mseg{border:2px solid var(--edge);background:transparent;border-radius:999px}
+html[data-style=bridge] #menud .mseg button{font-family:var(--disp);letter-spacing:.05em;text-transform:uppercase;font-size:14px;font-weight:600;color:var(--t-pe)}
+html[data-style=bridge] #menud .mseg button[aria-pressed=true]{background:var(--pe);color:var(--bt);box-shadow:none}
+html[data-style=bridge] #menud .mcard{border:2px solid var(--gt);border-radius:12px 0 12px 0;background:var(--panel2)}
+html[data-style=bridge] #menud .mcard[aria-checked=true]{border-color:var(--or);box-shadow:none;background:var(--panel)}
+html[data-style=bridge] #menud .mcn{font-family:var(--disp);text-transform:uppercase;letter-spacing:.04em;font-size:18px}
+html[data-style=bridge] #menud .mcs{background:var(--or);color:var(--bt);font-family:var(--disp);border-radius:3px;text-transform:uppercase}
+html[data-style=bridge] #menud .mstep button{border:2px solid var(--edge)}
+
+/* ---------------- Files, Secrets and the other app pages (shared shell) ---------------- */
+html[data-style=bridge] .rnav button{border-radius:0;height:48px;background:var(--c,var(--pe));color:var(--bt);font-family:var(--disp);font-weight:700;font-size:20px;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
+html[data-style=bridge] .rnav button:nth-child(1){--c:var(--pe)}html[data-style=bridge] .rnav button:nth-child(2){--c:var(--sk)}html[data-style=bridge] .rnav button:nth-child(3){--c:var(--la)}
+html[data-style=bridge] .rnav button:nth-child(4){--c:var(--go)}html[data-style=bridge] .rnav button:nth-child(5){--c:var(--sa)}html[data-style=bridge] .rnav button:nth-child(n+6){--c:var(--pw)}
+html[data-style=bridge] .rnav button[aria-selected=true]{background:var(--c);border-radius:0 24px 24px 0;box-shadow:inset -6px 0 0 var(--bg)}
+html[data-style=bridge] .rnav button:not([aria-selected=true]){opacity:.9}
+html[data-style=bridge] .rail .new{border-radius:0 24px 24px 0;border:0;background:var(--or);color:var(--bt);font-family:var(--disp);font-weight:700;font-size:18px;letter-spacing:.05em;text-transform:uppercase}
+html[data-style=bridge] .rlink{border-radius:0;font-family:var(--disp);letter-spacing:.04em;text-transform:uppercase;font-size:15px}
+html[data-style=bridge] .brand b{font-family:var(--disp);text-transform:uppercase;letter-spacing:.04em;color:var(--title)}
+html[data-style=bridge] .th{border-radius:0 0 0 12px}
+html[data-style=bridge] .row{border-bottom:2px solid color-mix(in srgb,var(--sk) 40%,transparent)}
+html[data-style=bridge] .row .t{font-family:var(--mono);font-size:13.5px;font-weight:500}
+html[data-style=bridge] .row.card:not(.hit):not(.open){background:none;border-left:0;border-radius:0;padding:12px 8px 12px 16px}
+html[data-style=bridge] .day{font-family:var(--disp);text-transform:uppercase;letter-spacing:.05em;font-size:15px;color:var(--t-pe)}
+html[data-style=bridge] .empty .big{border-radius:0 0 0 22px;background:var(--panel2)}
+html[data-style=bridge] .foot{border-top:2px solid var(--line)}
+
+/* ---------------- sign-in ---------------- */
+html[data-style=bridge] body.si,html[data-style=bridge] body{background:var(--bg)}
+html[data-style=bridge] .si-card{border:3px solid var(--or);border-radius:34px 0 0 0;box-shadow:none;background:var(--panel)}
+html[data-style=bridge] .si-pill{border-radius:999px;border:2px solid var(--edge);font-family:var(--disp);text-transform:uppercase;letter-spacing:.05em}
+html[data-style=bridge] .si-mark{border-radius:0 0 0 14px;box-shadow:none}
+html[data-style=bridge] .si-ico{border-radius:0 0 0 18px}
+html[data-style=bridge] .si-steps i{border-radius:4px}
+html[data-style=bridge] .si-codes li,html[data-style=bridge] .si-big{border-radius:0 0 0 14px}
+html[data-style=bridge] .au-btn,html[data-style=bridge] .si-card button{font-family:var(--disp);letter-spacing:.05em;text-transform:uppercase}
+
+/* ---------------- narrow: the board shortens the tile label to its data-s word; keep that, in the label block ---------------- */
+@container kpis (max-width:860px){
+ html[data-style=bridge] .tile .l{font-size:0;gap:0}
+ html[data-style=bridge] .tile .l::after{content:attr(data-s);font-size:14px;letter-spacing:.05em}
+ html[data-style=bridge] .tile.alarm .l::after{content:attr(data-s) " !";margin-left:0}
+}
+@media (max-width:640px){
+ html[data-style=bridge] .tile .l{font-size:0;gap:0;padding:0 4px;justify-content:center;border-radius:10px 0 0 10px}
+ html[data-style=bridge] .tile .l::after{content:attr(data-s);font-size:11px;letter-spacing:0}
+ html[data-style=bridge] .tile.alarm .l::after{content:attr(data-s) " !";margin-left:0}
+ html[data-style=bridge] .tile .l i,html[data-style=bridge] .tile .l svg{display:none}
+ html[data-style=bridge] .tile .v{font-size:38px}
+ html[data-style=bridge] .tile .s{font-size:11px}
+}
+@media (max-width:340px){html[data-style=bridge] .tile .l::after{font-size:9.5px}html[data-style=bridge] .tile.alarm .l::after{content:attr(data-s) "!"}}
+html[data-style=bridge] [tabindex="-1"]:focus-visible{outline:0}
+html[data-style=bridge] .si-pill:empty{display:none}
+html[data-style=bridge] .srow .st .sw{display:inline}
+
+/* ================= phase 2: the frame (24 Nov 2026) =================
+   One element, <nav id="bzf"> (board_theme_bridge.js, written only while Bridge is on), draws all of it:
+     desktop >= 1040px  a slim rail of colour blocks down the left edge (plain 01..06 index, right-aligned caps label), joined to a top bar of
+                       pill segments through an elbow (a big quarter-circle corner, with a small concave one where it meets the bar). The page
+                       is shifted right by the rail width (padding on html), nothing else moves: the top bar is drawn over the page's own 8px
+                       top padding, so no header, sticky bar or terminal needs to know about it.
+     phone  < 1040px    a 6px segment bar over the top padding and a bottom nav of 56px blocks (safe-area aware). The rail takes no width.
+   Stacking: z-index 40, under the docked terminals (150+), pinned row (9500), focus view, sheets, menus, dialogs and toasts (10000+). */
+html[data-style=bridge]{--bzw:0px;--bzn:calc(56px + env(safe-area-inset-bottom,0px))}
+html[data-style=bridge] #bzf{position:fixed;z-index:40;left:0;right:0;bottom:0;box-sizing:border-box;display:flex;flex-direction:row;align-items:stretch;gap:4px;
+ height:var(--bzn);padding:6px 6px env(safe-area-inset-bottom,0px);margin:0;background:var(--bg);border-top:2px solid var(--line)}
+html[data-style=bridge] #bzf[aria-hidden=true]{height:0;padding:0;border:0;background:none;overflow:visible}
+html[data-style=bridge] #bzf[aria-hidden=true] .bzn{display:none}
+html[data-style=bridge] #bzf .bzb,html[data-style=bridge] #bzf .bzf,html[data-style=bridge] #bzf .bzc{display:none}
+/* the top bar: pill segments, drawn over the page's top padding; the strip under it keeps scrolled content out of the gaps */
+html[data-style=bridge] #bzf::before{content:"";position:fixed;left:var(--bzw);right:0;top:env(safe-area-inset-top,0px);height:6px;pointer-events:none;border-radius:0 3px 3px 0;
+ background:linear-gradient(90deg,var(--or) 0 7%,transparent 7% calc(7% + 4px),var(--sa) calc(7% + 4px) 14%,transparent 14% calc(14% + 4px),var(--pw) calc(14% + 4px) 21%,transparent 21% calc(21% + 4px),var(--la) calc(21% + 4px) 27%,transparent 27% calc(27% + 4px),var(--pe) calc(27% + 4px) 100%)}
+html[data-style=bridge] #bzf::after{content:"";position:fixed;z-index:-1;left:var(--bzw);right:0;top:0;height:calc(6px + env(safe-area-inset-top,0px));pointer-events:none;background:var(--bg)}
+html[data-style=bridge] #bzf.live::before{background:var(--bkg)}
+html[data-style=bridge] #bzf .bzn{--c:var(--pe);flex:1 1 0;min-width:0;min-height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:0 2px;border-radius:14px;
+ background:var(--c);color:var(--bt);font:700 14px/1 var(--disp);letter-spacing:.03em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+html[data-style=bridge] #bzf .bzn i{display:none}
+html[data-style=bridge] #bzf .bzn[data-k=files]{--c:var(--pw)}html[data-style=bridge] #bzf .bzn[data-k=secrets]{--c:var(--la)}html[data-style=bridge] #bzf .bzn[data-k=usage]{--c:var(--sa)}
+html[data-style=bridge] #bzf .bzn[data-k=terminal]{--c:var(--sk)}html[data-style=bridge] #bzf .bzn[data-k=settings]{--c:var(--go);display:none}
+html[data-style=bridge] #bzf .bzn[aria-current=page]{--c:var(--or);box-shadow:inset 0 -5px 0 var(--bt)}
+html[data-style=bridge] #bzf .bzn:focus-visible{outline:3px solid var(--fg);outline-offset:1px;border-radius:14px}
+@media (hover:hover){html[data-style=bridge] #bzf a.bzn:hover{filter:brightness(1.08)}}
+@media (max-width:340px){html[data-style=bridge] #bzf{gap:2px;padding-left:3px;padding-right:3px}html[data-style=bridge] #bzf .bzn{font-size:12px;letter-spacing:0;padding:0;border-radius:10px}}
+@media (max-width:260px){html[data-style=bridge] #bzf{gap:1px;padding-left:2px;padding-right:2px}html[data-style=bridge] #bzf .bzn{font-size:7.5px;min-width:0;overflow:hidden;padding:0;border-radius:8px}}  /* 0.127.6: ~200 px windows */
+/* phone: the page leaves room for the bottom nav; Overview's own tab bar (Now / Sessions map / Timeline) sits just above it */
+@media (max-width:1039px){
+ html[data-style=bridge]:not(.ov) body,html[data-style=bridge].ov.scroll body{padding-bottom:var(--bzn)}
+ html[data-style=bridge].ov:not(.scroll) #app{height:calc(100vh - var(--bzn));height:calc(100dvh - var(--bzn))}
+ html[data-style=bridge].hasnav #nav{bottom:var(--bzn)}
+ html[data-style=bridge].hasnav #toasts{bottom:calc(var(--bzn) + 62px)}
+ html[data-style=bridge] #toasts{bottom:calc(var(--bzn) + 12px)}
+ html[data-style=bridge].hasnav .selact{bottom:calc(var(--bzn) + 62px)}
+ html[data-style=bridge] .selact{bottom:calc(var(--bzn) + 12px)}
+ html[data-style=bridge] #ftray{bottom:calc(var(--bzn) + 12px)}
+ html[data-style=bridge] #instcard{bottom:calc(var(--bzn) + 16px)}
+ html[data-style=bridge] #ask{bottom:calc(var(--bzn) + 10px)}
+ html[data-style=bridge].hasnav #ask{bottom:calc(var(--bzn) + var(--askb,64px) + 10px)}
+}
+@media (min-width:1040px){
+ /* Files and Secrets keep their own category rail beside Bridge's: narrower here, and without the Overview link the rail already carries */
+ html[data-style=bridge] .rail{width:208px}
+ html[data-style=bridge] .rail #fhome,html[data-style=bridge] .rail #shome{display:none}
+ html[data-style=bridge]{--bzw:92px;padding-left:var(--bzw)}
+ html[data-style=bridge] #bzf{left:0;right:auto;top:0;bottom:0;width:var(--bzw);height:auto;flex-direction:column;gap:4px;padding:0;background:transparent;border:0;overflow:visible}
+ html[data-style=bridge] #bzf[aria-hidden=true]{height:auto}
+ html[data-style=bridge] #bzf[aria-hidden=true] .bzn{display:flex}
+ html[data-style=bridge] #bzf::before{top:0;height:8px;border-radius:0 4px 4px 0}
+ html[data-style=bridge] #bzf::after{height:8px}
+ html[data-style=bridge] #bzf .bzb{position:relative;display:flex;flex:none;flex-direction:column;justify-content:flex-end;align-items:flex-end;box-sizing:border-box;height:64px;padding:0 8px 7px 0;
+  border-radius:40px 0 0 0;background:var(--or);color:var(--bt);font:700 14px/1.05 var(--disp);letter-spacing:.05em;text-transform:uppercase}
+ html[data-style=bridge] #bzf .bzb::after{content:"";position:absolute;left:100%;top:8px;width:12px;height:12px;background:radial-gradient(circle at 100% 100%,transparent 11.5px,var(--or) 12px)}
+ html[data-style=bridge] #bzf .bzn{flex:0 1 54px;min-height:40px;flex-direction:column;justify-content:space-between;align-items:flex-end;padding:5px 8px 6px;border-radius:0 14px 14px 0;font-size:17px;letter-spacing:.04em}
+ html[data-style=bridge] #bzf .bzn i{display:block;align-self:flex-start;font:500 10px/1 var(--mono);font-style:normal;letter-spacing:0}
+ html[data-style=bridge] #bzf .bzn[data-k=settings]{display:flex}
+ html[data-style=bridge] #bzf .bzn[aria-current=page]{box-shadow:inset 6px 0 0 var(--bt)}
+ html[data-style=bridge] #bzf .bzf{display:block;flex:1 1 0;min-height:0;background:var(--tn)}
+ html[data-style=bridge] #bzf .bzc{display:block;flex:none;height:34px;border-radius:0 0 0 22px;background:var(--pw)}
+ html[data-style=bridge] #bzf .bzn:focus-visible{border-radius:0 14px 14px 0}
+ html[data-style=bridge] #toasts,html[data-style=bridge] .selact{margin-left:calc(var(--bzw) / 2)}
+}
+@media (max-height:520px) and (min-width:1040px){html[data-style=bridge] #bzf .bzn{flex-basis:40px;padding:3px 8px 4px;align-items:center;justify-content:flex-end}html[data-style=bridge] #bzf .bzn i{display:none}html[data-style=bridge] #bzf .bzc{height:20px}}
+@media (prefers-contrast:more){html[data-style=bridge] #bzf .bzn,html[data-style=bridge] #bzf .bzb{outline:2px solid var(--fg);outline-offset:-2px}html[data-style=bridge] #bzf .bzn i{font-weight:600}}
+/* /wall: the live line sits on the header rule; give it the page colour so the rule does not run through the words */
+html[data-style=bridge].wall .wlive{background:var(--psky,var(--bg));padding:0 8px;position:relative}
+@media (forced-colors:active){html[data-style=bridge] #bzf .bzn{border:2px solid ButtonText;forced-color-adjust:none}html[data-style=bridge] #bzf .bzn[aria-current=page]{border-color:Highlight}}

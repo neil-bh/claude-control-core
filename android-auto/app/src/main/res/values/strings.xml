@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The full name: app info, the installer, the phone screen's heading, the notification header.
+         (Until 0.4.0 it was "Claude Control Car Companion", CCCC: the app began as the car alone.) -->
+    <!-- 1.0.0: the app IS Claude Control on Android (the board full screen, replacing its web app), by One Development. -->
+    <string name="app_name">Claude Control</string>
+    <string name="publisher" translatable="false">One Development</string>
+    <string name="settings_title">Claude Control settings</string>
+    <string name="settings">Settings</string>
+    <string name="settings_device">Device settings</string>
+    <string name="reload">Reload</string>
+    <string name="retry">Retry</string>
+    <string name="wake_button">Wake %1$s</string>
+    <string name="wake_default_name">the server</string>
+    <string name="wake_connect_first">Connect once at home first, so this phone learns how to wake the server.</string>
+    <string name="wake_waking">Waking…</string>
+    <string name="wake_waking_detail">Sent a wake signal to %1$s. Claude Control will open as soon as it answers; a cold start takes about a minute.</string>
+    <string name="wake_gave_up_title">%1$s did not wake</string>
+    <string name="wake_gave_up">It did not answer within 3 minutes. Check it has power and is on the network, then tap Wake or Retry.</string>
+    <string name="open_tailscale">Open Tailscale</string>
+    <string name="section_connection">Connection</string>
+    <string name="tailnet_switch">Built-in Tailscale</string>
+    <string name="tailnet_about">Reach the server without the Tailscale app. Only this app is connected, and it appears in Tailscale as its own device.</string>
+    <string name="tailnet_use_built_in">Use built-in Tailscale</string>
+    <string name="tailnet_sign_in">Sign in to Tailscale</string>
+    <string name="tailnet_sign_out">Sign out of Tailscale</string>
+    <string name="tailnet_sign_out_ask">Sign this app out of Tailscale? It will need signing in again to reach the server.</string>
+    <string name="tailnet_no_browser">No browser on this phone could open the sign-in page.</string>
+    <string name="tailnet_starting">Starting…</string>
+    <string name="tailnet_failed">Could not start. Check the board address starts with https.</string>
+    <!-- The car's launcher tile and car titles. 1.1.0: "Claude Control" (was "CC Companion"; the car is the same app). -->
+    <string name="app_short" translatable="false">Claude Control</string>
+    <string name="section_board">Claude Control</string>
+    <string name="section_settings">Settings</string>
+    <string name="companion_of">Linked to</string>
+    <string name="open_board">Open Claude Control</string>
+    <string name="get_update">Update</string>
+    <string name="board_url">Claude Control address</string>
+    <string name="save">Save</string>
+    <string name="test_connection">Test connection</string>
+    <string name="link_title">Link to this Claude Control?</string>
+    <string name="link_yes">Link</string>
+    <string name="link_no">Cancel</string>
+    <!-- Usage on the phone: the notification, the alerts, the widgets -->
+    <string name="usage_title">Claude usage</string>
+    <string name="usage_open">Open usage</string>
+    <string name="usage_channel">Usage</string>
+    <string name="usage_channel_about">The 5-hour and weekly limits from Claude Control, kept quietly in the notification shade.</string>
+    <string name="usage_alerts_channel">Usage alerts</string>
+    <string name="usage_alerts_channel_about" formatted="false">When a limit reaches 70% and again at 90%, once per limit window.</string>
+    <!-- 1.1.0: "needs you" alerts natively (the board's Web Push cannot reach the app's WebView) -->
+    <string name="needs_channel">Needs you</string>
+    <string name="needs_channel_about">When a Claude session starts waiting on your answer.</string>
+    <string name="developer_show">Show developer tools</string>
+    <string name="developer_hide">Hide developer tools</string>
+    <!-- 1.2.0: the Apps screen, the agents chip, tidier Settings -->
+    <string name="apps_title">Apps</string>
+    <string name="apps_open">Apps and updates</string>
+    <string name="apps_na">Not for this device</string>
+    <string name="apps_checking">Checking…</string>
+    <string name="apps_not_published">Nothing published yet.</string>
+    <string name="apps_latest">Latest version: %1$s</string>
+    <string name="apps_installed">Current version: %1$s</string>
+    <string name="apps_whats_new">What’s new</string>
+        <string name="apps_collapsed">Collapsed</string>
+    <string name="apps_expanded">Expanded</string>
+    <string name="apps_downloading_pct">Downloading %1$d%%</string>
+    <string name="apps_no_notes">No release notes published.</string>
+    <string name="apps_offline">Could not reach app-releases on GitHub. Check the connection, then pull down to try again.</string>
+    <string name="apps_none_published">Nothing is published on app-releases yet.</string>
+    <string name="apps_allow_install">First allow Claude Control to install apps (Android asks once, on the screen that opens now), then tap again.</string>
+    <string name="apps_downloading">Downloading %1$s %2$s …</string>
+    <string name="apps_downloaded">Downloaded %1$s %2$s and checked its SHA-256. Android will ask you to confirm.</string>
+    <string name="apps_downloaded_auto">Downloaded %1$s %2$s and checked its SHA-256. UnknownAuto opens with it: tap Install there.</string>
+    <string name="apps_failed">The install could not go ahead: %1$s</string>
+    <string name="group_sessions">Your sessions</string>
+    <string name="group_usage">Usage</string>
+    <string name="setup_title">Get started</string>
+    <string name="setup_link">Link your Claude Control</string>
+    <string name="setup_notify">Allow notifications</string>
+    <string name="setup_alerts">Alert me when a session needs you</string>
+    <string name="setup_go">Turn on alerts</string>
+    <string name="back">Back</string>
+    <string name="section_developer">Developer</string>
+    <string name="section_about">About</string>
+    <string name="section_signin">Sign-in</string>
+    <string name="signin_title">Sign in this phone</string>
+    <string name="signin_help">Claude Control will give a short code. Approve it from a signed-in device (Settings, Devices and sign-in) or on the server with: claude-control auth approve CODE</string>
+    <string name="signin_first">This is the first device on this Claude Control. Set it up on the board\'s sign-in page with the one-time code from the server (claude-control auth bootstrap).</string>
+    <string name="signin_name">Name for this phone</string>
+    <string name="signin_ask">Ask for approval</string>
+    <string name="signin_web">Open the sign-in page</string>
+    <string name="signin_close">Close</string>
+    <string name="signin_waiting">Waiting for approval. This code works for 10 minutes.</string>
+    <string name="signin_expired">That request ran out. Ask again.</string>
+    <string name="signin_off">Sign-in is switched off on this Claude Control, so there is nothing to do.</string>
+    <string name="signin_already">Already signed in as %1$s.</string>
+    <string name="signin_state_on">Signed in as %1$s</string>
+    <string name="signin_state_off">Not signed in on this phone</string>
+    <string name="settings_signout_title">Sign out of this phone?</string>
+    <string name="settings_signout_msg">This phone will forget its sign-in. You will need to sign in again to use Claude Control here.</string>
+    <string name="settings_url_title">Link to a different Claude Control?</string>
+    <string name="settings_url_msg">Now linked to %1$s. Change to %2$s? The app will reload from there.</string>
+    <string name="settings_open_web">Open Claude Control settings</string>
+    <string name="settings_moved">Alerts, voice, the car and widgets are now in Settings inside Claude Control.</string>
+    <string name="signin_out">Sign out of this phone</string>
+    <string name="signin_out_done">Signed out. The phone no longer holds a token; remove it from Devices on the board to be sure.</string>
+    <string name="signin_in">Sign in this phone</string>
+    <string name="stepup_channel">Confirm it\'s you</string>
+    <string name="stepup_title">Confirm it\'s you</string>
+    <string name="stepup_notice">Claude Control needs your 6-digit code. Tap to enter it.</string>
+    <string name="stepup_help">Type the 6-digit code from your authenticator app.</string>
+    <string name="stepup_hint">6-digit code</string>
+    <string name="stepup_confirm">Confirm</string>
+    <string name="stepup_six">The code has 6 digits.</string>
+    <string name="stepup_ok">Confirmed. Try again in the car.</string>
+    <string name="stepup_bad">That code did not work. Try the next one.</string>
+    <string name="stepup_limited">Too many wrong codes. Wait a few minutes.</string>
+    <string name="stepup_signin">Sign in this phone first (Settings, Sign-in).</string>
+    <string name="stepup_fingerprint">Use fingerprint</string>
+    <string name="stepup_finger_failed">The fingerprint did not work. Try again, or type the code.</string>
+    <string name="stepup_finger_changed">Your phone\'s fingerprints changed, so the fingerprint was switched off. Type the code, then turn it on again in Settings.</string>
+    <string name="bio_prompt_sub">Confirm with your fingerprint</string>
+    <string name="bio_prompt_for">For Claude Control (%1$s)</string>
+    <string name="bio_ask_on_title">Turn on fingerprint?</string>
+    <string name="bio_ask_on_msg">On this phone you will confirm sensitive actions with your fingerprint instead of typing a code. You type your code once to switch it on.</string>
+    <string name="bio_ask_on">Turn on</string>
+    <string name="bio_ask_off_title">Turn off fingerprint?</string>
+    <string name="bio_ask_off_msg">This phone will ask for the 6-digit code again.</string>
+    <string name="bio_ask_off">Turn off</string>
+    <string name="bio_use_code">Use code instead</string>
+    <string name="stepup_failed">Could not reach Claude Control.</string>
+    <string name="update_to">Update to %1$s</string>
+    <string name="latest_version_ok">You are on the latest version</string>
+    <string name="licences">Open source: AndroidX, Kotlin, OkHttp (Apache 2.0); Tailscale, Go (BSD 3-Clause)</string>
+    <string name="apps_details">Details</string>
+    <string name="apps_hide_details">Hide details</string>
+    <string name="apps_current_none">Current version: not tracked</string>
+    <string name="apps_settings">Settings</string>
+    <!-- 1.9.1: sample content: what the widget picker's preview and a bare layout show (the real widget overwrites every one of these) -->
+    <string name="sample_pct_fh" translatable="false">62</string>
+    <string name="sample_pct_sd" translatable="false">38</string>
+    <string name="sample_wk" translatable="false">wk 38%</string>
+    <string name="sample_reset_small" translatable="false">resets 20:55</string>
+    <string name="sample_name_fh" translatable="false">5-hour</string>
+    <string name="sample_name_sd" translatable="false">Weekly</string>
+    <string name="sample_reset_fh" translatable="false">resets 20:55</string>
+    <string name="sample_reset_sd" translatable="false">resets Sun 09:00</string>
+    <string name="sample_pace_fh" translatable="false">limit ≈ 20:10</string>
+    <string name="sample_pace_sd" translatable="false">≈ 71% at reset</string>
+    <string name="sample_waiting" translatable="false">2 waiting: my-app, claude-control</string>
+    <string name="sample_busiest" translatable="false">Fullest context: claude-control 412k of 1M</string>
+    <string name="sample_status" translatable="false">Updated 14:02</string>
+    <string name="widget_loading_title">Claude usage</string>
+    <string name="widget_loading">Reading…</string>
+    <string name="widget_small">Claude usage (small)</string>
+    <string name="widget_medium">Claude usage</string>
+    <string name="widget_small_about" formatted="false">The 5-hour ring and the weekly %</string>
+    <string name="widget_medium_about">Both limits with their resets, who is waiting, the fullest context</string>
+    <!-- 1.10.0: the six new widgets -->
+    <string name="widget_needs">Needs you</string>
+    <string name="widget_sessions">Sessions</string>
+    <string name="widget_reply">Quick reply</string>
+    <string name="widget_feed">Live feed</string>
+    <string name="widget_strip">Usage strip</string>
+    <string name="widget_dell">server</string>
+    <string name="widget_needs_about">How many sessions are waiting for you, with the first three by name. Tap one to open it.</string>
+    <string name="widget_sessions_about">Up to five sessions with a dot for needs you, working or idle. Tap one to open it.</string>
+    <string name="widget_reply_about">One tap into the session that needs you, or the busiest one, ready for your reply.</string>
+    <string name="widget_feed_about">The last three things that happened, in plain words, with the time.</string>
+    <string name="widget_strip_about">Both usage rings side by side with their reset times and a countdown.</string>
+    <string name="widget_dell_about">Whether the server is held awake or idle, how many sessions are busy, and whether the phone can reach Claude Control.</string>
+    <string name="glance_needs_title">Needs you</string>
+    <string name="glance_sessions_title">Sessions</string>
+    <string name="glance_feed_title">Latest</string>
+    <string name="glance_dell_title">server</string>
+    <string name="glance_reply_go">Open the session</string>
+    <string name="sample_needs_empty" translatable="false">Nobody is waiting on you</string>
+    <string name="sample_reply_hint" translatable="false">Needs you · reply to</string>
+</resources>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The board's light theme (server/bin/board: panel and fg); values-night has its dark one. -->
+<resources>
+    <color name="usage_bg">#F7FFFFFF</color>
+    <color name="usage_fg">#10131C</color>
+    <color name="usage_muted">#5D6475</color>
+    <color name="usage_track">#2610131C</color>
+    <color name="usage_arc_sample">#2A78D6</color>
+    <!-- 1.0.0: the board's theme-color (server/bin/board), behind the board while it loads and on the error page. -->
+    <color name="board_bg">#0B0E17</color>
+    <!-- 1.2.0: the phone's own screens (Settings, Apps): cards on a quiet background, one coral accent -->
+    <color name="cc_bg">#F4F5F9</color>
+    <color name="cc_card">#FFFFFF</color>
+    <color name="cc_stroke">#1A10131C</color>
+    <color name="cc_text">#10131C</color>
+    <color name="cc_muted">#5D6475</color>
+    <color name="cc_accent">#D9693F</color>
+    <color name="cc_on_accent">#FFFFFF</color>
+    <!-- 1.3.0: the style kit. The accent's quiet forms and state colours. Kotlin twin: art/Palette. -->
+    <color name="cc_accent_soft">#1FD9693F</color>
+    <color name="cc_accent_deep">#C4552B</color>
+    <color name="cc_accent_light">#F0A27F</color>
+    <color name="cc_outline">#3310131C</color>
+    <color name="cc_ripple">#29D9693F</color>
+    <color name="cc_needs">#C9453A</color>
+    <color name="cc_working">#2E9B63</color>
+    <color name="cc_idle">#5D6475</color>
+    <!-- The car's accent (Car App Library theme, res/values/themes.xml CarAppTheme): a coral deep enough that white
+         or black text on it both read (4.5:1), whichever the host picks for a primary button. -->
+    <color name="cc_car_primary">#C2542B</color>
+    <color name="cc_car_secondary">#2F8F5B</color>
+    <color name="widget_top">#FFFFFFFF</color>
+    <color name="widget_bottom">#FFE9EDF6</color>
+    <color name="widget_stroke">#1F10131C</color>
+    <color name="widget_row">#0F2A3A66</color>
+    <color name="widget_glow">#1A2A78D6</color>
+</resources>

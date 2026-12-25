@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# speech-report — one zip of what is needed to diagnose Claude Control's voice (Booth's "Save a report" idea).
+#   tools/speech-report           writes ~/.cache/claude-speech/report-<time>.zip and prints its path
+#   tools/speech-report --send    ... and puts it in Files for the owner (claude-control put)
+# Holds: the claude-speech journal (timings and errors, never audio or what was said), /health, the pinned-model check,
+# package versions, the CPU and memory. NOT the vocab file, tokens or recordings.
+set -uo pipefail
+here="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+py="$HOME/.local/share/claude-speech/venv/bin/python"
+out="$HOME/.cache/claude-speech"; mkdir -p "$out"
+work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
+{ date -Is; uname -a; grep -m1 'model name' /proc/cpuinfo; free -m | head -2; echo; systemctl --user is-active claude-speech.service; } > "$work/system.txt" 2>&1
+journalctl --user -u claude-speech --no-pager -n 400 > "$work/journal.txt" 2>&1
+curl -s -m 5 http://127.0.0.1:8791/health > "$work/health.json" 2>&1 || echo "service not answering" > "$work/health.json"
+"$py" "$here/server/bin/claude-speech" --verify > "$work/models.txt" 2>&1
+"$py" -m pip list 2>/dev/null | grep -i -E 'kokoro|onnx|numpy|asr' > "$work/packages.txt" || uv pip list --python "$py" 2>/dev/null | grep -i -E 'kokoro|onnx|numpy|asr' > "$work/packages.txt"
+f="$out/report-$(date +%Y%m%d-%H%M%S).zip"
+(cd "$work" && python3 -c "import zipfile,sys,os;z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED);[z.write(n) for n in sorted(os.listdir('.'))];z.close()" "$f")
+chmod 600 "$f"; echo "$f"
+[ "${1:-}" = "--send" ] && claude-control put "$f" "Voice report from the server" --notify push
+exit 0

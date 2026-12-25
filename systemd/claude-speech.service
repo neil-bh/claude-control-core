@@ -1,0 +1,13 @@
+[Unit]
+Description=claude-speech: dictation and read-aloud engines for Claude Control (loopback :8791)
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/share/claude-speech/venv/bin/python %h/projects/claude-control/server/bin/claude-speech --addr 127.0.0.1:8791
+Restart=on-failure
+RestartSec=15
+# The models use every core while they work; keep the rest of the server responsive.
+Nice=5
+
+[Install]
+WantedBy=default.target

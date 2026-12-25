@@ -1,0 +1,18 @@
+[Unit]
+Description=Claude board web terminal (ttyd; reachable only through tailscale serve at /term)
+After=network-online.target
+
+[Service]
+# Bound to loopback only: the one way in is `tailscale serve`, which admits only this tailnet's devices
+# and stamps each request with the caller's Tailscale login (-H makes ttyd refuse requests without it).
+# -O rejects websocket upgrades from other origins. Each tab runs term-attach, which can only join an
+# existing tmux session, never open a bare shell.
+# The theme is the DARK block of server/bin/board_tokens.css (tools/test-board-token-lint.py holds them together and prints
+# the expected value when a token changes). -I is the page tools/build-term-index writes (Board Mono font; rebuild it
+# if ttyd is upgraded). Rollback: git checkout this file, daemon-reload, restart. A change here needs: systemctl --user daemon-reload && restart claude-term.
+ExecStart=/usr/bin/ttyd -i lo -p 7681 -W -a -O -b /term -H Tailscale-User-Login -I %h/.local/share/claude-board/term-index.html -t titleFixed=Claude -t fontSize=14 -t 'theme={"background":"#07090f","foreground":"#eef0f6","cursor":"#6ba4ff","cursorAccent":"#07090f","selectionBackground":"#3d4a6b","black":"#171c2b","red":"#ff6471","green":"#3fcf8e","yellow":"#f2b441","blue":"#6ba4ff","magenta":"#978cee","cyan":"#55bac6","white":"#bcc2d3","brightBlack":"#737c94","brightRed":"#fb8792","brightGreen":"#6bd7a8","brightYellow":"#f1c36e","brightBlue":"#8cb7fd","brightMagenta":"#ada5f0","brightCyan":"#7bc8d2","brightWhite":"#eef0f6"}' -t 'fontFamily=Board Mono, DejaVu Sans Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' -t disableLeaveAlert=true %h/projects/claude-control/server/bin/term-attach
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

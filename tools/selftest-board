@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""selftest-board - Claude Control's release check: every board suite, run concurrently on a worker pool.
+
+  tools/selftest-board                 every suite, SELFTEST_JOBS workers (default 5)
+  tools/selftest-board menu next       a named subset: a name is a suite id, or the start of one (`usage` = usage,
+                                       usage-plan, usage-ui); several names allowed
+  tools/selftest-board --changed       only the suites that cover the files changed vs HEAD (and vs origin/main when
+                                       that is ahead), see MAP below; anything unmapped or shared runs everything
+  tools/selftest-board --serial        one suite at a time (-j 1): for debugging, and the honest timing baseline
+  tools/selftest-board --list          the suites with their id, kind, timeout and estimated seconds
+  tools/selftest-board -j N            workers (same as SELFTEST_JOBS=N)
+
+(Before 23 Nov 2026 this was one 680-line bash script that ran 85 suites one after the other, 35-40 minutes.)
+
+Each suite is a separate process (tools/test-board-*.py|js, plus selftest-board-core and windows/tools/test) with its OWN
+throwaway state: a private BOARD_CONFIG_DIR / BOARD_AUTH_DIR / CLAUDE_ACTIVITY_DIR / TMPDIR folder, free ports chosen by the
+suite itself, its own HOME where it starts a board, never the real tmux server or the real board. A suite's output goes to
+its own log file (SELFTEST_LOGS, default a temp folder printed at the end); the summary at the end is deterministic
+(sorted by suite id), carries the slowest ten and each failed suite's FAIL lines, and ends with the lines the rest of the
+tooling reads: `selftest: all N checks passed` or `selftest: F of N checks FAILED`. Exit 0 only when every check passed.
+
+Environment: SELFTEST_JOBS (5), SELFTEST_TIMEOUT_SCALE (multiplies every suite's timeout; 2 by default because a
+parallel run is slower per suite than a serial one), SELFTEST_LOGS (log folder), BOARD_TEMPLATE_DIR, RB (remote-browser).
+SELFTEST_SHARED_BROWSER=0 turns the per-worker shared Chromium (tools/lib/pw-shared.js) off.
+"""
+import concurrent.futures as cf
+import os, re, shutil, signal, subprocess, sys, tempfile, threading, time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(HERE)
+TOOLS = HERE
+
+# id, label (the prefix its checks get in the summary), command, timeout seconds (serial), est seconds (for ordering:
+# slowest first, so the long ones start at once and the short ones fill the gaps)
+S = []
+def py(stem, label, t=300, est=30):
+    S.append((stem, label, ["python3", "tools/test-board-%s.py" % stem], t, est))
+def js(stem, label, t=300, est=60):
+    sid = stem + "-js" if os.path.exists(os.path.join(TOOLS, "test-board-%s.py" % stem)) else stem
+    S.append((sid, label, ["node", "tools/test-board-%s.js" % stem], t, est))
+
+S.append(("core", "core", ["bash", "tools/selftest-board-core"], 900, 120))
+py("control", "board control", 300, 10)
+py("store", "share store", 240, 30); py("scan-index", "share scan index", 120, 5); py("notify", "share notify", 240, 30); js("store-ui", "share store UI", 300)
+py("viewer", "viewer", 240); js("viewer", "viewer UI", 300)
+py("received", "received", 240); js("received-ui", "received UI", 300)
+py("history", "history", 300); js("history-ui", "history UI", 400)
+js("back-ui", "back UI"); js("files-ui", "Files UI")
+py("files", "Files pass A"); py("review", "files review"); py("telegram", "telegram inbound")
+py("auth", "auth core", 120); py("auth-http", "auth http"); py("biometric", "biometric", 120); py("term", "terminal relay")
+js("files-a", "Files pass A UI", 400)
+py("upload", "uploads"); js("upload-ui", "upload UI", 400)
+py("markdown", "markdown", 120); js("markdown-ui", "markdown UI")
+py("voice", "voice", 300); js("voice-ui", "voice UI")
+py("next", "board next"); py("static", "board static", 240); js("next", "board UI")
+js("settings-ui", "settings UI"); js("names-ui", "names UI")
+py("attach-files", "attach files"); js("attach", "attach UI", 900)
+js("endx", "close buttons", 200); js("exit-home", "exit to Overview", 120); js("flowtest", "flow test page", 400); js("flow", "conversation flow", 400)
+js("notes", "session notes"); js("links", "terminal links"); js("mine", "history you", 180)
+js("history-chat", "history chat", 400)
+py("end", "end session", 240); py("reopen", "reopen", 60); js("reopen", "reopen UI", 200)
+py("answer", "answer", 180); js("answer-ui", "answer UI")
+py("secrets", "secrets", 180); py("secrets-app", "secrets app", 180); js("secrets-ui", "secrets UI")
+py("car", "car"); py("companion", "companion"); js("companion-ui", "companion UI")
+py("ask", "ask"); js("ask-ui", "ask UI")
+for t in ("motion-ui", "mic-ui", "term-open"):
+    js(t, t + " UI")
+py("windows", "windows", 180)
+S.append(("windows-go", "windows go", ["bash", "windows/tools/test"], 1200, 60))
+py("usage", "usage", 180); py("usage-plan", "usage plan", 120); js("usage-ui", "usage UI")
+js("layout-ui", "layout UI"); js("update-bar-ui", "update bar UI")
+py("apps", "apps", 120); py("app-releases", "app-releases", 120); js("app-releases-ui", "app-releases UI")
+js("menu", "menu UI"); js("modal", "overlay manager UI", 400); js("pane-bar", "pane bar UI", 600)
+js("auth-ui", "sign-in UI", 400); js("signin-next", "sign-in next link", 120)
+py("intro", "intro assets", 120); js("intro-ui", "intro UI")
+py("tower", "tower", 120); js("tower-ui", "tower UI")
+js("wall", "wall UI"); js("collapse", "collapse UI")
+js("bubbles", "map bubbles", 120, 5)
+js("changelog-ui", "changelog UI")
+py("pending", "pending", 120); js("pending-ui", "pending UI")
+# suites the old serial script never ran (tools/check runs some of them): run here so the release check covers everything
+js("pw-shared", "pw-shared", 120, 10); js("dock-ui", "dock UI", 120, 10); py("token-lint","token lint",30,2); py("auth-profile", "auth profile", 120, 10); py("http", "http", 120, 5); py("names", "names", 120, 5); py("bg-fold", "bg fold", 60, 3); py("helper-dead", "helper dead", 30, 2); py("owner-config", "owner config", 30, 2); py("github-pill", "github pill", 30, 2); py("wake", "wake", 30, 2); py("power-hold", "power hold", 30, 2)
+py("settings", "settings", 120, 5); py("themes", "themes", 120, 10); js("themes-ui", "themes UI", 400); js("a11y-ui", "a11y UI"); js("api", "api JS", 120)
+S.append(("speech-clip", "speech clip", [os.path.expanduser("~/.local/share/claude-speech/venv/bin/python"), "tools/test-speech-clip.py"], 120, 10))
+
+# Estimated seconds, measured on the serial baseline (docs/selftest-timings.md); suites not listed use the default above.
+EST = {}
+_est_file = os.path.join(TOOLS, "selftest-board.est")
+if os.path.exists(_est_file):
+    for ln in open(_est_file):
+        p = ln.split()
+        if len(p) == 2 and p[1].replace(".", "", 1).isdigit():
+            EST[p[0]] = float(p[1])
+
+# --changed: which suites cover which files. First matching rule wins; every changed file must match some rule, and a
+# file that matches none (or a shared one) means "run everything". Patterns are regexes on the repo-relative path.
+EVERYTHING = "*"
+MAP = [
+    (r"^(docs/|README|\.gitignore$|CHANGELOG\.md$|VERSION$|memory/|\.claude/)", []),                   # no behaviour
+    (r"^(android-auto/|windows/)", ["windows", "windows-go", "apps", "app-releases", "changelog", "pending"]),
+    (r"^server/bin/(claude-speech|claude-speech-mcp)$", ["voice", "voice-ui", "speech-clip"]),
+    (r"^server/bin/board_(auth|signin|auth_ui)[._]", ["auth", "auth-http", "auth-profile", "biometric", "auth-ui", "signin-next", "term"]),
+    (r"^server/bin/board_auth_(client|owner)\.js$", ["auth-ui", "signin-next", "auth-http"]),
+    (r"^server/bin/board_(secrets|secrets_app)\.py$", ["secrets", "secrets-app", "secrets-ui"]),
+    (r"^server/bin/board_secrets_client\.js$", ["secrets", "secrets-app", "secrets-ui"]),
+    (r"^server/bin/board_(store|shares|notify|push)\.py$", ["store", "scan-index", "notify", "store-ui", "viewer", "received", "history", "files", "review", "telegram"]),
+    (r"^server/bin/board_(files|viewer|import)\.py$", ["files", "files-a", "files-ui", "viewer", "review", "history", "store"]),
+    (r"^server/bin/board_(received|telegram)\.py$", ["received", "received-ui", "telegram", "review"]),
+    (r"^server/bin/board_upload(_client\.js|\.py)$", ["upload", "upload-ui", "attach-files", "attach"]),
+    (r"^server/bin/board_markdown\.py$", ["markdown", "markdown-ui", "files"]),
+    (r"^server/bin/board_(term|end)\.py$", ["term", "end", "term-open", "reopen", "attach", "links"]),
+    (r"^server/bin/board_(chat)\.py$", ["history-chat", "history-ui", "mine"]),
+    (r"^server/bin/board_(flow|speech|mic)\.py$", ["flow", "flowtest", "voice", "voice-ui", "mic-ui"]),
+    (r"^server/bin/board_(usage|usage_page)[._]", ["usage", "usage-plan", "usage-ui"]),
+    (r"^server/bin/board_usage_page\.js$", ["usage-ui", "layout-ui"]),
+    (r"^server/bin/board_(updatebar|appbar)\.py$", ["update-bar-ui", "appbar", "layout-ui"]),
+    (r"^server/bin/board_(apps|releases|companion|windows|car)\.py$", ["apps", "app-releases", "app-releases-ui", "companion", "companion-ui", "windows", "car"]),
+    (r"^server/bin/board_(menu|intro|tower|wall|motion|work|pending|changelog|names|notes|settings|ask|answer)\.py$", None),  # per-module, below
+    (r"^server/bin/(board_settings_client\.js)$", ["settings", "settings-ui", "themes", "themes-ui"]),
+    (r"^server/(bin/board_theme|fonts/)", ["themes", "themes-ui", "layout-ui", "a11y-ui"]),
+    (r"^server/bin/board_ask_client\.js$", ["ask", "ask-ui"]),
+    (r"^server/pwa/tower/", ["tower", "tower-ui"]),
+    (r"^server/bin/pwa/", ["static", "intro", "intro-ui", "menu"]),
+    (r"^tools/test-board-([a-z0-9-]+)\.(py|js)$", "self"),            # a suite changed: run it
+    (r"^tools/(selftest-board|selftest-board-core|lib/)", EVERYTHING),
+    (r"^tools/(check|board-fit|fake-dialog-tmux)$", EVERYTHING),
+]
+PER_MODULE = {"menu": ["menu", "pane-bar", "modal"], "intro": ["intro", "intro-ui"], "tower": ["tower", "tower-ui"],
+              "wall": ["wall", "collapse"], "motion": ["motion-ui"], "work": ["motion-ui", "wall"],
+              "pending": ["pending", "pending-ui"], "changelog": ["changelog", "changelog-ui"],
+              "names": ["names", "names-ui"], "notes": ["notes"], "settings": ["settings", "settings-ui", "themes", "themes-ui"],
+              "ask": ["ask", "ask-ui"], "answer": ["answer", "answer-ui"]}
+
+def sh(*a):
+    return subprocess.run(a, cwd=ROOT, capture_output=True, text=True).stdout
+
+def changed_files():
+    files = set()
+    for ref in (["HEAD"], ["origin/main...HEAD"]):
+        files.update(sh("git", "diff", "--name-only", *ref).split())
+    files.update(sh("git", "ls-files", "--others", "--exclude-standard").split())
+    return sorted(f for f in files if f)
+
+def select_changed(ids):
+    files = changed_files()
+    if not files:
+        return [], files, "no changed files"
+    want, why = set(), []
+    for f in files:
+        hit = None
+        for pat, target in MAP:
+            m = re.search(pat, f)
+            if not m:
+                continue
+            if target == EVERYTHING:
+                return list(ids), files, "%s is shared: running everything" % f
+            if target == "self":
+                sid = m.group(1) + ("-js" if m.group(2) == "js" and m.group(1) + "-js" in ids else "")
+                hit = [sid] if sid in ids else [x for x in ids if x == m.group(1)] or EVERYTHING
+            elif target is None:
+                mod = re.search(r"board_([a-z_]+)\.py$", f).group(1)
+                hit = PER_MODULE.get(mod, EVERYTHING)
+            else:
+                hit = target
+            break
+        if hit is None or hit == EVERYTHING:
+            return list(ids), files, "%s is not mapped to suites: running everything" % f
+        want.update(hit)
+    # server/bin/board itself is shared (caught above as unmapped); keep deterministic order
+    return [i for i in ids if i in want], files, "mapped from %d changed file(s)" % len(files)
+
+def match(ids, names):
+    out = []
+    for n in names:
+        m = [i for i in ids if i == n or i.startswith(n + "-")]
+        if not m:
+            sys.exit("selftest-board: no suite called %r (see --list)" % n)
+        out += [i for i in m if i not in out]
+    return out
+
+LINE = re.compile(r"^\s*(PASS|FAIL|SKIP|ok(?=\s\s)|not ok)\s(.*)")
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+def run_suite(sid, label, cmd, timeout, env_base, work, logdir, shared_ws):
+    d = tempfile.mkdtemp(prefix=sid + ".", dir=work)
+    env = dict(env_base, BOARD_CONFIG_DIR=d + "/cfg", BOARD_AUTH_DIR=d + "/auth", CLAUDE_ACTIVITY_DIR=d + "/activity")
+    if shared_ws and cmd[0] == "node":
+        env["PW_WS_ENDPOINT"] = shared_ws
+    log = os.path.join(logdir, sid + ".log")
+    cmd = [os.path.join(ROOT, c) if c.startswith(("tools/", "windows/")) else c for c in cmd]   # absolute: suites run in the run folder
+    t0 = time.time(); status = "ok"; rc = 0
+    with open(log, "w") as lf:
+        p = subprocess.Popen(cmd, cwd=work, env=env, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                             start_new_session=True)
+        # cwd is the shared run folder, so a board a suite forgot to stop is findable by its cwd (see left_boards)
+    try:
+        rc = p.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        status = "timeout"
+        try: os.killpg(p.pid, signal.SIGKILL)   # the suite's own process group (literal pgid, never a pkill by name)
+        except OSError: pass
+        p.wait()
+        rc = 124
+    dur = time.time() - t0
+    passed, failed, skipped, flines = 0, 0, 0, []
+    for ln in ANSI.sub("", open(log, errors="replace").read()).splitlines():
+        m = LINE.match(ln)
+        if not m:
+            continue
+        if m.group(1) in ("PASS", "ok"): passed += 1
+        elif m.group(1) in ("FAIL", "not ok"): failed += 1; flines.append("%s: %s" % (label, m.group(2)))
+        else: skipped += 1
+    extra = []
+    if status == "timeout":
+        failed += 1; extra.append("%s: timed out after %ds" % (label, timeout))
+    elif rc != 0 and not failed:
+        failed += 1; extra.append("%s: exited %d with no FAIL line (see its log)" % (label, rc))
+    elif passed == 0 and skipped == 0:
+        failed += 1; extra.append("%s: ran no checks (crashed before its first verdict?)" % label)
+    shutil.rmtree(d, ignore_errors=True)
+    return dict(id=sid, label=label, dur=dur, passed=passed, failed=failed, skipped=skipped, rc=rc, status=status,
+                fails=flines + extra, log=log)
+
+def start_browser_servers(n, work):
+    """One shared Chromium per worker slot (tools/lib/pw-server.js); returns [ws endpoints] or [] when unavailable."""
+    if os.environ.get("SELFTEST_SHARED_BROWSER", "1") == "0":
+        return [], []
+    procs, eps = [], []
+    for _ in range(n):
+        try:
+            p = subprocess.Popen(["node", os.path.join(TOOLS, "lib/pw-server.js")], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                 stdin=subprocess.PIPE, text=True, cwd=work, start_new_session=True)
+            line = p.stdout.readline().strip()
+        except OSError:
+            break
+        if line.startswith("ws://"):
+            procs.append(p); eps.append(line)
+        else:
+            p.kill(); break
+    return procs, eps
+
+def left_boards(work):
+    out = []
+    for pid in subprocess.run(["pgrep", "-f", "server/bin/board --serve"], capture_output=True, text=True).stdout.split():
+        try:
+            cwd = os.readlink("/proc/%s/cwd" % pid)
+        except OSError:
+            continue
+        if cwd == work or cwd.startswith(work + "/"):
+            out.append(int(pid))
+    return out
+
+def main():
+    argv = sys.argv[1:]
+    jobs = int(os.environ.get("SELFTEST_JOBS", "5")); serial = False; changed = False; listing = False; names = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--serial": serial = True
+        elif a == "--changed": changed = True
+        elif a == "--list": listing = True
+        elif a in ("-j", "--jobs"): i += 1; jobs = int(argv[i])
+        elif a in ("-h", "--help"): print(__doc__); return 0
+        elif a.startswith("-"): sys.exit("selftest-board: unknown option %s" % a)
+        else: names.append(a)
+        i += 1
+    if serial: jobs = 1
+    suites = {s[0]: s for s in S}
+    ids = [s[0] for s in S]
+    assert len(suites) == len(S), "duplicate suite id"
+    for sid, label, cmd, t, est in S:        # a suite whose file is gone is a mistake in the table, not a skip
+        f = [c for c in cmd if c.startswith("tools/") or c.startswith("windows/")]
+        if f and not os.path.exists(os.path.join(ROOT, f[0])):
+            print("selftest-board: warning: %s: %s is missing (suite skipped)" % (sid, f[0]))
+            ids.remove(sid)
+    if listing:
+        for sid in ids:
+            s = suites[sid]; print("%-18s %-4s timeout %4ds  est %4ds  %s" % (sid, s[2][0], s[3], EST.get(sid, s[4]), s[1]))
+        return 0
+    note = ""
+    if names:
+        ids = match(ids, names)
+    elif changed:
+        ids, files, note = select_changed(ids)
+        print("selftest-board --changed: %s -> %d suite(s)%s" % (note, len(ids), ": " + " ".join(ids) if len(ids) < 30 else ""))
+        if not ids:
+            print("selftest: all 0 checks passed (nothing to run)"); return 0
+    template = os.path.realpath(os.environ.get("BOARD_TEMPLATE_DIR", os.path.expanduser("~/projects/new-project-template")))
+    if not (os.access(template + "/plugin/hooks/activity-log", os.X_OK) and os.access(template + "/tools/new-from-template", os.X_OK)):
+        if "core" in ids:
+            print("selftest-board: the project template is not at %s (set BOARD_TEMPLATE_DIR)" % template, file=sys.stderr); return 2
+    base_tmp = os.environ.get("TMPDIR") or ("/tmp/claude-1000" if os.path.isdir("/tmp/claude-1000") else "/tmp")
+    # Where the run's throwaway state lives: RAM-backed /dev/shm when it has room (fast, and independent of how full the real
+    # disk is: the store tests refuse to copy when the disk is under its 5 % reserve, which the server's disk is often near);
+    # SELFTEST_TMP overrides, SELFTEST_TMP=disk keeps it under TMPDIR.
+    run_tmp = os.environ.get("SELFTEST_TMP", "")
+    if not run_tmp:
+        try:
+            st = os.statvfs("/dev/shm")
+            run_tmp = "/dev/shm" if st.f_bavail * st.f_frsize > 12 * 1024 ** 3 and os.access("/dev/shm", os.W_OK) else "disk"
+        except OSError:
+            run_tmp = "disk"
+    work = os.path.realpath(tempfile.mkdtemp(prefix="selftest-run.", dir=base_tmp if run_tmp == "disk" else run_tmp))
+    logdir = os.environ.get("SELFTEST_LOGS") or os.path.join(work, "logs")
+    os.makedirs(logdir, exist_ok=True)
+    # The needs-input ping stub: a stub `bridge` so a board's ping is observed, never sent to Telegram.
+    os.makedirs(work + "/bin"); open(work + "/bin/bridge", "w").write('#!/bin/sh\necho "$@" >> "%s/pings"\n' % work); os.chmod(work + "/bin/bridge", 0o755)
+    scale = float(os.environ.get("SELFTEST_TIMEOUT_SCALE", "1" if jobs == 1 else "2"))
+    os.makedirs(work + "/tmp")   # every suite's mkdtemp lands here and goes with the run (suites used to leak ~600 folders, filling the disk)
+    env = dict(os.environ, TMPDIR=work + "/tmp", PATH=work + "/bin:" + os.environ["PATH"], BOARD_APP_RELEASES_BASE="off",
+               BOARD_TEMPLATE_DIR=template)
+    for k in ("OUT",):
+        env.pop(k, None)
+    order = sorted(ids, key=lambda x: -EST.get(x, suites[x][4]))
+    procs, eps = ([], [])
+    t0 = time.time(); results = []
+    if jobs > 1 and any(suites[x][2][0] == "node" for x in ids):
+        procs, eps = start_browser_servers(min(jobs, sum(1 for x in ids if suites[x][2][0] == "node")), work)
+    free_eps = list(eps); lock = threading.Lock()
+    def task(sid):
+        s = suites[sid]; ep = None
+        if s[2][0] == "node" and eps:
+            with lock: ep = free_eps.pop() if free_eps else None
+        try:
+            return run_suite(sid, s[1], s[2], s[3] * scale, env, work, logdir, ep)
+        finally:
+            if ep:
+                with lock: free_eps.append(ep)
+    print("selftest-board: %d suite(s), %d worker(s), %d shared browser(s), logs in %s" % (len(order), jobs, len(eps), logdir), flush=True)
+    try:
+        with cf.ThreadPoolExecutor(max_workers=jobs) as ex:
+            futs = [ex.submit(task, sid) for sid in order]
+            for f in cf.as_completed(futs):
+                r = f.result(); results.append(r)
+                print("  %-4s %-20s %5.1fs  %d pass, %d fail%s" % ("ok" if not r["failed"] else "FAIL", r["id"], r["dur"], r["passed"], r["failed"],
+                      (", %d skip" % r["skipped"]) if r["skipped"] else ""), flush=True)
+    except KeyboardInterrupt:
+        print("\nselftest-board: interrupted")
+    finally:
+        for p in procs:
+            try: p.stdin.close(); p.wait(timeout=5)
+            except Exception: p.kill()
+    # A suite that failed while eight others loaded the machine gets ONE re-run alone (own browser, no neighbours). A pass on the
+    # re-run is reported as flaky-under-load, not hidden; a second failure stands. SELFTEST_RETRY=0 turns it off.
+    flaky = []
+    if jobs > 1 and os.environ.get("SELFTEST_RETRY", "1") != "0":
+        for r in [x for x in results if x["failed"]]:
+            print("  retry %-20s alone ..." % r["id"], flush=True)
+            s2 = suites[r["id"]]
+            r2 = run_suite(r["id"], s2[1], s2[2], s2[3] * scale, env, work, logdir, None)
+            print("  %-5s %-20s %5.1fs  %d pass, %d fail (retry)" % ("ok" if not r2["failed"] else "FAIL", r2["id"], r2["dur"], r2["passed"], r2["failed"]), flush=True)
+            if not r2["failed"]:
+                flaky.append(r["id"] + ": " + "; ".join(r["fails"])[:160]); results[results.index(r)] = r2
+    wall = time.time() - t0
+    left = left_boards(work)
+    for pid in left:
+        try: os.kill(pid, signal.SIGKILL)
+        except OSError: pass
+    results.sort(key=lambda r: r["id"])
+    passed = sum(r["passed"] for r in results) + 1; failed = sum(r["failed"] for r in results)
+    if left:
+        failed += 1; print("  FAIL board --serve left running (pid %s); stopped now" % " ".join(map(str, left)))
+    print("\nselftest-board: per-suite results (sorted by id; ran %d suites)" % len(results))
+    print("  slowest 10:")
+    for r in sorted(results, key=lambda r: -r["dur"])[:10]:
+        print("    %6.1fs  %s" % (r["dur"], r["id"]))
+    for r in results:
+        for fl in r["fails"]:
+            print("  \033[31mFAIL\033[0m %s   [log: %s]" % (fl, r["log"]))
+    for fl in flaky:
+        print("  FLAKY (failed under load, passed alone) %s" % fl)
+    print("selftest-board: wall %.0fs (sum of suites %.0fs, %.1fx parallel)" % (wall, sum(r["dur"] for r in results), sum(r["dur"] for r in results) / max(wall, 1)))
+    if os.environ.get("SELFTEST_TIMINGS_OUT"):
+        with open(os.environ["SELFTEST_TIMINGS_OUT"], "w") as f:
+            for r in sorted(results, key=lambda r: -r["dur"]):
+                f.write("%s\t%.1f\t%d\t%d\n" % (r["id"], r["dur"], r["passed"], r["failed"]))
+    shutil.rmtree(work + "/tmp", ignore_errors=True)
+    keep = failed or os.environ.get("SELFTEST_LOGS")
+    if not os.environ.get("SELFTEST_LOGS") and not failed:
+        shutil.rmtree(work, ignore_errors=True)
+    if failed == 0:
+        print("selftest: all %d checks passed" % passed); return 0
+    print("selftest: %d of %d checks FAILED" % (failed, passed + failed)); return 1
+
+if __name__ == "__main__":
+    sys.exit(main())

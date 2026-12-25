@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- THE Claude Control mark: eight rays round a core, on a 24 grid. The single source of truth: every icon in the
+       repo is generated from this file by tools/make-brand (see docs/branding.md). Edit here, then run it. -->
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#e8794f" stroke-width="2.5" d="M12 1.7v4.5M12 17.8v4.5M1.7 12h4.5M17.8 12h4.5"/>
+    <path stroke="#f0a868" stroke-width="2.2" d="M5.5 5.5l2.5 2.5M16 16l2.5 2.5M18.5 5.5L16 8M8 16l-2.5 2.5"/>
+    <circle cx="12" cy="12" r="3.3" fill="#e8794f" stroke="none"/>
+  </g>
+</svg>
