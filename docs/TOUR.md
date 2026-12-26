@@ -12,9 +12,7 @@ their runs; a timeline of the last hours; a live feed of what just happened.
 
 <img src="images/screenshots/overview.png" alt="The Overview in demo mode, dark style: count tiles, usage rings, the Orbits view of seven sessions, a six-hour timeline, the session list and the live feed" width="880">
 
-The pictures on this page use the dark style. The same page in the light style:
-
-<img src="images/screenshots/overview-light.png" alt="The same Overview in the light style" width="880">
+The pictures on this page use the dark style. The board also has a light style.
 
 ## On a phone
 
