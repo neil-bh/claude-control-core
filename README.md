@@ -9,62 +9,45 @@
 
 Which sessions are working, which need an answer, what changed, with a web terminal, file hand-off and usage figures.
 
-[What it is](#what-it-is) &nbsp;|&nbsp; [Quick start](#quick-start) &nbsp;|&nbsp; [The apps](#the-apps) &nbsp;|&nbsp;
+[What it does](#what-it-does) &nbsp;|&nbsp; [Quick start](#quick-start) &nbsp;|&nbsp; [Docs](#documentation) &nbsp;|&nbsp;
 [Make it yours](#make-it-yours) &nbsp;|&nbsp; [Contributing](#contributing) &nbsp;|&nbsp;
 [Sponsor](https://github.com/sponsors/neil-bh)
 
-<img src="docs/images/overview-desktop.png" alt="The Claude Control Overview in demo mode: counts of sessions needing input, working and idle, usage rings, an Orbits view of every session, a six-hour timeline and a live feed" width="880">
-
 </div>
 
-## What it is
+Claude Control is a small web server that watches the Claude Code sessions running in `tmux` on one Linux machine
+and shows them on one page you can open from your laptop or phone. It is for people who run several sessions at
+once and want to know which one needs them.
 
-Claude Control is a small web server (the **board**) that watches the Claude Code sessions running in `tmux` on one
-Linux machine and shows them on one page you can open from your laptop or phone:
+<p align="center"><img src="docs/images/screenshots/overview.png" alt="The Claude Control Overview in demo mode, dark style: counts of sessions needing input, working and idle, usage rings, an Orbits view of seven made-up sessions, a six-hour timeline, the session list and a live feed" width="880"></p>
 
-- **Overview**: every session and whether it is working, idle or waiting on you; a banner when one needs an answer;
-  helpers and their runs; a timeline of the last hours; a live feed of what just happened.
-- **Web terminal** for each session (through `ttyd`), docked beside the page, with a message box, history, key row and voice.
-- **Files** and **Secrets**: hand a file or a credential to a session (or take one from it) without pasting it into a chat.
-- **Usage**: the 5-hour and weekly Claude limits, burn rate and projections, per project and model.
+## What it does
+
+- **Overview**: every session and whether it is working, idle or waiting on you, with a timeline and a live feed.
+- **Web terminal** for each session, beside the page, with a message box, history and voice.
+- **Files** and **Secrets**: hand a file or a credential to a session, or take one from it, without pasting it into a chat.
+- **Usage**: the 5-hour and weekly Claude limits, burn rate and projections.
 - **Notifications**: web push and Telegram when a session is blocked on you.
-- **Windows and Android apps** that show the same page natively, with a tray icon, widgets, Android Auto and a Wake button.
+- **Windows and Android apps** that show the same page natively, with a tray icon, widgets and Android Auto.
 
-The server is Python's standard library plus inline JavaScript and three packages (`cryptography`, `markdown`, `pillow`): no build step, no database. Install it with `pip install -r requirements.txt` or `apt install python3-cryptography python3-markdown python3-pil`.
-
-<p align="center"><img src="docs/images/overview-phone.png" alt="The same Overview on a phone" width="300"></p>
-
-> **Built for one setup, shared as it is.** It was written for a single headless Linux box reached over Tailscale and
-> `tmux`. It is looked after in spare time and you should expect to adapt it. `docs/template-inputs.md` lists everything
-> it reads from your machine and what it shows when a piece is missing.
+More pictures of each screen are in the [tour](docs/TOUR.md).
 
 ## Quick start
 
-You need Linux, Python 3.10 or newer, `tmux` and Claude Code sessions running in it. Optional: Tailscale (to reach the
-board from other devices), `ttyd` (the web terminal), `git` and `gh` (repository pills).
+You need Linux, Python 3.10 or newer, `tmux` and Claude Code sessions running in it.
 
 ```sh
 git clone https://github.com/neil-bh/claude-control-core
 cd claude-control-core
-server/bin/board --serve 127.0.0.1:8787     # then open http://127.0.0.1:8787/?demo=1 for sample data
+pip install -r requirements.txt
+server/bin/board --serve 127.0.0.1:8787
 ```
 
-To keep it running as a `systemd --user` service: `./install.sh` (safe to re-run; it touches only
-`~/.config/claude-board` and `~/.config/systemd/user`). Your settings live in `~/.config/claude-board/board.json`:
-`owner_name`, `server_name`, `server_short`, `url`, `groups`, `hosts`, `auth`. See `docs/template-inputs.md`.
+Open `http://127.0.0.1:8787/?demo=1` for sample data, or `/` for your own sessions.
 
-Reach it from other devices only through an authenticated tunnel, for example
-`tailscale serve --bg --https=443 http://127.0.0.1:8787`. Read [SECURITY.md](SECURITY.md) first.
-
-## The apps
-
-| | |
-|---|---|
-| **Windows** (`windows/`) | A Go and Wails app: Claude Control in a window of its own, your usage in the notification area, detachable views, Wake. Build with `windows/tools/build` (runs on Linux or Windows); see [`windows/README.md`](windows/README.md). |
-| **Android** (`android-auto/`) | A Kotlin app: the board on your phone, widgets, alerts, Android Auto, an optional built-in Tailscale, Wake. Build with `./gradlew assembleDebug`; see [`android-auto/README.md`](android-auto/README.md). |
-
-Both apps ask for your board's address the first time (or open a `cccc://setup?board=https://your-board` link) and check
-a release feed for newer builds; the feed is a build-time setting.
+To keep it running as a service, set it up for your machine and reach it from other devices, see
+[docs/INSTALL.md](docs/INSTALL.md). Read [SECURITY.md](SECURITY.md) before you expose it: the board can type into
+your sessions.
 
 ## Make it yours
 
@@ -76,19 +59,22 @@ moving to a new version is one line. [docs/OVERLAY.md](docs/OVERLAY.md) explains
 overlay as the worked example, and how to send improvements to the core by pull request while your overlay stays
 private.
 
-## Checks
+## Documentation
 
-```sh
-tools/check                  # the fast gate, about 20 s: syntax of every file, invariants, the quick board suites
-tools/selftest-board         # every board suite including the browser ones (about 10 minutes; needs Node 20+, playwright-core)
-windows/tools/test           # the Windows app: vet, test, cross-compile
-cd android-auto && ./gradlew test
-```
+| Page | What it answers |
+|---|---|
+| [Tour](docs/TOUR.md) | What does each screen look like? |
+| [Install](docs/INSTALL.md) | How do I install it, keep it running, configure it, reach it from other devices and check my copy? |
+| [The apps](docs/APPS.md) | What do the Windows and Android apps do, and how do I build them? |
+| [Overlay guide](docs/OVERLAY.md) | How do I keep my own settings private and still send changes to the core? |
+| [What the board reads](docs/template-inputs.md) | Which files, tools and settings does it need, and what shows when one is missing? |
+| [Surfaces and fences](docs/board.md) | What is on each surface, and how are sign-in and the controls protected? |
+| [Ask](docs/ask.md) | How does the Ask Claude Control bar answer and relay requests? |
+| [Telegram](docs/telegram.md) | How does the Telegram bot take files and messages? |
+| [Android Auto test rig](docs/dhu.md) | How do I test the car screens with the Desktop Head Unit? |
+| [Changelog](CHANGELOG.md) | What changed in each version? |
 
-## Security
-
-The board can type into your Claude sessions, so it is fenced: loopback only, owner identity from Tailscale, device
-tokens and a second step for sensitive actions (`docs/board.md`). Read [SECURITY.md](SECURITY.md) before exposing it.
+Design notes for single features are in [`docs/specs/`](docs/specs) and [`docs/plans/`](docs/plans).
 
 ## Contributing
 

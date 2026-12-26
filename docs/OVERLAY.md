@@ -9,7 +9,7 @@ id and update feed, small commands of your own) lives in a second, private repos
 
 The core is a Python web server (the board) that reads what Claude Code and `tmux` already write on your machine and
 shows it on one page, plus the Windows and Android apps that show that page natively. The
-[README](../README.md#what-it-is) describes it. What matters here is where the core reads something from **outside
+[README](../README.md#what-it-does) describes it. What matters here is where the core reads something from **outside
 itself**, because those are the only places an overlay needs to touch:
 
 | The core reads | From | Default when absent |
