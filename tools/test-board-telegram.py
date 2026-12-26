@@ -324,6 +324,34 @@ try:
     p.stopped = lambda: True
     p.wait(300)
     check("11 (review) a stop request ends a back-off wait at once, not after up to 300 s", SLEEPS == [], str(SLEEPS))
+    # a stop signal during the long poll: a handler that only sets a flag is resumed by Python and waits the poll out
+    import signal
+    p, flag, seen = poller(), [], []
+    p.write_offset(7)
+
+    def slow_poll(method, params=None, timeout=30):
+        seen.append(method)
+        if method == "getUpdates":
+            os.kill(os.getpid(), signal.SIGUSR1)
+            time.sleep(5)
+        return []
+    p.call = slow_poll
+    old = signal.signal(signal.SIGUSR1, lambda *_: (flag.append(1), p.interrupt()))
+    t0 = time.time()
+    try:
+        p.run(stop=lambda: bool(flag))
+    finally:
+        signal.signal(signal.SIGUSR1, old)
+    took = time.time() - t0
+    check("11b a stop signal ends an idle long poll at once and leaves the offset alone",
+          took < 2 and seen.count("getUpdates") == 1 and p.read_offset() == 7 and not p.idle, f"{took:.1f}s {seen} {p.read_offset()}")
+    p = poller()
+    try:
+        p.interrupt()
+        quiet = True
+    except BaseException:  # noqa: BLE001
+        quiet = False
+    check("11c outside the long poll a stop never cuts in (an update being handled is finished)", quiet)
 
     # ---- offsets
     reset()

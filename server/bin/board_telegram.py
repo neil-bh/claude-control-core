@@ -73,6 +73,10 @@ def _atomic(path, text):
     os.replace(tmp, path)
 
 
+class Stopped(BaseException):
+    """Raised by Poller.interrupt() to leave an idle long poll. Not an Exception, so no handler in between swallows it."""
+
+
 class Poller:
     def __init__(self, token, chat_id, spool=None, base_url="", sleep=time.sleep, log=None, spool_timeout=20.0):
         self.token, self.chat_id = token, int(chat_id)
@@ -166,6 +170,14 @@ class Poller:
         self.beat()
 
     stopped = staticmethod(lambda: False)   # run() points this at its stop(), so SIGTERM ends a back-off wait at once
+    idle = False                            # True only while the long poll is waiting: the one place a stop may cut in
+
+    def interrupt(self):
+        """For the signal handler, after it has set its stop flag. A handler that only sets a flag does not end the long
+        poll (Python resumes the read), so a stop took up to POLL_TIMEOUT seconds. Raising here ends it at once: nothing
+        was taken from the queue, so nothing is lost. An update being handled is never cut short: run() sees the flag."""
+        if self.idle:
+            raise Stopped()
 
     def wait(self, secs):
         end = time.time() + secs
@@ -380,7 +392,11 @@ class Poller:
         if off is not None:
             params["offset"] = off
         try:
-            updates = self.call("getUpdates", params, timeout=POLL_TIMEOUT + 8)
+            self.idle = True
+            try:
+                updates = self.call("getUpdates", params, timeout=POLL_TIMEOUT + 8)
+            finally:
+                self.idle = False
         except ApiError as e:
             self.fail += 1
             if e.code == 409:
@@ -421,9 +437,12 @@ class Poller:
     def run(self, skip_backlog=False, once=False, stop=lambda: False):
         self.start(skip_backlog)
         self.stopped = stop
-        while not stop():
-            delay = self.cycle()
-            if once:
-                return
-            if delay:
-                self.wait(delay)
+        try:
+            while not stop():
+                delay = self.cycle()
+                if once:
+                    return
+                if delay:
+                    self.wait(delay)
+        except Stopped:
+            pass

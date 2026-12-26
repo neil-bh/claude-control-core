@@ -30,8 +30,12 @@ def main():
     board_store.AUTO_INBOX = True   # a file the owner sends from Telegram lands in ~/Inbox as an upload does (0.70.0)
     p = board_telegram.Poller(tok, chat, base_url=a.base_url)
     done = []
+    def stop(*_):
+        done.append(1)
+        p.interrupt()   # ends an idle long poll now, not after its 50 s timeout
+
     for s in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(s, lambda *_: done.append(1))
+        signal.signal(s, stop)
     p.log("started" + (" (--skip-backlog)" if a.skip_backlog else ""))
     p.run(skip_backlog=a.skip_backlog, once=a.once, stop=lambda: bool(done))
     return 0
