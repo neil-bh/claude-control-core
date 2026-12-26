@@ -19,7 +19,9 @@ Claude Control is a small web server that watches the Claude Code sessions runni
 and shows them on one page you can open from your laptop or phone. It is for people who run several sessions at
 once and want to know which one needs them.
 
-<p align="center"><img src="docs/images/screenshots/overview.png" alt="The Claude Control Overview in demo mode, dark style: counts of sessions needing input, working and idle, usage rings, an Orbits view of seven made-up sessions, a six-hour timeline, the session list and a live feed" width="880"></p>
+<p align="center"><img src="docs/images/screenshots/overview-windows.png" alt="Claude Control for Windows, dark style: a banner with one session's question and an Answer button, counts of sessions needing input, working and idle, usage rings, the Tower view of eight sessions as robots in a building, and the session list" width="880"></p>
+
+<p align="center">The real Windows app, with names changed.</p>
 
 ## What it does
 
