@@ -73,7 +73,8 @@ Your own settings, your address and certificate, your app id and update feed, an
 belong in a second, private repository that sits on top of it: an **overlay**. The overlay pins one core commit,
 installs it to a folder of its own and applies your differences, so you never fork the core or edit its files, and
 moving to a new version is one line. [docs/OVERLAY.md](docs/OVERLAY.md) explains how, with the maintainer's own
-overlay as the worked example.
+overlay as the worked example, and how to send improvements to the core by pull request while your overlay stays
+private.
 
 ## Checks
 
