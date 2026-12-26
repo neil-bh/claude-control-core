@@ -1,0 +1,11 @@
+# LF everywhere: a CRLF shebang breaks the scripts
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.webp binary
+*.jar binary
+*.aar binary
+# Scripts keep LF line endings in every checkout
+tools/* text eol=lf
+server/bin/* text eol=lf
+*.bat text eol=crlf

@@ -1,13 +1,17 @@
 <div align="center">
 
-# Claude Control
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.svg">
+  <img src="docs/images/banner-light.svg" alt="Claude Control: its icon beside the words Every Claude Code session on one page, and a list of four sessions, two working, one that needs you and one idle" width="880">
+</picture>
 
 **One page for every [Claude Code](https://claude.com/claude-code) session on a machine, and apps to take it with you.**
 
 Which sessions are working, which need an answer, what changed, with a web terminal, file hand-off and usage figures.
 
 [What it is](#what-it-is) &nbsp;|&nbsp; [Quick start](#quick-start) &nbsp;|&nbsp; [The apps](#the-apps) &nbsp;|&nbsp;
-[Security](#security) &nbsp;|&nbsp; [Contributing](#contributing)
+[Make it yours](#make-it-yours) &nbsp;|&nbsp; [Contributing](#contributing) &nbsp;|&nbsp;
+[Sponsor](https://github.com/sponsors/neil-bh)
 
 <img src="docs/images/overview-desktop.png" alt="The Claude Control Overview in demo mode: counts of sessions needing input, working and idle, usage rings, an Orbits view of every session, a six-hour timeline and a live feed" width="880">
 
@@ -62,6 +66,15 @@ Reach it from other devices only through an authenticated tunnel, for example
 Both apps ask for your board's address the first time (or open a `cccc://setup?board=https://your-board` link) and check
 a release feed for newer builds; the feed is a build-time setting.
 
+## Make it yours
+
+This repository is the **core**: the whole product, with nothing in it that belongs to one person or one machine.
+Your own settings, your address and certificate, your app id and update feed, and any small commands of your own
+belong in a second, private repository that sits on top of it: an **overlay**. The overlay pins one core commit,
+installs it to a folder of its own and applies your differences, so you never fork the core or edit its files, and
+moving to a new version is one line. [docs/OVERLAY.md](docs/OVERLAY.md) explains how, with the maintainer's own
+overlay as the worked example.
+
 ## Checks
 
 ```sh
@@ -79,8 +92,20 @@ tokens and a second step for sensitive actions (`docs/board.md`). Read [SECURITY
 ## Contributing
 
 Patches that make it work on other setups are welcome: configuration instead of hard-coded names, graceful behaviour
-when an optional tool is missing, tests. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SUPPORT.md](SUPPORT.md).
+when an optional tool is missing, tests. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SUPPORT.md](SUPPORT.md); please follow the
+[Code of Conduct](CODE_OF_CONDUCT.md). Questions go to Discussions, security reports to [SECURITY.md](SECURITY.md).
+
+## Support the project
+
+Claude Control is free and open source. If it saves you time, you can
+[sponsor the project](https://github.com/sponsors/neil-bh) with the **Sponsor** button at the top of the page.
+Sponsoring is optional and changes nothing about what you can use. A star, a bug report or a kind word in Discussions
+helps as well.
 
 ## Licence
 
 MIT, see [LICENSE](LICENSE). Third-party components: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+&copy; One Development and Claude Control contributors. Claude Control is an independent project: it is not
+affiliated with, endorsed by or sponsored by Anthropic, Tailscale, Telegram, Google or Microsoft. Those names, and
+"Claude" and "Claude Code", are used only to describe what it works with, and belong to their owners.
