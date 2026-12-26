@@ -80,8 +80,8 @@ Control address..." (a Change or Cancel box, Cancel by default), then the app re
 
 ## The tray
 
-Two number icons: the 5-hour and the weekly usage (blue and violet under 70%, amber from 70%, red from 90%, grey when
-the reading is old or the server is out of reach; a dot when a session waits on you). Left-click raises the window;
+Two number icons: the 5-hour and the weekly usage (green up to 50%, blending to amber at 70% and to red at 90%, grey when
+the reading is old; an orange dot when a session waits on you, a hollow ring when the server is out of reach). Left-click raises the window;
 right-click opens the menu:
 
 - Open Claude Control, Usage details, Files, a row for each session waiting on you, and Wake (shown only when the
