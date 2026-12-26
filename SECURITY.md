@@ -16,7 +16,7 @@ shell. Run it on loopback and reach it only through an authenticated tunnel (Tai
   (same-origin and an `X-Board` header are required for writes); a compromised session must not be able to read other
   sessions' secrets.
 
-## Reporting
+## Reporting a vulnerability
 Report a vulnerability privately through GitHub's "Report a vulnerability" (Security tab) rather than a public issue.
 There is no bug bounty and no support promise; fixes are made as time allows.
 
