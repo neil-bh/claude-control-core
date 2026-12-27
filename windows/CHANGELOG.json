@@ -2,6 +2,14 @@
   "app": "windows",
   "entries": [
     {
+      "version": "1.7.14",
+      "date": "2026-12-27",
+      "title": "Maintenance update",
+      "notes": [
+        "The parts the app is built from are brought up to date (the window toolkit, Wails, moves to 3.2.0). Nothing looks or works differently."
+      ]
+    },
+    {
       "version": "1.7.13",
       "date": "2026-12-25",
       "title": "A shorter tray menu",
