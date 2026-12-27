@@ -199,8 +199,17 @@ try:
     check("avatar is private, never a public cache", "private" in r[2]["cache-control"])
     r = req("POST", "/api/auth/profile/picture", LOC, b"GIF89a" + b"\x00" * 50, "image/png")
     check("a gif sent as image/png is refused 400 bad_type", r[0] == 400 and js(r)["error"] == "bad_type")
-    r = req("POST", "/api/auth/profile/picture", LOC, b"\x00" * (A.PIC_MAX + 10), "image/png")
-    check("an oversize body is refused 413 before it is read", r[0] == 413, str(r[0]))
+    # Only the headers are sent: the board must answer from Content-Length alone. Sending the megabyte as well raced the
+    # board closing the connection (it never reads the body), and now and then ended in BrokenPipeError on a slow machine.
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=120)
+    c.putrequest("POST", "/api/auth/profile/picture")
+    for k, v in {**LOC, "Content-Type": "image/png", "Content-Length": str(A.PIC_MAX + 10)}.items():
+        c.putheader(k, v)
+    c.endheaders()
+    r = c.getresponse()
+    r.read()
+    c.close()
+    check("an oversize body is refused 413 before it is read", r.status == 413, str(r.status))
     check("the old picture survives a refused upload", req("GET", "/api/avatar", OWN)[2]["content-type"] == "image/png")
     r = req("POST", "/api/auth/profile/picture/remove", LOC, {})
     check("remove picture: 200, back to initials", r[0] == 200 and not js(r)["profile"]["picture"] and b">NB<" in req("GET", "/api/avatar", OWN)[1])
