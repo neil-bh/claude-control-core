@@ -7,7 +7,7 @@ on a free port, the demo data: never the real tmux server or a real project). Pr
   - the write routes are explicit and sensitive; an owner with no device is refused, a stranger is refused, a local token works;
   - "reset all" puts every session back on its tmux name;
   - a rename never touches tmux, a folder, or another file: nothing outside the names file changes;
-  - the audit reads overlay's LABELS table without importing or changing it."""
+  - the audit reads claude-session's LABELS table without importing or changing it."""
 import http.client
 import json
 import re
@@ -74,12 +74,16 @@ for r in ("/api/control/session-name", "/api/control/session-names/reset"):
 check("/api/control/session-names (the list) is explicit, class owner", A.explicit("/api/control/session-names") and A.classify("POST", "/api/control/session-names") == "owner")
 
 # ------------------------------------------------------------------ 3. the audit reads LABELS, never edits it
-fake = os.path.join(HOME, "projects", "overlay", "reconnect")
+fake = os.path.join(HOME, "bin")
 os.makedirs(fake)
+os.environ["BOARD_CLAUDE_SESSION"] = os.path.join(fake, "claude-session")
 src = 'LABELS = {\n    "homelab": "HomeLab",\n    "my-app":      "My App (Sam)",\n}\n'
 open(os.path.join(fake, "claude-session"), "w").write(src)
 check("LABELS is parsed from text", N._labels() == {"homelab": "HomeLab", "my-app": "My App (Sam)"}, str(N._labels()))
 check("and the file is untouched", open(os.path.join(fake, "claude-session")).read() == src)
+os.environ["BOARD_CLAUDE_SESSION"] = os.path.join(fake, "none-here")
+check("no such script: no labels, not an error", N._labels() == {})
+os.environ["BOARD_CLAUDE_SESSION"] = os.path.join(fake, "claude-session")
 
 # ------------------------------------------------------------------ 4. over HTTP, on the demo data
 s_ = socket.socket()

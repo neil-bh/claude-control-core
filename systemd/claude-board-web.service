@@ -5,6 +5,10 @@ After=network-online.target
 [Service]
 ExecStart=%h/projects/claude-control/server/bin/board --serve 127.0.0.1:8787
 Restart=on-failure
+# Only the board's own process is stopped on a restart. The board opens sessions (claude-session ensure), and when
+# no tmux server is running that starts one as its child, inside this unit's group: with the default kill mode the
+# next restart of this unit then ended every tmux session on the machine.
+KillMode=process
 RestartSec=15
 
 [Install]
