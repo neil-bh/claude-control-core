@@ -2,6 +2,14 @@
  "app": "companion",
  "entries": [
   {
+   "version": "1.14.5",
+   "date": "2026-12-27",
+   "title": "Maintenance update",
+   "notes": [
+    "The parts the app is built from are brought up to date. Nothing looks or works differently: if you notice a change on the phone or in the car, that is a fault worth reporting."
+   ]
+  },
+  {
    "version": "1.14.4",
    "date": "2026-12-25",
    "title": "Wake your server",
