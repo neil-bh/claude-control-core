@@ -9,7 +9,7 @@ when it is asleep. One exe, Go + [Wails v3](https://v3.wails.io) (WebView2), no 
 
 - To run: Windows 10 or 11, 64-bit, with the WebView2 runtime (part of Windows 11 and current Windows 10).
 - To build or test: Go (the version in `go.mod`; built and tested here with Go 1.27) and, for `tools/build` only,
-  `wails3` v3.1.0 (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`). Linux, macOS or Windows (Git
+  `wails3` v3.2.0, the version `go.mod` names (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`). Linux, macOS or Windows (Git
   Bash/WSL) all work: the exe is cross-compiled with `CGO_ENABLED=0`.
 
 ## Build and test

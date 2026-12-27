@@ -7,13 +7,13 @@ module sources.
 
 | Module | Version | Licence |
 |---|---|---|
-| github.com/wailsapp/wails/v3 | v3.1.0 | MIT (c) Lea Anthony |
+| github.com/wailsapp/wails/v3 | v3.2.0 | MIT (c) Lea Anthony |
 | git.sr.ht/~jackmordaunt/go-toast/v2 | v2.0.3 | Unlicense or MIT (dual) |
 | github.com/coder/websocket | v1.8.14 | ISC (c) Coder |
-| github.com/ebitengine/purego | v0.11.1 | Apache-2.0 |
+| github.com/ebitengine/purego | v0.11.3 | Apache-2.0 |
 | github.com/go-ole/go-ole | v1.3.0 | MIT (c) Yasuhiro Matsumoto |
 | github.com/godbus/dbus/v5 | v5.2.2 | BSD-2-Clause (c) Georg Reinke, Google |
-| golang.org/x/sys | v0.48.0 | BSD-3-Clause (c) The Go Authors |
+| golang.org/x/sys | v0.51.0 | BSD-3-Clause (c) The Go Authors |
 | golang.org/x/term | v0.46.0 | BSD-3-Clause (c) The Go Authors |
 | Go standard library | go1.27 | BSD-3-Clause (c) The Go Authors |
 
