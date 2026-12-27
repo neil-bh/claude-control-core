@@ -16,11 +16,12 @@ audit; class sensitive in board_auth.ROUTES):
   POST /api/control/session-names        {}                      -> {ok, names: {id: {name, at}}, max}
   POST /api/control/session-name         {session, name}          -> {ok, session, name: {name, at} | null}   (empty = back to the tmux name)
   POST /api/control/session-names/reset  {}                      -> {ok, cleared: n}                          (every rename removed)
-`python3 board_names.py --audit` prints the audit table of docs/session-names.md (read-only: tmux, ~/.claude/sessions, overlay's LABELS).
+`python3 board_names.py --audit` prints the audit table of docs/session-names.md (read-only: tmux, ~/.claude/sessions, claude-session's LABELS).
 """
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -152,9 +153,10 @@ def _run(*a):
 
 
 def _labels():
-    """overlay's claude-session LABELS table, parsed from its text (we never import or edit it)."""
+    """claude-session's LABELS table, if that script has one, parsed from its text (we never import or edit it).
+    The script is BOARD_CLAUDE_SESSION, else the claude-session on PATH; none, or one with no table, is no labels."""
     try:
-        with open(os.path.expanduser("~/projects/overlay/reconnect/claude-session"), encoding="utf-8") as f:
+        with open(os.environ.get("BOARD_CLAUDE_SESSION") or shutil.which("claude-session") or "", encoding="utf-8") as f:
             txt = f.read()
     except OSError:
         return {}
@@ -221,7 +223,7 @@ def audit_text():
         if r["viewer"]:
             src = "term-attach (copies the session's window name)"
         elif r["label"]:
-            src = "LABELS table in overlay's claude-session (window name and Claude -n)"
+            src = "LABELS table in claude-session (window name and Claude -n)"
         elif r["claude"]:
             src = "Claude -n at launch (nameSource=%s)" % (r["src"] or "?")
         else:
