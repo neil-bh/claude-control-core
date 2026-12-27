@@ -175,7 +175,7 @@ r = bc.changelog("rbv")
 check("RBV, nothing at all: 'No changelog published yet', no release notes", r["problem"] == "No changelog published yet." and r["release_notes"] is None, r)
 # the live files of their own projects, COPIED in (their shape is the contract); synthetic stand-ins where absent
 LIVE = {"tunnel": os.path.expanduser("~/.local/share/tunnel-control/release/changelog.json"),
-        "rbv": os.path.expanduser("~/projects/overlay/client/build/release/changelog.json")}
+        "rbv": os.path.expanduser("~/projects/remote-browser-core/client/build/release/changelog.json")}
 for app, d in (("tunnel", tdir), ("rbv", rdir)):
     if os.path.exists(LIVE[app]):
         shutil.copy(LIVE[app], os.path.join(d, "changelog.json"))
@@ -190,6 +190,9 @@ for app, d in (("tunnel", tdir), ("rbv", rdir)):
           and len(x["entries"]) == len(raw["entries"]) and x["release_notes"] is None, (len(x["entries"]), x["problem"]))
     check(f"{app}: newest first, plain text", [bc.vkey(e["version"]) for e in x["entries"]] == sorted((bc.vkey(e["version"]) for e in x["entries"]), reverse=True)
           and all(clean_text(e) for e in x["entries"]))
+# the server-only mark is checked on a stand-in of its own: a live file need not hold such an entry
+json.dump({"app": "rbv", "entries": [{"version": "1.1.0", "date": "2026-11-16", "title": "Server side (server only)", "notes": ["x"]},
+                                     {"version": "1.2.0", "date": "2026-11-18", "title": "Newer", "notes": ["y"]}]}, open(os.path.join(rdir, "changelog.json"), "w"))
 srv = [e for e in bc.changelog("rbv")["entries"] if e.get("server_only")]
 check("rbv: an entry for a server-only change is marked and its title has no '(server only)'", srv and not any("server only" in e["title"].lower() for e in srv), srv)
 
