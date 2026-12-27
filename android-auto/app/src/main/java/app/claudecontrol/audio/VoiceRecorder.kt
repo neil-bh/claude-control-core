@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import android.annotation.SuppressLint
 import kotlin.coroutines.coroutineContext
 
 /** A short recording: 16 kHz mono 16-bit PCM, plus whether any speech was heard. */
@@ -32,6 +33,7 @@ interface VoiceRecorder {
  * as the library's documentation asks.
  */
 @RequiresCarApi(5)
+@SuppressLint("MissingPermission") // record() checks RECORD_AUDIO before it calls open, and passes a SecurityException on
 class CarVoiceRecorder(
     private val carContext: CarContext,
     private val open: (CarContext) -> MicSource = { RealCarMic(CarAudioRecord.create(it)) },

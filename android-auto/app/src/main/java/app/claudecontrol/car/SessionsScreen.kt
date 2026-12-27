@@ -2,7 +2,9 @@ package app.claudecontrol.car
 
 import android.text.SpannableString
 import android.text.Spanned
+import androidx.annotation.OptIn
 import androidx.car.app.CarContext
+import androidx.car.app.annotations.ExperimentalCarApi
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
@@ -157,6 +159,7 @@ class SessionsScreen(carContext: CarContext, private val deps: CarDeps) : Screen
     }
 
     /** The home grid: a tile per session, Needs you first: the avatar (state ring), its name, one line (what it needs / its clock). */
+    @OptIn(markerClass = [ExperimentalCarApi::class]) // the tile's red dot (Badge) is an experimental car API
     private fun gridFor(all: List<BoardSession>, now: Double, error: String?): Template {
         val items = ItemList.Builder().setNoItemsMessage(CarLines.emptyMessage(CarLines.TAB_ALL))
         val plan = gridPlan(all, error)
