@@ -11,7 +11,7 @@ Which sessions are working, which need an answer, what changed, with a web termi
 
 [What it does](#what-it-does) &nbsp;|&nbsp; [Quick start](#quick-start) &nbsp;|&nbsp; [Docs](#documentation) &nbsp;|&nbsp;
 [Make it yours](#make-it-yours) &nbsp;|&nbsp; [Contributing](#contributing) &nbsp;|&nbsp;
-[Sponsor](https://github.com/sponsors/neil-bh)
+[Sponsor](https://buymeacoffee.com/one.development)
 
 </div>
 
@@ -87,7 +87,8 @@ when an optional tool is missing, tests. See [CONTRIBUTING.md](CONTRIBUTING.md) 
 ## Support the project
 
 Claude Control is free and open source. If it saves you time, you can
-[sponsor the project](https://github.com/sponsors/neil-bh) with the **Sponsor** button at the top of the page.
+[buy me a coffee](https://buymeacoffee.com/one.development), which is the preferred way,
+or [sponsor on GitHub](https://github.com/sponsors/neil-bh).
 Sponsoring is optional and changes nothing about what you can use. A star, a bug report or a kind word in Discussions
 helps as well.
 
