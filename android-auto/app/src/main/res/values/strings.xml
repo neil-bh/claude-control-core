@@ -147,7 +147,7 @@
     <string name="sample_reset_fh" translatable="false">resets 20:55</string>
     <string name="sample_reset_sd" translatable="false">resets Sun 09:00</string>
     <string name="sample_pace_fh" translatable="false">limit ≈ 20:10</string>
-    <string name="sample_pace_sd" translatable="false">≈ 71% at reset</string>
+    <string name="sample_pace_sd" translatable="false" formatted="false">≈ 71% at reset</string>
     <string name="sample_waiting" translatable="false">2 waiting: my-app, claude-control</string>
     <string name="sample_busiest" translatable="false">Fullest context: claude-control 412k of 1M</string>
     <string name="sample_status" translatable="false">Updated 14:02</string>

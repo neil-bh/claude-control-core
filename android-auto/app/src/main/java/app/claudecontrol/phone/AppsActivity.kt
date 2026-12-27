@@ -115,7 +115,7 @@ class AppsActivity : ComponentActivity() {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // decorative: the name beside it says it
         }, LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)).apply { marginEnd = Ui.dp(this@AppsActivity, 12) })
         head.addView(Ui.body(this, a.name, 17f).apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        if (!here) head.addView(Ui.body(this, getString(R.string.apps_na, platformName), 12f, muted = true).apply {
+        if (!here) head.addView(Ui.body(this, getString(R.string.apps_na), 12f, muted = true).apply {
             background = Ui.rounded(this@AppsActivity, Ui.colour(this@AppsActivity, R.color.cc_stroke), 8)
             setPadding(Ui.dp(this@AppsActivity, 8), Ui.dp(this@AppsActivity, 2), Ui.dp(this@AppsActivity, 8), Ui.dp(this@AppsActivity, 2))
         })
