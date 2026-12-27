@@ -28,7 +28,7 @@ or none, like the Companion's APK). Fixed routes, no path parameters, and only t
 only if its bytes still match the release's SHA-256 (and size, where recorded):
 
   GET /api/control/apps/TunnelControl.exe             ~/.local/share/tunnel-control/release/   (BOARD_TUNNEL_RELEASE)
-  GET /api/control/apps/RBVControl.exe                remote-browser/client/build/release/     (BOARD_RBV_RELEASE)
+  GET /api/control/apps/RBVControl.exe                remote-browser-core/client/build/release/  (BOARD_RBV_RELEASE)
 
 The PowerShell tray is not offered for install any more (the owner, 18 Nov: a native "Claude Control for Windows" app with the
 tray built in replaces it); a tray still running is noted by its User-Agent as before, for its row's "older tray" line.
@@ -83,8 +83,10 @@ def tunnel_release():
 
 
 def rbv_release():
-    """RBV Control (remote-browser/client): build-windows.sh publishes it here; `rbv client info` reads the same."""
-    return os.environ.get("BOARD_RBV_RELEASE") or os.path.expanduser("~/projects/overlay/client/build/release/RBVControl.json")
+    """RBV Control (remote-browser-core/client): its scripts/build-windows.sh writes this, and `rbv client info` reads
+    the same. The default is that project's own default folder in a checkout at ~/projects/remote-browser-core; a
+    build delivered anywhere else (its RBV_CLIENT_RELEASE) is named here with BOARD_RBV_RELEASE."""
+    return os.environ.get("BOARD_RBV_RELEASE") or os.path.expanduser("~/projects/remote-browser-core/client/build/release/RBVControl.json")
 
 
 def rbv_port():
