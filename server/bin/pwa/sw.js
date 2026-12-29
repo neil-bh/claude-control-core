@@ -1,7 +1,7 @@
 // Claude Control's service worker: makes the board installable and shows a friendly page when @@HOST@@ is
 // unreachable. It deliberately caches nothing live: the board, its stream (/events), the API and terminals
 // (/term) always come from the network, so an installed app never shows stale state as current.
-const CACHE = 'claude-control-v5';
+const CACHE = 'claude-control-v6';
 const OFFLINE = '/pwa/offline.html';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, '/pwa/icon-192.png'])));

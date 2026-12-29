@@ -1251,7 +1251,9 @@ html.solo .slot[data-term] .ctl-btn.ctl-flow{display:inline-flex}  /* the Termin
     if(m.w!==want){m.w=want;m.r.media.mediaText=want}})}
   var tsAt=0;
   /* With sign-in on the relay ignores keystrokes until a code from the authenticator app was given (15 minutes). Ask for it when a terminal opens or is clicked, at most every 15 seconds. A click INTO a terminal never reaches this page, so the window losing focus to a terminal frame counts as that click. */
-  function termStep(){var A=window.boardAuth;if(!A||!A.status||Date.now()-tsAt<15000)return;tsAt=Date.now();
+  function termStep(){var A=window.boardAuth;if(!A||!A.status||Date.now()-tsAt<15000)return;
+    if(A.closedAt&&Date.now()-A.closedAt()<1500)return;  /* closing the code sheet gives the terminal its focus back: that is no click */
+    tsAt=Date.now();
     A.status(true).then(function(s){if(s&&s.ok&&s.mode==='on'&&s.device&&s.totp&&!s.stepup)A.stepup('Confirm to type in the terminal. Until then it is view only.')})}
   window.addEventListener('blur',function(){setTimeout(function(){var f=document.activeElement;if(f&&f.tagName==='IFRAME'&&/^Terminal:/.test(f.title||''))termStep()},0)});
   function turl(s){return '/term/?arg='+encodeURIComponent(s)}

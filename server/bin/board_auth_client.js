@@ -6,6 +6,7 @@
    - step-up: when any action answers 403 {"error":"stepup_required"} a sheet asks for the 6-digit code from the authenticator app
      (or a recovery code), then the original request is sent once more. Several actions waiting share one sheet. Cancel returns
      the original answer, so the page's own error handling still runs.
+   - idle: when the confirmed time runs out on an open page the same sheet comes up by itself (see "idle-based step-up" below).
    - 401 {"error":"device_required"} or {"error":"device_invalid"} sends the page to /signin?next=<this page> (once; never from /signin itself).
    - app downloads are links, not fetches: with sign-in on and no step-up, the click waits for the sheet first.
    - window.boardAuth: status(), stepup(), approve(), confirm(), sheet(), api(), setupTotp(host,opts), toSignin(), esc(), copy(), ic().
@@ -125,12 +126,12 @@ var BIO_SAY={invalid:'Fingerprints changed, so it was turned off. Use your code,
   failed:'Fingerprint didn’t work. Try again or use your code.',stepup:'Use your code first.',signin:'Sign in this phone first.'};
 
 /* ---------- step-up ---------- */
-var up=null;
-function stepup(why,opts){if(up)return up.p;
+var up=null,shutAt=0;  /* shutAt: when a sheet was last closed without a code */
+function stepup(why,opts){if(up)return up.p;LP.had=false;
   var res,p=new Promise(function(r){res=r}),done=false,recov=false;
-  var pfx=ST&&ST.profile&&ST.profile.display&&ST.profile.display!=='You'?', '+ST.profile.display:'';var S=sheet({title:'Confirm it’s you'+pfx,sub:why||'Enter your authenticator code.',label:'Confirm it’s you',icon:I.shield,me:true,onClose:function(){up=null;if(!done){done=true;res(false)}}});
-  up={p:p,s:S};
-  function finish(ok){if(done)return;done=true;if(ok){if(ST){ST.stepup=true;ST.stepup_secs=ST.stepup_len||900;ST.dl=Date.now()+ST.stepup_secs*1000}}res(ok);S.close()}
+  var pfx=ST&&ST.profile&&ST.profile.display&&ST.profile.display!=='You'?', '+ST.profile.display:'';var S=sheet({title:'Confirm it’s you'+pfx,sub:why||'Enter your authenticator code.',label:'Confirm it’s you',icon:I.shield,me:true,onClose:function(){up=null;if(!done){done=true;shutAt=Date.now();res(false)}}});
+  up={p:p,s:S,idle:!!(opts&&opts.idle),elsewhere:function(){finish(true,true)}};
+  function finish(ok,known){if(done)return;done=true;if(ok&&!known){if(ST){ST.stepup=true;ST.stepup_secs=ST.stepup_len||900;ST.dl=Date.now()+ST.stepup_secs*1000}}res(ok);S.close()}
   function form(){S.body.innerHTML='<form class="au-f" autocomplete="off" novalidate><label class="au-lb" for="au-su"></label>'+
     '<input class="au-in au-code" id="au-su" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-describedby="au-sm">'+
     '<p class="au-msg" id="au-sm" role="status" aria-live="polite"></p><button class="au-btn pri" type="submit">Confirm</button>'+
@@ -165,7 +166,7 @@ function stepup(why,opts){if(up)return up.p;
       BIO.run('confirm').then(function(r){busy=false;b.disabled=false;if(done||!S.isOpen())return;
         if(r==='ok'){status(true).then(function(s){if(s&&s.ok&&s.stepup){msg.textContent='Confirmed';msg.className='au-msg ok';finish(true)}else{msg.textContent=BIO_SAY.failed;msg.className='au-msg err'}})}
         else if(r!=='cancelled'){msg.textContent=BIO_SAY[r]||BIO_SAY.failed;msg.className='au-msg err'}})}
-    b.addEventListener('click',go);go()}
+    b.addEventListener('click',go);if(!(opts&&opts.wait))go()}
   status(false).then(function(s){if(s&&s.ok&&!s.totp&&S.isOpen())none();else if(s&&s.ok&&!s.device&&S.isOpen()){S.close();toSignin()}
     else if(!(opts&&opts.code)&&s&&s.ok&&s.bio&&s.totp&&S.isOpen()&&BIO.has()&&BIO.state()==='ready')addBio()});
   return p}
@@ -250,8 +251,22 @@ function kaMark(){if(ST&&ST.stepup)KA.act=true}
 var mvAt=0;D.addEventListener('pointermove',function(){var t=Date.now();if(t-mvAt>2000){mvAt=t;kaMark()}},{passive:true,capture:true});
 window.addEventListener('blur',function(){setTimeout(function(){var a=D.activeElement;
   if(a&&a.tagName==='IFRAME'&&String(a.title||'').indexOf('Terminal:')===0)kaMark()},0)});
-function kaTick(){if(!ST||!ST.stepup)return;var t=Date.now();
-  if(ST.dl&&t>ST.dl+1000){ST.stepup=false;ST.stepup_secs=0;KA.act=false;return}  /* lapsed: stop until a new code */
+/* When the time runs out, ask at once instead of at the next click. The server is asked first (typing in a terminal, or another tab,
+   may have kept the window open), and only a page in view asks: a hidden one does so when it is next looked at. Closing the sheet
+   leaves the page view only and it does not ask again by itself. A code given in another tab closes this one's sheet. */
+var LP={had:false,busy:false,next:0,seen:0};  /* had: this page was confirmed and has not asked since; seen: when it last came into view */
+function inView(){return D.visibilityState!=='hidden'}
+function lapsed(){var t=Date.now();if(LP.busy||t<LP.next||!inView())return;LP.busy=true;LP.next=t+15000;
+  status(true).then(function(s){LP.busy=false;if(!s||!s.ok)return;  /* not reachable: a later tick tries again */
+    if(up){if(up.idle&&s.stepup)up.elsewhere();return}
+    if(s.stepup||!LP.had||!inView())return;LP.had=false;
+    if(s.mode==='on'&&s.totp)stepup('Your confirmed time ran out. Enter your code to carry on.',{idle:true,wait:Date.now()-LP.seen>30000})})}
+D.addEventListener('visibilitychange',function(){if(inView()){LP.seen=Date.now();LP.next=0;kaTick()}});
+function kaTick(){if(!ST||location.pathname.indexOf('/signin')===0)return;var t=Date.now();
+  if(ST.stepup&&!up)LP.had=true;
+  if(ST.stepup&&ST.dl&&t>ST.dl+1000){ST.stepup=false;ST.stepup_secs=0;KA.act=false;LP.next=0}  /* lapsed: no keep-alives until a new code */
+  if(up?up.idle:LP.had&&!ST.stepup){lapsed();return}
+  if(!ST.stepup)return;
   if(!KA.act||t-KA.last<60000)return;KA.act=false;KA.last=t;
   call('/api/auth/keepalive',{},true).then(function(x){
     if(x.s===200){if(x.j.ok){ST.stepup_secs=x.j.stepup_secs;ST.dl=Date.now()+x.j.stepup_secs*1000}else{ST.stepup=false;ST.stepup_secs=0}}})}
@@ -280,7 +295,7 @@ D.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.targe
     if(s&&s.ok&&s.mode==='on'&&!s.stepup)stepup('Installing an app needs a fresh code.').then(function(ok){if(ok)go()});else go()})},true);
 
 window.boardAuth={status:status,stepup:stepup,approve:approve,confirm:confirmSheet,sheet:sheet,api:call,setupTotp:setupTotp,toSignin:toSignin,esc:esc,copy:copy,ic:ic,I:I,el:el,toast:toast,groups:groups,
-  cached:function(){return ST},keepalive:kaTick,
+  cached:function(){return ST},closedAt:function(){return shutAt},keepalive:kaTick,
   avatarUrl:function(){var p=ST&&ST.profile;return p&&(p.picture||p.name||p.login)?'/api/avatar?v='+encodeURIComponent((p.v||p.initials||'')+'.'+(p.colour||'')):''}};
 window.boardBio={has:BIO.has,state:BIO.state,run:BIO.run,_done:BIO._done};
 /* one quiet status read, so the download guard knows the mode; the Overview's own script reads it again when it needs more */

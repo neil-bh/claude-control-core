@@ -25,7 +25,7 @@ type trayMenu struct {
 	signedItem, signOutItem, signInItem                     *application.MenuItem            // sign-in rows (shown only when it matters)
 	family                                                  [2]*application.MenuItem         // Tunnel Control, RBV Control
 	needRows                                                [needRowsN]*application.MenuItem // sessions waiting on you
-	wakeItem                                                *application.MenuItem            // Wake <name>, shown only while Claude Control cannot be reached
+	wakeItem                                                *application.MenuItem            // Send wake signal, shown only while Claude Control cannot be reached
 	detNone, detCloseAll, detTop                            *application.MenuItem            // the Detached views submenu (detach_windows.go)
 	detRows                                                 [maxDetached][2]*application.MenuItem
 }
@@ -69,7 +69,7 @@ func (c *ccw) buildMenu() *trayMenu {
 		i := i
 		tm.needRows[i] = m.Add("").SetHidden(true).OnClick(func(*application.Context) { c.openNeed(i) })
 	}
-	tm.wakeItem = m.Add("Wake").SetHidden(true).OnClick(func(*application.Context) { go c.wakeServer() })
+	tm.wakeItem = m.Add(wakeLabel).SetHidden(true).OnClick(func(*application.Context) { go c.wakeServer() })
 	m.AddSeparator()
 	c.addDetachedMenu(m, tm)
 	// Everything used rarely lives in one "More" submenu, so the menu itself stays short.

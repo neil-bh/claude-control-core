@@ -2,8 +2,8 @@
 
 A small Windows app for [Claude Control](../README.md): your Claude Control server in a window of its own, plus your
 Claude usage in the notification area as two tray numbers (5-hour and weekly). It shows Windows notifications when a
-session needs you, can pop views out into their own windows (for a second monitor or a TV), and can wake the server
-when it is asleep. One exe, Go + [Wails v3](https://v3.wails.io) (WebView2), no installer needed.
+session needs you, can pop views out into their own windows (for a second monitor or a TV), and can send the server a
+wake signal when it is asleep. One exe, Go + [Wails v3](https://v3.wails.io) (WebView2), no installer needed.
 
 ## Requirements
 
@@ -84,7 +84,7 @@ Two number icons: the 5-hour and the weekly usage (green up to 50%, blending to 
 the reading is old; an orange dot when a session waits on you, a hollow ring when the server is out of reach). Left-click raises the window;
 right-click opens the menu:
 
-- Open Claude Control, Usage details, Files, a row for each session waiting on you, and Wake (shown only when the
+- Open Claude Control, Usage details, Files, a row for each session waiting on you, and Send wake signal (shown only when the
   server cannot be reached).
 - Detached views: bring to front or close each open pop-out, close all, and an Always on top option.
 - More: alert and start-up options, the server address, sign in or out (only when the server's sign-in is on), links to
@@ -102,9 +102,9 @@ hides and the display stays awake). Each view remembers its place, monitor and f
 window keeps the app in the tray while any view is open. Only same-origin `/wall` addresses open this way; any other
 link goes to your browser.
 
-## Wake
+## Send wake signal
 
-When the server cannot be reached the launcher page and tray menu offer Wake: it sends a Wake-on-LAN packet over the
+When the server cannot be reached the launcher page and tray menu offer Send wake signal: it sends a Wake-on-LAN packet over the
 local network, or, when away and set up, through Home Assistant. Connect once at home first so the app learns how.
 
 ## Signing

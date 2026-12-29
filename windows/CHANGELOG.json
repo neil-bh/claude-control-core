@@ -2,6 +2,14 @@
   "app": "windows",
   "entries": [
     {
+      "version": "1.7.15",
+      "date": "2026-12-29",
+      "title": "Send wake signal",
+      "notes": [
+        "The Wake button and tray row now say what they do: Send wake signal. Once it has gone out they say so while Claude Control is given up to 3 minutes to answer."
+      ]
+    },
+    {
       "version": "1.7.14",
       "date": "2026-12-27",
       "title": "Maintenance update",

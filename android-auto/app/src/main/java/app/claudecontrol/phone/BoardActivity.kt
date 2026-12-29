@@ -794,7 +794,7 @@ class BoardActivity : ComponentActivity() {
         tailscale = button(getString(R.string.open_tailscale), false) {
             packageManager.getLaunchIntentForPackage(TAILSCALE)?.let { startActivity(it) }
         }
-        wakeButton = button(getString(R.string.wake_button, getString(R.string.wake_default_name)), false) { wakeTapped() }
+        wakeButton = button(getString(R.string.wake_button), false) { wakeTapped() }
         button(getString(R.string.settings), false) { openFallback() }
         return errorBox
     }
@@ -809,7 +809,6 @@ class BoardActivity : ComponentActivity() {
         wakeWaiting?.cancel(); wakeWaiting = null
         wakeButton.visibility = if (p.offerWake) View.VISIBLE else View.GONE
         wakeButton.isEnabled = true
-        wakeButton.text = getString(R.string.wake_button, wakeStore?.load()?.name ?: getString(R.string.wake_default_name))
         tailscale.visibility = if (p.offerTailscale && packageManager.getLaunchIntentForPackage(TAILSCALE) != null) View.VISIBLE else View.GONE
         loading.end()
         errorBox.visibility = View.VISIBLE

@@ -108,8 +108,8 @@ button{margin-top:16px;font:600 14px inherit;font-family:inherit;padding:8px 18p
 button:hover{border-color:var(--accent)}[hidden]{display:none}small{display:block;margin-top:20px;color:var(--mut);font-size:12px}
 </style></head><body><main><div class="orbit" id="sp"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i></div><h1>Claude Control</h1>
 <p id="s" role="status" aria-live="polite">Connecting to Claude Control at ` + html.EscapeString(host) + `…</p>
-<ul id="h" hidden><li>Is Tailscale connected on this PC?</li><li>Is the server awake? It wakes on its own within a minute.</li><li>Changed the address? Edit <code>board</code> in settings.json.</li></ul>
-<button id="b" hidden>Try now</button> <button id="w" hidden>Wake</button>
+<ul id="h" hidden><li>Is Tailscale connected on this PC?</li><li>Is the server switched on? If it is asleep, send it a wake signal and give it a minute.</li><li>Changed the address? Edit <code>board</code> in settings.json.</li></ul>
+<button id="b" hidden>Try now</button> <button id="w" hidden>Send wake signal</button>
 <small>Claude Control for Windows ` + html.EscapeString(version) + `</small></main><script>
 var tm=null;
 window.ccwStatus=function(t,off,next){var s=document.getElementById('s');clearInterval(tm);s.className=off?'off':'';

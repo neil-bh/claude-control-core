@@ -97,6 +97,7 @@ type ccw struct {
 	wakeStore    *devtoken.Store // the cached wake details, DPAPI-sealed like the device token (wake_windows.go)
 	wakeInfo     wake.Info       // the same, in memory (mu)
 	waking       atomic.Bool     // a Wake tap is being followed
+	wakeSent     atomic.Bool     // ...and its signal has gone out
 	sched        report.Schedule
 }
 

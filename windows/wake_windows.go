@@ -1,6 +1,6 @@
 //go:build windows
 
-// Wake-on-LAN: while Claude Control cannot be reached, the launcher page and the tray offer "Wake <name>". It is only
+// Wake-on-LAN: while Claude Control cannot be reached, the launcher page and the tray offer "Send wake signal". It is only
 // ever a tap: nothing here runs by itself except keeping the cached wake details fresh while connected. The details
 // (network card address, broadcast address, optional relay URL) are cached sealed with DPAPI like the device token,
 // because the relay URL is a secret; they are never logged.
@@ -63,30 +63,25 @@ func (c *ccw) refreshWake() {
 	c.showWakeButton()
 }
 
-// wakeLabel is the words on the Wake button and menu item.
-func (c *ccw) wakeLabel() string {
-	c.mu.Lock()
-	n := c.wakeInfo.Name
-	c.mu.Unlock()
-	if n == "" {
-		return "Wake"
-	}
-	return "Wake " + n
-}
+// wakeLabel is the words on the wake button and menu item.
+const wakeLabel = "Send wake signal"
 
 // showWakeButton shows the button on the launcher page (only while it is the page in the window).
 func (c *ccw) showWakeButton() {
 	if c.boardShown.Load() || c.win == nil {
 		return
 	}
-	c.win.ExecJS("window.ccwWake&&window.ccwWake(" + jsString(c.wakeLabel()) + ",false)")
+	c.win.ExecJS("window.ccwWake&&window.ccwWake(" + jsString(wakeLabel) + ",false)")
 }
 
 // showWakeItem shows or hides the tray row: shown while Claude Control cannot be reached.
 func (c *ccw) showWakeItem(offline bool) {
-	label, busy := c.wakeLabel(), c.waking.Load()
+	label, busy := wakeLabel, c.waking.Load()
 	if busy {
-		label = "Waking…"
+		label = "Sending wake signal…"
+		if c.wakeSent.Load() {
+			label = "Wake signal sent, waiting…"
+		}
 	}
 	c.eachMenu(func(t *trayMenu) {
 		if t.wakeItem != nil {
@@ -102,7 +97,7 @@ func (c *ccw) wakeSay(text string, offline bool) {
 	}
 }
 
-// wakeServer is the Wake tap: send the packet (and the relay when it helps), say "Waking…", then watch for Claude
+// wakeServer is the Wake tap: send the packet (and the relay when it helps), say "Sending wake signal…", then watch for Claude
 // Control to answer, for up to three minutes.
 func (c *ccw) wakeServer() {
 	if !c.waking.CompareAndSwap(false, true) {
@@ -110,25 +105,26 @@ func (c *ccw) wakeServer() {
 	}
 	defer func() {
 		c.waking.Store(false)
+		c.wakeSent.Store(false)
 		c.mu.Lock()
 		off := c.state.Offline
 		c.mu.Unlock()
 		c.showWakeItem(off)
 		if !c.boardShown.Load() && c.win != nil {
-			c.win.ExecJS("window.ccwWake&&window.ccwWake(" + jsString(c.wakeLabel()) + ",false)")
+			c.win.ExecJS("window.ccwWake&&window.ccwWake(" + jsString(wakeLabel) + ",false)")
 		}
 	}()
 	c.mu.Lock()
 	info := c.wakeInfo
 	c.mu.Unlock()
 	if info.Mac == "" {
-		c.wakeSay("Connect once at home first, so this PC learns how to wake Claude Control.", true)
-		c.toast("wake", "Can't wake it yet", "Connect once at home first.", nil)
+		c.wakeSay("Connect once at home first, so this PC learns where to send the wake signal.", true)
+		c.toast("wake", "Can't send a wake signal yet", "Connect once at home first.", nil)
 		return
 	}
-	c.wakeSay("Waking…", false)
+	c.wakeSay("Sending wake signal…", false)
 	if !c.boardShown.Load() && c.win != nil {
-		c.win.ExecJS("window.ccwWake&&window.ccwWake(" + jsString("Waking…") + ",true)")
+		c.win.ExecJS("window.ccwWake&&window.ccwWake(" + jsString("Sending wake signal…") + ",true)")
 	}
 	c.showWakeItem(true)
 
@@ -148,10 +144,16 @@ func (c *ccw) wakeServer() {
 	}
 	if sendErr != nil && !relayed {
 		c.wakeSay("Couldn't send the wake signal from this PC.", true)
-		c.toast("wake", "Couldn't wake it", "This PC could not send the wake signal. Try again on the home network.", nil)
+		c.toast("wake", "Wake signal not sent", "Try again on the home network.", nil)
 		return
 	}
 	log.Printf("wake: sent (lan=%v relay=%v)", onLAN, relayed)
+	c.wakeSent.Store(true)
+	c.wakeSay("Wake signal sent. Waiting for an answer…", false)
+	if !c.boardShown.Load() && c.win != nil {
+		c.win.ExecJS("window.ccwWake&&window.ccwWake(" + jsString("Wake signal sent") + ",true)")
+	}
+	c.showWakeItem(true)
 
 	deadline := time.Now().Add(wakeGiveUp)
 	for time.Now().Before(deadline) {
@@ -160,11 +162,11 @@ func (c *ccw) wakeServer() {
 		_, err := c.client.Usage(ctx)
 		cancel()
 		if err == nil || !board.Unreachable(err) {
-			c.toast("wake", "Claude Control is awake", "It answered after the wake signal.", nil)
+			c.toast("wake", "Claude Control is back", "It answered after the wake signal.", nil)
 			c.kick()
 			return
 		}
 	}
 	c.wakeSay("Claude Control did not answer after 3 minutes. It may be off, or this PC is not on its network. Try again.", true)
-	c.toast("wake", "No answer yet", "Claude Control did not answer within 3 minutes of waking it.", nil)
+	c.toast("wake", "No answer yet", "Claude Control did not answer within 3 minutes of the wake signal.", nil)
 }
