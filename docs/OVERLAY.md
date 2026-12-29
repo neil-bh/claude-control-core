@@ -18,7 +18,7 @@ itself**, because those are the only places an overlay needs to touch:
 | paths and optional tools | `BOARD_*` environment variables on its systemd units | the defaults listed in [template-inputs.md](template-inputs.md) |
 | which checkout the services run from | the `ExecStart` lines of the units in `systemd/` | the checkout `install.sh` was run from |
 | Windows app publisher, time zone and update feed | `FEED_REPO`, `FEED_LATEST_URL`, `FEED_DOWNLOADS`, `PUBLISHER`, `DISPLAY_ZONE` at build time ([windows/README.md](../windows/README.md)) | no update feed |
-| Android app id, update feed and signing | Gradle properties `appId`, `feedUrl`, `keystoreProperties` ([android-auto/README.md](../android-auto/README.md)) | `app.claudecontrol`, no update feed |
+| Android app id, update feed, link host and signing | Gradle properties `appId`, `feedUrl`, `boardHost`, `keystoreProperties` ([android-auto/README.md](../android-auto/README.md)) | `app.claudecontrol`, no update feed |
 | optional helpers (`handoff`, `progress`, `claude-session`, `usage-weekly-warn`) | commands on `PATH` | that part of the page is left out |
 
 These are the core's **extension points**. [template-inputs.md](template-inputs.md) is the full list, and a

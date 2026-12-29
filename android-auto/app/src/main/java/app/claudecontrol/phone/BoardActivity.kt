@@ -75,6 +75,7 @@ import app.claudecontrol.auth.SignInFlow
 import app.claudecontrol.web.BoardOrigin
 import app.claudecontrol.web.LinkRouter
 import app.claudecontrol.web.LoadProblem
+import app.claudecontrol.web.ShareLink
 import app.claudecontrol.wake.Wake
 import app.claudecontrol.wake.WakeInfo
 import app.claudecontrol.wake.WakeStore
@@ -146,8 +147,8 @@ class BoardActivity : ComponentActivity() {
     private val signIn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         signInOpen = false
         when (r.resultCode) {
-            RESULT_OK -> load(prefs.boardUrl)
-            SignInActivity.RESULT_WEB -> { allowWebSignin = true; load(prefs.boardUrl.trimEnd('/') + "/signin") }
+            RESULT_OK -> load(home())
+            SignInActivity.RESULT_WEB -> { allowWebSignin = true; load(prefs.boardUrl.trimEnd('/') + "/signin" + (wanted?.let { "?next=" + Uri.encode(Uri.parse(it).path) } ?: "")) }
         }
     }
 
@@ -181,6 +182,7 @@ class BoardActivity : ComponentActivity() {
      * it; not_owner (the owner check failed, often transiently) shows a calm try-again and keeps it.
      */
     private fun deviceRefused() {
+        refused = true
         if (!DeviceAuth.signedIn()) { openSignIn(); return }
         val url = prefs.boardUrl.trimEnd('/') + "/api/state"
         lifecycleScope.launch {
@@ -270,7 +272,9 @@ class BoardActivity : ComponentActivity() {
         wantSettings = intent?.action == ACTION_SETTINGS
         // a restored page would load before the built-in Tailscale's proxy was in place, so that case starts afresh
         if (savedInstanceState != null && !Tailnet.routes(origin?.host) && web.restoreState(savedInstanceState) != null) return
-        load(startUrl(intent))
+        // coming back after Android ended the app: where it was, not the link that once started it
+        val at = savedInstanceState?.getString(STATE_AT)?.takeIf { origin?.owns(it) == true && !SignInFlow.isSignInPath(it) }
+        if (savedInstanceState != null) load(at ?: prefs.boardUrl) else { wanted = linkIn(intent); load(home()) }
     }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
@@ -295,11 +299,17 @@ class BoardActivity : ComponentActivity() {
         web.setDownloadListener { url, ua, disposition, mime, _ -> download(url, ua, disposition, mime) }
     }
 
-    /** The address to open: one this app was handed for the board (a notification, a widget), else the board's home. */
-    private fun startUrl(i: Intent?): String {
-        val d = i?.dataString
-        return if (d != null && origin?.owns(d) == true) d else prefs.boardUrl
-    }
+    /** An address this app was handed (a notification, a widget, a tapped link) and has not shown yet: kept through sign-in, a
+     *  connection that needs attention, and Retry, until its page is on the screen. */
+    private var wanted: String? = null
+    /** The board just answered 401, so the page that finishes loading is not the one asked for. */
+    private var refused = false
+    /** The page's process died: start again at the board's home, not on the page that did it. */
+    private var crashed = false
+
+    private fun home(): String = wanted ?: prefs.boardUrl
+
+    private fun linkIn(i: Intent?): String? = ShareLink.target(i?.dataString, origin, AppLinks.host)
 
     private fun load(url: String) {
         hideProblem()
@@ -370,10 +380,12 @@ class BoardActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val now = BoardOrigin.of(prefs.boardUrl) // changed in Settings since: a link opens on the new board
+        if (now != origin) { origin = now; wanted = null; web.clearHistory(); if (linkIn(intent) == null) load(prefs.boardUrl) }
         when {
             intent.action == ACTION_SETTINGS -> { wantSettings = true; if (!problemShown && origin?.owns(currentUrl) == true) openSettings() }
             intent.action == ACTION_RELOAD -> reload()
-            intent.dataString != null && origin?.owns(intent.dataString) == true -> load(intent.dataString!!)
+            else -> linkIn(intent)?.let { wanted = it; load(it) }
         }
     }
 
@@ -385,11 +397,12 @@ class BoardActivity : ComponentActivity() {
         val now = BoardOrigin.of(prefs.boardUrl)
         if (now != origin) {
             origin = now
+            wanted = null
             web.clearHistory()
             load(prefs.boardUrl)
         } else if (origin != null && connecting?.isActive != true && (routedByTailnet != Tailnet.routes(origin?.host) ||
                 (routedByTailnet && TailnetWeb.routed != TailnetWeb.key(origin!!.host, Tailnet.proxyAddress()?.first)))) {
-            load(prefs.boardUrl) // switched on or off in Settings, or the node was restarted on a new port
+            load(home()) // switched on or off in Settings, or the node was restarted on a new port
         }
     }
 
@@ -401,6 +414,7 @@ class BoardActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        if (!crashed) (wanted ?: currentUrl)?.let { outState.putString(STATE_AT, it) }
         web.saveState(outState)
     }
 
@@ -423,7 +437,7 @@ class BoardActivity : ComponentActivity() {
     private fun reload() {
         if (webGone) return
         hideProblem()
-        if (web.url.isNullOrEmpty() || web.url == "about:blank") load(prefs.boardUrl) else { loading.begin(host()); connected { web.reload() } }
+        if (wanted != null || web.url.isNullOrEmpty() || web.url == "about:blank") load(home()) else { loading.begin(host()); connected { web.reload() } }
     }
 
     /** Settings is the board's own page (the one Settings area). The native screen is only the fallback when the board cannot be reached. */
@@ -527,10 +541,12 @@ class BoardActivity : ComponentActivity() {
         override fun onPageFinished(view: WebView, url: String?) {
             currentUrl = url
             captureCookie(url)
+            if (refused) refused = false
+            else if (!problemShown && wanted != null && url?.substringBefore('?') == wanted?.substringBefore('?')) wanted = null
             if (origin?.owns(url) == true) {
                 if (!problemShown) fetchWakeInfo()
                 // the page's setters need this key; it is handed to the MAIN frame only, so a foreign or sandboxed frame cannot have it
-                view.evaluateJavascript("window.__ccSettingsKey='$settingsKey'", null)
+                if (!ShareLink.isRawFile(url)) view.evaluateJavascript("window.__ccSettingsKey='$settingsKey'", null)
                 if (wantSettings && !problemShown && !SignInFlow.isSignInPath(url)) { wantSettings = false; view.evaluateJavascript(OPEN_SETTINGS_JS, null) }
             }
             if (!problemShown) {
@@ -569,6 +585,7 @@ class BoardActivity : ComponentActivity() {
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             // the page's process died (memory, a crash): start again rather than take the app down with it
+            crashed = true
             dropWebView()
             recreate()
             return true
@@ -758,6 +775,7 @@ class BoardActivity : ComponentActivity() {
             .setPositiveButton(R.string.link_yes) { _, _ ->
                 prefs.boardUrl = url
                 origin = BoardOrigin.of(prefs.boardUrl)
+                wanted = null
                 web.clearHistory()
                 load(prefs.boardUrl)
             }
@@ -790,7 +808,7 @@ class BoardActivity : ComponentActivity() {
             .also { Ui.style(it, primary); errorBox.addView(it, LinearLayout.LayoutParams(Ui.dp(this, 220), WRAP_CONTENT).apply { topMargin = Ui.dp(this@BoardActivity, 8) }) }
         button(getString(R.string.retry), true) { reload() }
         signInTailscale = button(getString(R.string.tailnet_sign_in), true) { signInUrl?.let { openOutside(Uri.parse(it)) } }
-        builtIn = button(getString(R.string.tailnet_use_built_in), false) { prefs.builtInTailscale = true; hideProblem(); load(prefs.boardUrl) }
+        builtIn = button(getString(R.string.tailnet_use_built_in), false) { prefs.builtInTailscale = true; hideProblem(); load(home()) }
         tailscale = button(getString(R.string.open_tailscale), false) {
             packageManager.getLaunchIntentForPackage(TAILSCALE)?.let { startActivity(it) }
         }
@@ -926,6 +944,7 @@ class BoardActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val STATE_AT = "at"
         const val ACTION_RELOAD = "app.claudecontrol.RELOAD"
         /** open the board on its Settings page. */
         const val ACTION_SETTINGS = "app.claudecontrol.SETTINGS"

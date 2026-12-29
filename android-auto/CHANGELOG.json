@@ -2,6 +2,15 @@
  "app": "companion",
  "entries": [
   {
+   "version": "1.15.0",
+   "date": "2026-12-29",
+   "title": "Shared file links open in the app",
+   "notes": [
+    "Tap a Claude Control link in Telegram, mail or another app and the file opens here, in Files. It uses the app's own connection, so it works with Built-in Tailscale on, when the phone's browser cannot reach the server.",
+    "On Android 12 and later, allow it once: menu, Connection, Open links in this app, then Add link. The same screen says whether it is on."
+   ]
+  },
+  {
    "version": "1.14.6",
    "date": "2026-12-29",
    "title": "Send wake signal, and a Server widget",

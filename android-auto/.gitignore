@@ -17,3 +17,4 @@ app/libs/tailnet.aar
 app/libs/*.jar
 *.apk
 *.aab
+.kotlin/
