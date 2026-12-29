@@ -163,17 +163,17 @@
     <string name="widget_reply">Quick reply</string>
     <string name="widget_feed">Live feed</string>
     <string name="widget_strip">Usage strip</string>
-    <string name="widget_dell">server</string>
+    <string name="widget_server">Server</string>
     <string name="widget_needs_about">How many sessions are waiting for you, with the first three by name. Tap one to open it.</string>
     <string name="widget_sessions_about">Up to five sessions with a dot for needs you, working or idle. Tap one to open it.</string>
     <string name="widget_reply_about">One tap into the session that needs you, or the busiest one, ready for your reply.</string>
     <string name="widget_feed_about">The last three things that happened, in plain words, with the time.</string>
     <string name="widget_strip_about">Both usage rings side by side with their reset times and a countdown.</string>
-    <string name="widget_dell_about">Whether the server is held awake or idle, how many sessions are busy, and whether the phone can reach Claude Control.</string>
+    <string name="widget_server_about">Whether the server is held awake or idle, how many sessions are busy, and whether the phone can reach Claude Control.</string>
     <string name="glance_needs_title">Needs you</string>
     <string name="glance_sessions_title">Sessions</string>
     <string name="glance_feed_title">Latest</string>
-    <string name="glance_dell_title">server</string>
+    <string name="glance_server_title">Server</string>
     <string name="glance_reply_go">Open the session</string>
     <string name="sample_needs_empty" translatable="false">Nobody is waiting on you</string>
     <string name="sample_reply_hint" translatable="false">Needs you · reply to</string>

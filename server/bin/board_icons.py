@@ -39,7 +39,7 @@ G = {
     "check": 'M5 12.5l4.5 4.5L19 7.5',
     "chev": 'M9.5 5.5l6.5 6.5-6.5 6.5',
     "clock": 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 4v5l3 2',
-    "dell": 'M3.5 5h17v11h-17zM8.5 20h7M12 16v4',
+    "server": 'M3.5 5h17v11h-17zM8.5 20h7M12 16v4',
     "dl": 'M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M4.5 19.5h15',
     "doc": 'M6.5 3.5h7.5l4.5 4.5v12.5h-12zM14 3.5V8h4.5M9 12.5h6.5M9 16h6.5',
     "down_bar": 'M12 4v12m0 0l-5-5m5 5l5-5M5 20h14',
@@ -119,7 +119,7 @@ G = {
 
 # which drawings each surface uses: "name", or "name-the-surface-uses:name-here"
 APPBAR = "back grid help more plus search x"
-FILES_PAGE = "all app audio back camera cc check dell dl doc edit file gone grid image link list lock more open page paste pause pin play plus question retry search send spark:burst trash up:upload video x"
+FILES_PAGE = "all app audio back camera cc check server dl doc edit file gone grid image link list lock more open page paste pause pin play plus question retry search send spark:burst trash up:upload video x"
 SECRETS = "check clock down:down_bar eye info lock:lock_solid once trash up:up_bar"
 PALETTE = "bell focus hand home key:help_ring_b keys list:list_rows mic msg next openf orbit:orbit_moon plus power prev reload search send:send_wedge share size:size_wide spk stop term theme time x"
 MENU = "back:back_chevron bell:bell_flat buzz cc:cc_ring chev ext info:info_ring kbd key:help_ring menu orbit set size sound spark:stars theme x:x_small"

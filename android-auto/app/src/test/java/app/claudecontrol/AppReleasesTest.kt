@@ -129,13 +129,13 @@ class AppReleasesTest {
     @Test fun pickPrefersGitHubAndFallsBackOnlyWhenUnavailable() {
         val gh = AppReleases.Offer("0.6.0", null, AppReleases.DOWNLOADS + "t/a.apk", "cd".repeat(32), 10, AppReleases.FROM_GITHUB)
         val board = CompanionInfo(1, "0.58.0", "0.2.0", true, "0.7.0", 7, "ab".repeat(32), apkSize = 99)
-        val base = "https://dell.example.ts.net/"
+        val base = "https://server.example.ts.net/"
         val a = AppReleases.pick(Check.Found(gh), board, base, "0.5.0", 5)
         assertEquals(gh, a.offer)
         val up = AppReleases.pick(Check.Found(gh.copy(version = "0.5.0")), board, base, "0.5.0", 5)
         assertNull("GitHub said up to date: the board is not asked", up.offer)
         val fb = AppReleases.pick(Check.Unavailable("GitHub could not be reached"), board, base, "0.5.0", 5)
-        assertEquals("https://dell.example.ts.net/api/control/companion/apk", fb.offer!!.url)
+        assertEquals("https://server.example.ts.net/api/control/companion/apk", fb.offer!!.url)
         assertEquals(AppReleases.FROM_BOARD, fb.offer!!.from)
         assertEquals(99L, fb.offer!!.size)
         assertNull("a bad GitHub answer never falls back", AppReleases.pick(Check.Bad("x"), board, base, "0.5.0", 5).offer)

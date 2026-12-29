@@ -64,7 +64,7 @@ class GlanceWidgetsTest {
         W("reply", GlanceKind.REPLY, R.layout.widget_reply, 240, 64),
         W("feed", GlanceKind.FEED, R.layout.widget_feed, 320, 120),
         W("strip", GlanceKind.STRIP, R.layout.widget_strip, 320, 64),
-        W("dell", GlanceKind.DELL, R.layout.widget_dell, 160, 160),
+        W("server", GlanceKind.SERVER, R.layout.widget_server, 160, 160),
     )
 
     /** A board answer as the real one is shaped, with the free text a widget must never keep or show. */
@@ -194,8 +194,8 @@ class GlanceWidgetsTest {
         assertFalse(sessions.any { it == "Old" })
         val feed = visibleTexts(draw(GlanceWidgets.build(ctx, p, GlanceKind.FEED, v, g), all[3]))
         assertTrue(feed.toString(), feed.contains("claude-control · finished a turn") && feed.contains("my-app · needs you"))
-        val dell = visibleTexts(draw(GlanceWidgets.build(ctx, p, GlanceKind.DELL, v, g), all[5]))
-        assertTrue(dell.toString(), dell.any { it.startsWith("Held awake until") } && dell.contains("Claude Control reachable"))
+        val server = visibleTexts(draw(GlanceWidgets.build(ctx, p, GlanceKind.SERVER, v, g), all[5]))
+        assertTrue(server.toString(), server.any { it.startsWith("Held awake until") } && server.contains("Claude Control reachable"))
         val reply = visibleTexts(draw(GlanceWidgets.build(ctx, p, GlanceKind.REPLY, v, g), all[2]))
         assertTrue(reply.toString(), reply.contains("my-app") || reply.contains("My App"))
         val strip = visibleTexts(draw(GlanceWidgets.build(ctx, p, GlanceKind.STRIP, v, g), all[4]))

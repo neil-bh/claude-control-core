@@ -35,7 +35,7 @@ class WidgetSizingTest {
     }
 
     @Test fun singleLayoutKindsHaveNoVariants() {
-        for (k in listOf(GlanceKind.REPLY, GlanceKind.STRIP, GlanceKind.DELL)) {
+        for (k in listOf(GlanceKind.REPLY, GlanceKind.STRIP, GlanceKind.SERVER)) {
             assertEquals(0, WidgetSizing.rows(k, 100f))
             assertTrue(WidgetSizing.breakpoints(k).isEmpty())
         }

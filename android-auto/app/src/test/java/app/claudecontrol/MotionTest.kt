@@ -292,7 +292,7 @@ class MotionTest {
         onScreen(loading)
         val bot = kids(loading).filterIsInstance<BotView>().single()
         assertFalse(bot.running)
-        loading.begin("dell.example")
+        loading.begin("server.example")
         pass(100)
         assertTrue(bot.running)
         loading.end()

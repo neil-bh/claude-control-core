@@ -207,13 +207,13 @@
         <receiver
             android:name=".glance.GlanceDell"
             android:exported="false"
-            android:label="@string/widget_dell">
+            android:label="@string/widget_server">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_dell" />
+                android:resource="@xml/widget_server" />
         </receiver>
         <!-- 1.1.0: shares the checked update (cache/updates/) read-only with UnknownAuto's InstallActivity. -->
         <provider

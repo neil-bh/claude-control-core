@@ -291,7 +291,7 @@ def main():
             ids = [i for i in ids if i != "core"]
     base_tmp = os.environ.get("TMPDIR") or ("/tmp/claude-1000" if os.path.isdir("/tmp/claude-1000") else "/tmp")
     # Where the run's throwaway state lives: RAM-backed /dev/shm when it has room (fast, and independent of how full the real
-    # disk is: the store tests refuse to copy when the disk is under its 5 % reserve, which the Dell's disk is often near);
+    # disk is: the store tests refuse to copy when the disk is under its 5 % reserve, which the server's disk is often near);
     # SELFTEST_TMP overrides, SELFTEST_TMP=disk keeps it under TMPDIR.
     run_tmp = os.environ.get("SELFTEST_TMP", "")
     if not run_tmp:

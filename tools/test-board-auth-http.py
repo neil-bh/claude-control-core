@@ -390,7 +390,7 @@ try:
     check("the CLI never prints the token", LOC not in r.stdout + r.stderr)
     r = cli("token-file")
     check("token-file prints the path, not the value", r.stdout.strip() == TOKFILE and LOC not in r.stdout)
-    c, e3, _h = jreq("POST", "/api/auth/enrol", OWN, {"name": "dell-approved"})
+    c, e3, _h = jreq("POST", "/api/auth/enrol", OWN, {"name": "server-approved"})
     secrets_seen += [e3["id"], e3["code"]]
     r = cli("approve", e3["code"])
     check("server-local `auth approve CODE` approves a waiting device", r.returncode == 0, r.stderr)

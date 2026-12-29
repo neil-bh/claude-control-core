@@ -15,7 +15,7 @@ object WidgetSizing {
         GlanceKind.NEEDS -> needs
         GlanceKind.SESSIONS -> sessions
         GlanceKind.FEED -> feed
-        else -> null // reply, strip and dell have one layout: nothing to trim
+        else -> null // reply, strip and server have one layout: nothing to trim
     }
 
     /** The most rows the kind ever shows (today's count); 0 for kinds with a single layout. */

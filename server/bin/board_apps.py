@@ -10,7 +10,7 @@ The menu's Apps rows and pages (board_menu.py) show what this module can honestl
                              (/api/usage for its notification, /api/state, ...): each one is noted here, per device
   Claude Control Tray        the Windows tray script sends `User-Agent: ClaudeControlTray/<ver>` (its /api/usage poll,
                              once a minute): noted the same way
-  Tunnel Control             checks for updates with `ssh <dell> cat .../release.json`: an ssh exec leaves nothing the
+  Tunnel Control             checks for updates with `ssh <server> cat .../release.json`: an ssh exec leaves nothing the
                              board can read (sshd logs no command, the app sends no version), so: "Can't tell from the
                              server", never a guess, until something reports it (POST /api/control/apps/report, below)
   RBV Control                its reverse tunnel listens on @@HOST@@ (localhost:9222) while it is connected: a listener
@@ -41,8 +41,8 @@ installed / outdated instead of "can't tell". The path is checked for shape and 
 (The Companion's APK keeps its own route, /api/control/companion/apk, board_companion.py.)
 
 Since 0.58.0 every app's newest build is offered from app-releases on GitHub (board_releases.py: its latest.json,
-checked, cached 10 minutes); @@HOST@@'s copies above are the fallback and stay downloadable as dell_download. Each
-app's entry says source ('app-releases' | 'dell'), readme (its apps/<id>/README.md on github.com) and github
+checked, cached 10 minutes); @@HOST@@'s copies above are the fallback and stay downloadable as server_download. Each
+app's entry says source ('app-releases' | 'server'), readme (its apps/<id>/README.md on github.com) and github
 ({version, url, date, page} or {problem}). Standard library only.
 """
 import hashlib

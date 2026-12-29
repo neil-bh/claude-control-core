@@ -26,9 +26,9 @@ class SetupLinkTest {
 
     @Test fun caseATrailingSlashAndThePortAreTidied() {
         assertEquals("https://server.example.ts.net/", ok("CCCC://SETUP?board=HTTPS://server.Example.ts.net/").url)
-        assertEquals("https://dell.example.ts.net/", ok("cccc://setup?board=https://dell.example.ts.net:443").url)
-        assertEquals("https://dell.example.ts.net:8443/", ok("cccc://setup?board=https://dell.example.ts.net:8443/").url)
-        assertEquals("https://dell.example.ts.net/", ok("cccc://setup?x=1&board=https://dell.example.ts.net&y=2").url)
+        assertEquals("https://server.example.ts.net/", ok("cccc://setup?board=https://server.example.ts.net:443").url)
+        assertEquals("https://server.example.ts.net:8443/", ok("cccc://setup?board=https://server.example.ts.net:8443/").url)
+        assertEquals("https://server.example.ts.net/", ok("cccc://setup?x=1&board=https://server.example.ts.net&y=2").url)
     }
 
     @Test fun anAddressOffTailscaleIsAllowedButFlagged() {
@@ -59,8 +59,8 @@ class SetupLinkTest {
     }
 
     @Test fun plainHttpIsRefused() {
-        assertTrue(refused("cccc://setup?board=http://dell.example.ts.net").contains("not https"))
-        assertTrue(refused("cccc://setup?board=dell.example.ts.net").contains("not https"))
+        assertTrue(refused("cccc://setup?board=http://server.example.ts.net").contains("not https"))
+        assertTrue(refused("cccc://setup?board=server.example.ts.net").contains("not https"))
         refused("cccc://setup?board=javascript:alert(1)")
         refused("cccc://setup?board=file:///etc/passwd")
         refused("cccc://setup?board=intent://x%23Intent;end")
@@ -81,25 +81,25 @@ class SetupLinkTest {
     }
 
     @Test fun anythingBeyondTheOriginIsRefused() {
-        refused("cccc://setup?board=https://dell.example.ts.net/path")
-        refused("cccc://setup?board=https://dell.example.ts.net/%3Fx")
-        refused("cccc://setup?board=https%3A%2F%2Fdell.example.ts.net%2F%3Fp%3Dreal")
-        refused("cccc://setup?board=https%3A%2F%2Fdell.example.ts.net%23frag")
-        refused("cccc://setup?board=https://dell.example.ts.net:99999")
-        refused("cccc://setup?board=https%3A%2F%2Fdell.example.ts.net%0A.evil.com")
-        refused("cccc://setup?board=https%3A%2F%2Fdell.example.ts.net%20")
+        refused("cccc://setup?board=https://server.example.ts.net/path")
+        refused("cccc://setup?board=https://server.example.ts.net/%3Fx")
+        refused("cccc://setup?board=https%3A%2F%2Fserver.example.ts.net%2F%3Fp%3Dreal")
+        refused("cccc://setup?board=https%3A%2F%2Fserver.example.ts.net%23frag")
+        refused("cccc://setup?board=https://server.example.ts.net:99999")
+        refused("cccc://setup?board=https%3A%2F%2Fserver.example.ts.net%0A.evil.com")
+        refused("cccc://setup?board=https%3A%2F%2Fserver.example.ts.net%20")
     }
 
     @Test fun otherLinksAndBrokenOnesAreRefused() {
         refused(null)
         refused("")
-        refused("https://setup?board=https://dell.example.ts.net")
-        refused("cccc://other?board=https://dell.example.ts.net")
+        refused("https://setup?board=https://server.example.ts.net")
+        refused("cccc://other?board=https://server.example.ts.net")
         refused("cccc://setup")
         refused("cccc://setup?board=")
         refused("cccc://setup?board=https://a.ts.net&board=https://b.ts.net")
         refused("cccc://setup?board=%ZZ")
         refused("cccc://setup?board=https://" + "a".repeat(300) + ".ts.net")
-        refused("cccc:setup?board=https://dell.example.ts.net")
+        refused("cccc:setup?board=https://server.example.ts.net")
     }
 }

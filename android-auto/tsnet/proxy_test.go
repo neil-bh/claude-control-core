@@ -48,11 +48,11 @@ func TestProxy(t *testing.T) {
 	defer p.close()
 
 	for _, bad := range []string{"", "wrong"} {
-		if code, _, _ := connect(t, p, "dell.example:443", bad); code != 407 {
+		if code, _, _ := connect(t, p, "server.example:443", bad); code != 407 {
 			t.Fatalf("password %q: %d, want 407", bad, code)
 		}
 	}
-	for _, bad := range []string{"elsewhere.example:443", "dell.example:22", "127.0.0.1:8787"} {
+	for _, bad := range []string{"elsewhere.example:443", "server.example:22", "127.0.0.1:8787"} {
 		if code, _, _ := connect(t, p, bad, "secret"); code != 403 {
 			t.Fatalf("%s: %d, want 403", bad, code)
 		}
@@ -63,7 +63,7 @@ func TestProxy(t *testing.T) {
 	if code, _, _ := connect(t, p, "other.example:8444", "secret"); code != 502 {
 		t.Fatalf("unreachable: %d, want 502", code)
 	}
-	code, c, r := connect(t, p, "DELL.example:443", "secret")
+	code, c, r := connect(t, p, "SERVER.example:443", "secret")
 	if code != 200 {
 		t.Fatalf("allowed: %d", code)
 	}

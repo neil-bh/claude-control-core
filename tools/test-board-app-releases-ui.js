@@ -62,7 +62,7 @@ process.on('unhandledRejection',e=>{console.log('  FAIL unhandled: '+String(e&&e
     let p=await open(DESK,1400,900);
     const j=await p.evaluate(()=>fetch('/api/control/apps').then(r=>r.json()));
     check('the board asked the stand-in, never GitHub (BOARD_APP_RELEASES_BASE)',hits.some(h=>h==='/apps/tunnel-control/latest.json'),JSON.stringify(hits));
-    check('apps API: Tunnel Control 1.8.0 from app-releases, this computer copy kept',j.tunnel.source==='app-releases'&&j.tunnel.version==='1.8.0'&&j.tunnel.download===DL+'tunnel-control-v1.8.0/TunnelControl-1.8.0.exe'&&j.tunnel.dell_download==='/api/control/apps/TunnelControl.exe',JSON.stringify(j.tunnel));
+    check('apps API: Tunnel Control 1.8.0 from app-releases, this computer copy kept',j.tunnel.source==='app-releases'&&j.tunnel.version==='1.8.0'&&j.tunnel.download===DL+'tunnel-control-v1.8.0/TunnelControl-1.8.0.exe'&&j.tunnel.server_download==='/api/control/apps/TunnelControl.exe',JSON.stringify(j.tunnel));
     await pageOf(p,'det-tunnel');
     await until(p,()=>/from app-releases/.test(document.querySelector('#menud .mnsb').textContent));
     let t=await body(p),L=await links(p);
@@ -87,7 +87,7 @@ process.on('unhandledRejection',e=>{console.log('  FAIL unhandled: '+String(e&&e
     check('Companion details: 0.5.0 from app-releases, Download the release, "From this computer" this computer APK',/from app-releases/.test(t)&&L.some(x=>x[1]===DL+'claude-control-android-v0.5.0/ClaudeControlCompanion-0.5.0.apk')&&L.some(x=>x[0]==='From this computer'&&x[1]==='/api/control/companion/apk'),t+' '+JSON.stringify(L));
     await p.evaluate(()=>{window.boardMenu.close();window.boardCompanion.open()});
     check('Companion sheet: Download goes to the release on app-releases',await until(p,()=>{var a=document.getElementById('cccc-dl');return !document.getElementById('cccc').hidden&&a&&a.getAttribute('href').indexOf('/releases/download/claude-control-android-v0.5.0/ClaudeControlCompanion-0.5.0.apk')>0}),await p.evaluate(()=>{var a=document.getElementById('cccc-dl');return a&&a.outerHTML}));
-    check('Companion sheet: "From this computer" offers this computer copy, and the sheet says where its build is from',await p.evaluate(()=>{var a=document.getElementById('cccc-dell'),d=document.getElementById('cccc');return !!a&&a.getAttribute('href')==='/api/control/companion/apk'&&/from app-releases/.test(d.textContent)&&/0\.5\.0/.test(d.textContent)}),await p.evaluate(()=>document.getElementById('cccc').textContent));
+    check('Companion sheet: "From this computer" offers this computer copy, and the sheet says where its build is from',await p.evaluate(()=>{var a=document.getElementById('cccc-server'),d=document.getElementById('cccc');return !!a&&a.getAttribute('href')==='/api/control/companion/apk'&&/from app-releases/.test(d.textContent)&&/0\.5\.0/.test(d.textContent)}),await p.evaluate(()=>document.getElementById('cccc').textContent));
     check('the sheet fits a phone (no sideways scroll)',await p.evaluate(()=>document.scrollingElement.scrollWidth<=innerWidth+1));
     await p.context().close();
     check('no page errors',errs.length===0,errs.join(' | '));

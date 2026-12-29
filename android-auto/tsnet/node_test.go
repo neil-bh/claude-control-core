@@ -33,13 +33,13 @@ func TestNodeEndToEnd(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	dell := &tsnet.Server{Dir: t.TempDir(), Hostname: "dell", ControlURL: control.HTTPTestServer.URL, Logf: logger.Discard, UserLogf: logger.Discard}
-	defer dell.Close()
-	st, err := dell.Up(ctx)
+	server := &tsnet.Server{Dir: t.TempDir(), Hostname: "server", ControlURL: control.HTTPTestServer.URL, Logf: logger.Discard, UserLogf: logger.Discard}
+	defer server.Close()
+	st, err := server.Up(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	l, err := dell.Listen("tcp", ":443")
+	l, err := server.Listen("tcp", ":443")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -31,7 +31,7 @@ enum class GlanceKind(val provider: Class<out AppWidgetProvider>, val needsState
     REPLY(GlanceReply::class.java, true),
     FEED(GlanceFeed::class.java, true),
     STRIP(GlanceStrip::class.java, false),
-    DELL(GlanceDell::class.java, true),
+    SERVER(GlanceDell::class.java, true),
 }
 
 abstract class GlanceProvider(private val kind: GlanceKind) : AppWidgetProvider() {
@@ -50,8 +50,9 @@ class GlanceReply : GlanceProvider(GlanceKind.REPLY)
 class GlanceFeed : GlanceProvider(GlanceKind.FEED)
 /** Usage strip (4x1): both rings and their reset countdowns. */
 class GlanceStrip : GlanceProvider(GlanceKind.STRIP)
-/** server (2x2): power hold or idle, how many sessions are busy, whether the board is reachable. */
-class GlanceDell : GlanceProvider(GlanceKind.DELL)
+/** Server (2x2): power hold or idle, how many sessions are busy, whether the board is reachable.
+ *  The class keeps its first name: Android ties placed widgets to it, so renaming it would remove them from home screens. */
+class GlanceDell : GlanceProvider(GlanceKind.SERVER)
 
 object GlanceWidgets {
     private val GREEN = 0xFF2E9B63.toInt() to 0xFF4FC98A.toInt()
@@ -104,7 +105,7 @@ object GlanceWidgets {
         GlanceKind.REPLY -> reply(ctx, prefs, v, g)
         GlanceKind.FEED -> feed(ctx, prefs, g, rows)
         GlanceKind.STRIP -> strip(ctx, prefs, v)
-        GlanceKind.DELL -> dell(ctx, prefs, v, g)
+        GlanceKind.SERVER -> server(ctx, prefs, v, g)
     }
 
     // ---- drawing helpers -------------------------------------------------------------------------------------
@@ -288,20 +289,20 @@ object GlanceWidgets {
 
     // ---- server ------------------------------------------------------------------------------------------------
 
-    fun dell(ctx: Context, prefs: Prefs, v: UsageView, g: GlanceView): RemoteViews {
-        val rv = RemoteViews(ctx.packageName, R.layout.widget_dell)
+    fun server(ctx: Context, prefs: Prefs, v: UsageView, g: GlanceView): RemoteViews {
+        val rv = RemoteViews(ctx.packageName, R.layout.widget_server)
         val d = g.digest
         val nowSec = v.now
         // power
-        text(ctx, rv, R.id.dell_power, if (d == null) "Power: no reading yet" else GlanceText.power(d.power, nowSec), g.greyed)
-        dotColour(ctx, rv, R.id.dell_dot_power, when {
+        text(ctx, rv, R.id.server_power, if (d == null) "Power: no reading yet" else GlanceText.power(d.power, nowSec), g.greyed)
+        dotColour(ctx, rv, R.id.server_dot_power, when {
             d?.power == null || g.greyed -> band(Band.IDLE)
             GlanceText.powerQuiet(d.power) -> band(Band.WARN)
             else -> GREEN
         })
         // sessions
-        text(ctx, rv, R.id.dell_sessions, d?.let { GlanceText.counts(it).replaceFirstChar(Char::uppercase) } ?: "Sessions: no reading yet", g.greyed)
-        dotColour(ctx, rv, R.id.dell_dot_sessions, when {
+        text(ctx, rv, R.id.server_sessions, d?.let { GlanceText.counts(it).replaceFirstChar(Char::uppercase) } ?: "Sessions: no reading yet", g.greyed)
+        dotColour(ctx, rv, R.id.server_dot_sessions, when {
             d == null || g.greyed -> band(Band.IDLE)
             d.waiting > 0 -> band(Band.NEED)
             d.working > 0 -> GREEN
@@ -309,8 +310,8 @@ object GlanceWidgets {
         })
         // the board
         val reachable = v.problem == null
-        text(ctx, rv, R.id.dell_board, if (reachable) "Claude Control reachable" else v.problem!!.short, !reachable)
-        dotColour(ctx, rv, R.id.dell_dot_board, if (reachable && !g.greyed) GREEN else band(Band.NEED))
+        text(ctx, rv, R.id.server_board, if (reachable) "Claude Control reachable" else v.problem!!.short, !reachable)
+        dotColour(ctx, rv, R.id.server_dot_board, if (reachable && !g.greyed) GREEN else band(Band.NEED))
         status(ctx, rv, g.status)
         rv.setContentDescription(R.id.root, "server: " + (d?.let { GlanceText.power(it.power, nowSec) } ?: "no reading") + ". " + g.status)
         rv.setOnClickPendingIntent(R.id.root, open(ctx, prefs, "", 280))

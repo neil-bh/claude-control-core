@@ -77,7 +77,7 @@ async function run(label,vp,mobile,theme,board){
     check(T+'the mode shows as a pill ("Sign-in is on")',await p1.evaluate(()=>document.getElementById('si-mode').textContent==='Sign-in is on'));
     check(T+'the step bar is there and the page does not scroll sideways',await p1.evaluate(()=>document.querySelectorAll('.si-steps li').length===3)&&await noSide(p1));
     check(T+'the device name is pre-filled from the browser',await p1.evaluate(()=>/Chrome on /.test(document.getElementById('si-name').value)));
-    await shot(p1,'signin-1-dell-code');
+    await shot(p1,'signin-1-server-code');
     await p1.fill('#si-boot','AAAA-AAAA-AAAA');await p1.click('#si-go');
     check(T+'a wrong Computer code is refused calmly, with what to do',await until(p1,()=>/didn.t work/.test(document.getElementById('si-msg').textContent)&&/this computer/.test(document.getElementById('si-msg').textContent)||/run the command on this computer again/.test(document.getElementById('si-msg').textContent)));
     check(T+'…and nothing was enrolled',(await (await fetch(B+'/api/auth/status',{headers:Object.assign({'X-Board':'1'},OWNER)})).json()).device===null);

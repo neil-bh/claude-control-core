@@ -107,7 +107,7 @@ class LiveBoardTest {
         assertTrue(s.voices.contains("af_heart"))
     }
 
-    @Test fun realRoundTripThroughTheDellsSpeechService() = runBlocking {
+    @Test fun realRoundTripThroughTheServersSpeechService() = runBlocking {
         assumeTrue("BOARD_E2E_SPEECH not set", System.getenv("BOARD_E2E_SPEECH") == "1")
         val plan = owner.speak("zz-car")
         val pcm = java.io.ByteArrayOutputStream()
