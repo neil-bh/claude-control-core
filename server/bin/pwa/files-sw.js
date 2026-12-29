@@ -1,7 +1,7 @@
 // Files' service worker (0.52.0, scope /files/): makes Files installable on its own and shows a friendly page when
 // @@HOST@@ is unreachable. Like Claude Control's, it caches nothing live: the page, the API and every file always
 // come from the network, so Files never shows a stale list as current.
-const CACHE = 'claude-files-v1';
+const CACHE = 'claude-files-v2';
 const OFFLINE = '/files/offline';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.put(OFFLINE, new Response(
@@ -9,7 +9,7 @@ self.addEventListener('install', (e) => {
     '<title>Files · offline</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;' +
     'background:#0b0e16;color:#eef0f6;font:15px/1.5 system-ui,sans-serif;text-align:center;padding:24px}p{color:#bcc2d3}' +
     'button{font:600 15px system-ui;padding:10px 22px;border-radius:999px;border:0;background:#7aaeff;color:#08101e}</style></head>' +
-    '<body><main><h1>@@Host@@ is not reachable</h1><p>Files lives on @@HOST@@. Check Tailscale is on, or that @@HOST@@ is awake.</p>' +
+    '<body><main><h1>@@Host@@ is not reachable</h1><p>Files lives on @@HOST@@. Check Tailscale is on, and that @@HOST@@ is switched on.</p>' +
     '<button onclick="location.reload()">Try again</button></main></body></html>',
     { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))));
   self.skipWaiting();

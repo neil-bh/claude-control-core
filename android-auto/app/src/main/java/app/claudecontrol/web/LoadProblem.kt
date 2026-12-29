@@ -35,14 +35,14 @@ object LoadProblem {
             "$host is only reachable through Tailscale, and Tailscale is not connected on this phone. Open Tailscale, connect, then tap Retry.")
         return when (code) {
             ERROR_HOST_LOOKUP, ERROR_CONNECT, ERROR_TIMEOUT -> Problem(Kind.TAILSCALE, "Can't reach the server: is Tailscale on?",
-                "$host did not answer. Check Tailscale is connected on this phone and the server is awake (wake it if it is asleep), then tap Retry.")
+                "$host did not answer. Check Tailscale is connected on this phone and the server is on (if it is asleep, send it a wake signal), then tap Retry.")
             else -> Problem(Kind.OTHER, "Claude Control could not be loaded",
                 "$host: " + (description?.takeIf { it.isNotBlank() } ?: "the page failed to load") + ". Tap Retry.")
         }
     }
 
     fun unreachableBuiltIn(host: String) = Problem(Kind.TAILSCALE, "Can't reach the server",
-        "$host did not answer through the app's built-in Tailscale. Check the server is awake and still signed in to Tailscale, then tap Retry.", builtIn = true)
+        "$host did not answer through the app's built-in Tailscale. Check the server is on and still signed in to Tailscale, then tap Retry.", builtIn = true)
 
     fun signIn(url: String) = Problem(Kind.SIGN_IN, "Sign in to Tailscale",
         "This app has its own Tailscale. Sign in with the account that owns the server; it is needed once, and again when the sign-in expires.",

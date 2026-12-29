@@ -25,8 +25,8 @@ android {
         buildConfigField("String", "FEED_URL", "\"$ccFeedUrl\"")
         minSdk = 29
         targetSdk = 36
-        versionCode = 52
-        versionName = "1.14.5"
+        versionCode = 53
+        versionName = "1.14.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

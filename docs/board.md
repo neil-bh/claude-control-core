@@ -113,6 +113,10 @@ page sends it at most once a minute while you click, type, scroll or move the po
 valid step-up and answers 200 `{ok:false, stepup_secs:0}` when there is none; one call per 15 s per device, else 429). It never
 creates or revives a step-up, and never reaches past an absolute ceiling of 12 hours after the code (`stepup_granted`). The
 status's `stepup_secs` is exact after a slide; the disk write is throttled to once per 20 s per device.
+When the window runs out on an open page the "Confirm it's you" sheet comes up by itself (0.150.0, `lapsed()` in
+`board_auth_client.js`): the page asks `/api/auth/status` first (a terminal or another tab may have kept it open), a hidden page
+waits until it is looked at, a sheet closed without a code is not shown again until something needs one, and a code given in
+another tab closes it. A page opened when the window is already over does not ask until something needs a code.
 
 **Fingerprint step-up (Android app 1.5.0; board side added with it, not yet released as a board version).** A second way to earn the
 same step-up. A phone enrols a P-256 public key (`POST /api/auth/biometric/enrol`, sensitive, needs a step-up and an enrolled

@@ -112,7 +112,7 @@ class NativeAppTest {
         // Tailscale up but the server does not answer (asleep)
         val asleep = LoadProblem.network(LoadProblem.ERROR_TIMEOUT, null, h, online = true, vpn = true)
         assertEquals(LoadProblem.Kind.TAILSCALE, asleep.kind)
-        assertTrue(asleep.detail.contains("awake"))
+        assertTrue(asleep.detail.contains("wake signal"))
         assertEquals(LoadProblem.Kind.INSECURE, LoadProblem.network(LoadProblem.ERROR_FAILED_SSL_HANDSHAKE, null, h, true, true).kind)
         assertEquals(LoadProblem.Kind.OTHER, LoadProblem.network(-1, "net::ERR_FAILED", h, true, true).kind)
         assertEquals(LoadProblem.Kind.BOARD_DOWN, LoadProblem.http(502, h)?.kind)

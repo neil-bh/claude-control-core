@@ -152,6 +152,42 @@ async function run(label,vp,mobile,theme,board){
     check(T+'choosing 4 hours saves it: the row says Saved and the server reports 14400',await until(p1,()=>/Saved/.test(document.querySelector('[data-au=devices] [data-slm]').textContent))&&await p1.evaluate(()=>fetch('/api/auth/status',{credentials:'same-origin'}).then(r=>r.json()).then(j=>j.stepup_len===14400)));
     await shot(p1,'devices-stepup-length');
 
+    // ================= the confirmed time runs out on an open page (the status answers are played, so nobody waits 5 minutes) =================
+    const idle=async(first,bio)=>{const p=noop(await ctx1.newPage(),E1),st={stepup:true,secs:first,down:false};
+      await p.route('**/api/auth/status',async r=>{if(st.down)return r.abort();const j=await (await r.fetch()).json();j.stepup=st.stepup;j.stepup_secs=st.stepup?st.secs:0;if(bio)j.bio=true;await r.fulfill({json:j})});
+      if(bio)await p.addInitScript(()=>{window.bioRuns=0;window.CCBio={available:()=>'ready',confirm:()=>{window.bioRuns++}}});
+      await p.goto(B+'/?demo=1',{waitUntil:'domcontentloaded'});await until(p,()=>!!window.boardAuth&&!!window.boardAuth.cached());return {p,st}};
+    const asks=()=>!!document.querySelector('.au-ovl:not(.out) .au-code'),view=(p,v)=>p.evaluate(x=>{Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>x});document.dispatchEvent(new Event('visibilitychange'))},v);
+    const lapse=p=>p.evaluate(()=>{window.boardAuth.cached().dl=Date.now()-2000;window.boardAuth.keepalive()});
+    {const {p,st}=await idle(3);
+      check(T+'idle: nothing is asked while the confirmed time lasts',!await p.evaluate(asks));
+      st.stepup=false;
+      check(T+'idle: when it runs out the code sheet comes up by itself, with no click',await until(p,asks,null,15000)&&await p.evaluate(()=>/ran out/.test(document.querySelector('.au-ovl .au-sub').textContent)));
+      await shot(p,'stepup-idle');
+      st.stepup=true;st.secs=900;await view(p,'visible');
+      check(T+'idle: a code given in another tab closes the sheet here',await until(p,()=>!document.querySelector('.au-ovl .au-code')));
+      st.stepup=false;await lapse(p);await until(p,asks);await p.click('.au-ovl [data-bm-x]');await sleep(300);await view(p,'visible');await p.evaluate(()=>window.boardAuth.keepalive());await sleep(700);
+      check(T+'idle: closing the sheet leaves the page alone; it does not ask again by itself',!await p.evaluate(asks));
+      await p.close()}
+    {const {p,st}=await idle(900);
+      await p.evaluate(()=>{const f=document.createElement('iframe');f.title='Terminal: x';f.srcdoc='<input id=i>';f.style.cssText='position:fixed;left:0;top:0;z-index:5';document.body.appendChild(f);return new Promise(r=>{f.onload=()=>r()})});
+      await p.evaluate(()=>{const f=document.querySelector('iframe[title="Terminal: x"]');f.focus();f.contentDocument.getElementById('i').focus()});await sleep(300);
+      await p.evaluate(()=>{const n=Date.now.bind(Date);Date.now=()=>n()+60000});st.stepup=false;await lapse(p);const up1=await until(p,asks);
+      await p.click('.au-ovl [data-bm-x]');await sleep(1200);
+      check(T+'idle: closing the sheet with a terminal focused behind it does not bring up the terminal\u2019s own request',up1&&await p.evaluate(()=>document.activeElement.title==='Terminal: x')&&!await p.evaluate(asks));
+      await p.close()}
+    {const {p,st}=await idle(900);
+      await lapse(p);await sleep(700);
+      check(T+'idle: if the server says the time was extended (typing in a terminal), nothing is asked',!await p.evaluate(asks));
+      await view(p,'hidden');st.stepup=false;await lapse(p);await sleep(700);const hid=await p.evaluate(asks);st.down=true;await view(p,'visible');await sleep(700);const off=await p.evaluate(asks);st.down=false;await view(p,'visible');
+      check(T+'idle: a hidden page waits, an unreachable server is tried again, and it asks once in view',!hid&&!off&&await until(p,asks));
+      await p.close()}
+    {const {p,st}=await idle(900,true);
+      st.stepup=false;await lapse(p);await until(p,()=>!!document.querySelector('[data-bio]'));await sleep(200);const alone=await p.evaluate(()=>window.bioRuns);
+      await p.click('.au-ovl [data-bm-x]');await sleep(300);st.stepup=true;await p.evaluate(()=>window.boardAuth.status(true));await view(p,'hidden');st.stepup=false;await lapse(p);await view(p,'visible');
+      check(T+'idle: the fingerprint is offered but not started on a page left alone; coming back to it starts it',alone===0&&await until(p,()=>window.bioRuns===1),'alone '+alone);
+      await p.close()}
+
     // ================= a second device =================
     const ctx2=await browser.newContext(ctxOpts({viewport:mobile?vp:{width:390,height:844},userAgent:PHONE_UA,isMobile:true,hasTouch:true,deviceScaleFactor:2}));await ctx2.route(/\/events(\?|$)/,r=>r.abort());
     const E2=[];const p2=noop(await ctx2.newPage(),E2);
