@@ -378,6 +378,7 @@ try:
     # ---- heartbeat and health
     code, out = cli("health")
     check("17 claude-control health shows inbound polling: running, with the last message, dropped count and last error class", "telegram inbound: running" in out and "dropped from other chats" in out and "last error:" in out, out)
+    check("…the disk line names the server, with no unfilled placeholder", f"free on {bh.board_util.server_name()}" in out and "@@" not in out, out)
     check("…no token, no chat id anywhere in health (text and --json)", TOKEN not in out and str(CHAT) not in out and TOKEN not in cli("health", "--json")[1] and str(CHAT) not in cli("health", "--json")[1])
     j = json.loads(cli("health", "--json")[1])
     check("…--json carries running, dropped_foreign and last_error", j["telegram"]["inbound"]["running"] is True and j["telegram"]["inbound"]["dropped_foreign"] == 3 and "last_error" in j["telegram"]["inbound"], str(j["telegram"]["inbound"]))

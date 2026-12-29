@@ -146,7 +146,7 @@ def lines(h):
         out.append("last delivery: none yet")
     out.append(f"files: {st['items']} items ({st['sent']} from Claude, {st['received']} from you; {st['imported']} imported from the bridge, "
                f"{st['pinned']} pinned, {st['aliases']} alias names), {human(st['bytes'])}"
-               + (f", {human(st['disk_free'])} free on @@HOST@@" if st.get("disk_free") is not None else ""))
+               + (f", {human(st['disk_free'])} free on {board_util.server_name()}" if st.get("disk_free") is not None else ""))
     for p in h["problems"]:
         out.append(f"problem: {p}")
     return out
