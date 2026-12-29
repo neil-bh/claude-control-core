@@ -147,7 +147,7 @@ check("…a missing CHANGELOG.md: no entries and a plain reason", bc.changelog("
 shutil.copy(os.path.join(REPO, "CHANGELOG.md"), os.environ["BOARD_CHANGELOG_MD"])
 
 f = bc.changelog("files")
-check("Files: from FILES_CHANGELOG", [e["version"] for e in f["entries"]][:5] == ["1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0"] and f["problem"] is None, f)
+check("Files: from FILES_CHANGELOG", [e["version"] for e in f["entries"]][:6] == ["1.6.1", "1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0"] and f["problem"] is None, f)
 
 wdir = os.environ["BOARD_WINDOWS_DIR"]
 w = bc.changelog("windows")

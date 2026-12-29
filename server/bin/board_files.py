@@ -14,7 +14,7 @@ Questions are not files: open questions are answered in the board's Needs sheet 
 shows a one-line link to it while any is waiting.
 
 Routes (all GET unless said):
-  /files/  /files/from-you  /files/server[/…]  /files/i/<id>  /files/c/<name>   the page (owner only; 403 otherwise)
+  /files/  /files/from-you  /files/server[/…]  /files/i/<id-or-slug>  /files/c/<name>   the page (owner only; 403 otherwise)
   /files/manifest.webmanifest  /files/sw.js  /files/icon*.png|svg           the app's files (public, static)
   POST /files/share-target                                                 the Share sheet (handled by the board)
   /api/files/feed     owner only: transcript items, disk free, store usage split by direction
@@ -48,10 +48,13 @@ TRANSCRIPT = None   # set by the board: fn(demo) -> {"ready": bool, "items": [..
 VERSION = None      # set by the board: fn() -> its version string
 # Files is an app in its own right, built into Claude Control and versioned apart from it. Bump it when Files itself
 # changes (the history is FILES_CHANGELOG below).
-FILES_VERSION = "1.6.0"
+FILES_VERSION = "1.6.1"
 # What changed in each version, newest first, for the menu's "What's new" (docs/specs/app-changelog.md). A new
 # FILES_VERSION needs its entry here: tools/test-board-changelog.py fails without one.
 FILES_CHANGELOG = [
+    {"version": "1.6.1", "date": "2026-12-29", "title": "Stable links open in Files too",
+     "notes": ["A file with a lasting link (an editor or a report that is published again and again) now opens straight in Files from that link's name, as other files do. The Android app uses this when you tap a shared link.",
+               "A link to a file that has been deleted now says so, instead of just opening the list."]},
     {"version": "1.6.0", "date": "2026-11-24", "title": "Opens with its frame already there",
      "notes": ["Files now paints its header, side list, tabs, filters and a placeholder list the moment the page starts, then fills the real files in without anything moving. Before, those parts appeared one by one after the page had loaded.",
                "The page's frame is sent before @@HOST@@ has finished reading your files, so a big store no longer delays the first picture.",
@@ -87,7 +90,7 @@ STATIC = {"/files/manifest.webmanifest": ("files-manifest.webmanifest", "applica
           "/files/icon.svg": ("files-icon.svg", "image/svg+xml"),
           **{f"/files/icon-{n}.png": (f"files-icon-{n}.png", "image/png") for n in (32, 96, 192, 512)},
           "/files/icon-maskable-512.png": ("files-icon-maskable-512.png", "image/png")}
-PAGE_RE = re.compile(r"^/files/(?:from-you|server(?:/.*)?|i/[A-Za-z0-9_-]{1,80}|c/[A-Za-z0-9._ -]{1,80})?$")
+PAGE_RE = re.compile(r"^/files/(?:from-you|server(?:/.*)?|i/[A-Za-z0-9._-]{1,80}|c/[A-Za-z0-9._ -]{1,80})?$")
 CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; "
        "img-src data: blob: 'self'; media-src 'self' blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; "
        "base-uri 'self'; form-action 'none'")
@@ -159,10 +162,12 @@ def boot(demo=False, focus=""):
     lst = board_store.listing(None, board_control.SHARES_TRANSCRIPT() if board_control.SHARES_TRANSCRIPT else ())
     import board_upload
     out = {"store": lst, "tr": tr, "disk": disk(), "demo": bool(demo), "ver": VERSION() if VERSION else "", "appver": FILES_VERSION, "upmax": board_upload.max_bytes()}
-    if focus and board_store.ID_RE.match(focus):
-        m = board_store.get(focus)
+    if focus:
+        m = board_store.resolve(focus)
         if m:
             out["focus"] = board_store.public(m)
+        else:
+            out["gone"] = True  # a link to an item that was deleted: the page says so
     return out
 
 
@@ -226,7 +231,7 @@ def handle_get(h, path, q):
     demo = (q.get("demo") or [""])[0] == "1"
     tab = "you" if path.startswith("/files/from-you") else "server" if path.startswith("/files/server") else "claude"
     if focus:
-        m = board_store.get(focus) if board_store.ID_RE.match(focus) else None
+        m = board_store.resolve(focus)
         if m and m.get("dir") == "in":
             tab = "you"
     # 0.122.0: the frame (header, rail, tabs, chips, a skeleton list) goes out FIRST, and is on the screen while @@HOST@@ builds the
@@ -1007,6 +1012,7 @@ if(!LAST){reload();feed()}
   Q=q0;$('fq').value=Q;SEARCHING=true;$('fbar').classList.add('srch');srBack=function(){srBack=null;unsearch(true)};BACK.push(srBack);soon(0);
   try{history.replaceState(history.state,'',location.pathname)}catch(e){}})();
 if(/^[0-9a-f]{12}$/.test(U.get('secret')||''))setTimeout(function(){secretSheet('out')},120);
+if(BOOT.gone)setTimeout(function(){snack('That file is no longer in Files.')},300);
 if(BOOT.focus){var fi=find(BOOT.focus.id)||BOOT.focus;setTimeout(function(){open(fi)},50)}
 setInterval(function(){if(!document.hidden)reload()},20000);setInterval(function(){if(!document.hidden)feed()},30000);
 if(!TR.ready)setTimeout(feed,1500);

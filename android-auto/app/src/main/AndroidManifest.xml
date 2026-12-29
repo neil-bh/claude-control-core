@@ -74,6 +74,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 1.15.0: a shared file's link tapped in Telegram, mail and so on opens here (web/ShareLink). boardHost is a
+                 build-time setting. No autoVerify: a board on a private network cannot pass Android's check, so the
+                 person allows it once (phone/AppLinks). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${boardHost}" />
+                <data android:pathPrefix="/s/" />
+                <data android:pathPrefix="/files/" />
+            </intent-filter>
         </activity>
 
         <!-- Settings (until 1.0.0 the whole app, "CC Companion"): linking to the board, updates, usage, the car's

@@ -51,9 +51,10 @@ Each is a Gradle property (`-P` on the command line, or a line in `gradle.proper
 |---|---|---|
 | `appId` (or env `CC_APP_ID`) | `app.claudecontrol` | The Android `applicationId`. A debug build appends `.debug`. Keep it the same between builds if you want installs to update in place. The manifest and the update file provider use `${applicationId}`; nothing else hard-codes it. |
 | `feedUrl` (or env `CC_FEED_URL`) | empty | Where the app looks for newer builds (`BuildConfig.FEED_URL`). **Empty means no update feed**: the GitHub check is skipped, "Check for updates" says "No update feed is configured for this build", and only the board's own copy of the app (if it has one) is offered. Set it to one `latest.json` URL, or to a base URL holding `<id>/latest.json` and `<id>/CHANGELOG.json` for each app. It must be a `github.com` or `raw.githubusercontent.com` address: release files are accepted only from `https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>` of that same repository. |
+| `boardHost` (or env `CC_BOARD_HOST`) | `cc.example.com` | The host name in the links Claude Control sends (the host of `BOARD_URL`). `https` links to it under `/s/` and `/files/` can open in the app, as the item in Files. On Android 12+ each phone allows this once: the app's Connection screen, **Open links in this app**, **Add link**. |
 | `keystoreProperties` (or env `CC_KEYSTORE_PROPERTIES`) | none | Path to a properties file with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. When given, release and debug builds are signed with it, so updates install over each other. Keep the file and keystore out of the repository (`*.jks`, `*.keystore`, `keystore.properties` are git-ignored). Without it, debug uses Android's default debug key and release is unsigned. |
 
-Example: `./gradlew assembleDebug -PappId=com.example.cc -PfeedUrl=https://raw.githubusercontent.com/you/releases/main/apps`
+Example: `./gradlew assembleDebug -PappId=com.example.cc -PboardHost=my-server.example.ts.net -PfeedUrl=https://raw.githubusercontent.com/you/releases/main/apps`
 
 The `latest.json` contract (one per app id): `{app, version, tag, asset, url, sha256, size, date, notes_title}`,
 with `url` exactly `https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>`. The app downloads the APK

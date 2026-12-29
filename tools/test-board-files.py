@@ -10,7 +10,7 @@ imported; old bridge links (/in/ /out/ /raw/ /item/<box>/ /files/bridge/) redire
 the import timer's unit files are valid and the installer's --dry-run writes nothing; .ps1/.bat/.cmd/.sh are served as
 text; a <script> in a .md is never run (the page is rendered on this computer with a scriptless sandbox CSP);
 `claude-control health` (exit 0 ok / 1 degraded, --json, names only, no secret value anywhere) and `logs`."""
-import json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request, urllib.error
+import json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request, urllib.error
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 BIN = os.path.join(HERE, "..", "server", "bin")
@@ -274,6 +274,15 @@ try:
             check(f"1c old link {path[:46]} lands on the Files item", c == 302 and h.get("Location") == want, str((c, h.get("Location"))))
         c, h, b = get("/out/level-editor.html")
         check("1c /out/<stable name> lands on the slugged item", c == 302 and h.get("Location") == "/files/i/" + bs.by_slug("level-editor")["id"], str((c, h.get("Location"))))
+        eid = bs.by_slug("level-editor")["id"]
+        for ref in (eid, "level-editor"):
+            c, h, b = get("/files/i/" + ref)
+            boot = b.decode()
+            check(f"/files/i/<{'id' if ref == eid else 'slug'}> opens Files on that item", c == 200 and re.search(r'"focus":\s*\{[^}]*"id":\s*"' + re.escape(eid), boot) is not None, str(c))
+        c, h, b = get("/files/i/no-such-item")
+        check("…an unknown name opens Files with no item, and says the file is gone", c == 200 and '"focus":' not in b.decode() and re.search(r'"gone":\s*true', b.decode()) is not None, str(c))
+        c, h, b = get("/files/i/level-editor", {})
+        check("…and a visitor gets 403", c == 403, str(c))
         c, h, b = get("/in/level-editor.html")
         check("…the wrong box does not find it: Files opens searching for the name", c == 302 and h.get("Location") == "/files/?q=level-editor.html", str((c, h.get("Location"))))
         c, h, b = get("/in/20260610T160742Z_N1_Logo_NoText_2026.png", {})

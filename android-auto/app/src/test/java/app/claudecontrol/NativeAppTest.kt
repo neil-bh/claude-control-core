@@ -21,6 +21,7 @@ import app.claudecontrol.web.BoardOrigin
 import app.claudecontrol.web.LinkRouter
 import app.claudecontrol.web.LinkRouter.Route
 import app.claudecontrol.web.LoadProblem
+import app.claudecontrol.web.ShareLink
 import app.claudecontrol.web.WebPermissions
 import app.claudecontrol.web.WebPermissions.Decision
 
@@ -164,6 +165,95 @@ class NativeAppTest {
         val b = Robolectric.buildActivity(BoardActivity::class.java, other).setup().get()
         idle()
         assertEquals(Prefs.DEFAULT_URL, shadowOf(webOf(b)).lastLoadedUrl)
+    }
+
+    // ---- 1.15.0: links to shared files, tapped in another app
+
+    @Test fun aShareLinkOpensAsTheItemInFilesOnTheLinkedBoardOnly() {
+        val lh = "cc.example.com"
+        val at = "https://my-server.example.ts.net"
+        fun t(u: String?) = ShareLink.target(u, board, lh)
+        assertEquals("$at/files/i/AbCdEf123_-x", t("https://cc.example.com/s/AbCdEf123_-x")) // the board's other name
+        assertEquals("$at/files/i/AbCdEf123_-x", t("$at/s/AbCdEf123_-x"))
+        assertEquals("$at/files/i/level-editor", t("https://CC.example.com/s/level-editor/dl"))
+        // whatever is added to the link, it is the item in Files, never the bare file
+        for (x in listOf("?v=2", "?utm_source=x", "#x", "/")) assertEquals(x, "$at/files/i/AbCdEf123_-x", t("https://cc.example.com/s/AbCdEf123_-x$x"))
+        assertEquals("$at/files/i/level-editor", t("https://cc.example.com/s/level%2Deditor"))
+        for (h in listOf("https://cc.example.com", at)) for (p in listOf("/files/../api/state", "/files/%2e%2e/api/state", "/files/%2e%2e%2fapi/state", "/%66iles/../api/state",
+            "/s/../api/state", "/s/..", "/files/i/..", "/files/i/../../s/a", "/s/a%2fb")) assertNull(h + p, t(h + p))
+        assertEquals("$at/files/from-you", t("https://cc.example.com/files/from-you"))
+        assertEquals("$at/#usage", t("$at/#usage")) // the app's own notifications and widgets, as before
+        for (u in listOf("https://evil.com/s/AbCdEf123_-x", "http://cc.example.com/s/a", "https://cc.example.com:8443/s/a", "https://user@cc.example.com/s/a",
+            "https://cc.example.com.evil.com/s/a", "https://cc.example.com/api/state", "https://cc.example.com", "javascript:alert(1)", "", null)) assertNull("$u", t(u))
+        assertNull(ShareLink.target("https://cc.example.com/s/a", null, lh))
+    }
+
+    @Test fun androidOffersTheAppForShareLinksAndForNothingElseOnTheHost() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        fun offered(u: String) = ctx.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_VIEW, Uri.parse(u)).addCategory(Intent.CATEGORY_BROWSABLE).addCategory(Intent.CATEGORY_DEFAULT).setPackage(ctx.packageName), 0).map { it.activityInfo.name }
+        val h = BuildConfig.BOARD_HOST
+        for (p in listOf("/s/AbCdEf123_-x", "/files/i/AbCdEf123_-x")) assertEquals(p, listOf(BoardActivity::class.java.name), offered("https://$h$p"))
+        for (u in listOf("https://$h/", "https://$h/api/state", "http://$h/s/a", "https://evil.com/s/a")) assertEquals(u, emptyList<String>(), offered(u))
+    }
+
+    @Test fun aTappedShareLinkLoadsWhetherTheAppIsClosedOrOpen() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        Prefs(ctx).boardUrl = "https://my-server.example.ts.net/"
+        fun link(id: String) = Intent(Intent.ACTION_VIEW, Uri.parse("https://${BuildConfig.BOARD_HOST}/s/$id"), ctx, BoardActivity::class.java)
+        val c = Robolectric.buildActivity(BoardActivity::class.java, link("first")).setup()
+        idle()
+        assertEquals("https://my-server.example.ts.net/files/i/first", shadowOf(webOf(c.get())).lastLoadedUrl)
+        c.pause().newIntent(link("second")).resume()
+        idle()
+        assertEquals("https://my-server.example.ts.net/files/i/second", shadowOf(webOf(c.get())).lastLoadedUrl)
+    }
+
+    @Test fun theLinkSurvivesRetryUntilItsPageIsShownAndNotAfter() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        Prefs(ctx).boardUrl = "https://my-server.example.ts.net/"
+        val at = "https://my-server.example.ts.net/files/i/first"
+        val c = Robolectric.buildActivity(BoardActivity::class.java,
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://${BuildConfig.BOARD_HOST}/s/first"), ctx, BoardActivity::class.java)).setup()
+        idle()
+        val a = c.get()
+        fun wanted() = BoardActivity::class.java.getDeclaredField("wanted").apply { isAccessible = true }.get(a) as String?
+        val client = shadowOf(webOf(a)).webViewClient
+        client.onPageFinished(webOf(a), "https://my-server.example.ts.net/signin?next=%2Ffiles%2Fi%2Ffirst")
+        assertEquals(at, wanted())
+        webOf(a).loadUrl("https://my-server.example.ts.net/") // an older page is up when Retry is pressed
+        BoardActivity::class.java.getDeclaredMethod("reload").apply { isAccessible = true }.invoke(a)
+        idle()
+        assertEquals(at, shadowOf(webOf(a)).lastLoadedUrl)
+        client.onPageFinished(webOf(a), at)
+        assertNull(wanted())
+    }
+
+    @Test fun aRestoredAppGoesBackToWhereItWasNotToTheOldLink() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        Prefs(ctx).boardUrl = "https://my-server.example.ts.net/"
+        val link = Intent(Intent.ACTION_VIEW, Uri.parse("https://${BuildConfig.BOARD_HOST}/s/first"), ctx, BoardActivity::class.java)
+        val was = android.os.Bundle().apply { putString("at", "https://my-server.example.ts.net/usage") }
+        val a = Robolectric.buildActivity(BoardActivity::class.java, link).create(was).get()
+        idle()
+        assertEquals("https://my-server.example.ts.net/usage", shadowOf(webOf(a)).lastLoadedUrl)
+    }
+
+    @Test fun aLinkTappedAfterTheAddressChangedOpensOnTheNewBoard() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        Prefs(ctx).boardUrl = "https://my-server.example.ts.net/"
+        val c = Robolectric.buildActivity(BoardActivity::class.java).setup()
+        idle()
+        c.pause()
+        Prefs(ctx).boardUrl = "https://other.example.ts.net/"
+        c.newIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://${BuildConfig.BOARD_HOST}/s/first"), ctx, BoardActivity::class.java)).resume()
+        idle()
+        assertEquals("https://other.example.ts.net/files/i/first", shadowOf(webOf(c.get())).lastLoadedUrl)
+    }
+
+    @Test fun aStoredFileShownAsItIsNeverGetsTheSettingsKey() {
+        for (u in listOf("https://b/s/abc", "https://b/s/abc?v=1", "https://b/api/share/x", null, "not a url")) assertTrue("$u", ShareLink.isRawFile(u))
+        for (u in listOf("https://b/", "https://b/files/i/abc", "https://b/#s")) assertFalse(u, ShareLink.isRawFile(u))
     }
 
     @Test fun theUsageNotificationOpensTheBoardInThisApp() {

@@ -281,6 +281,24 @@ class SettingsActivity : ComponentActivity() {
             }
         }
         cur.addView(tailSignOut)
+        // links to shared files: Android 12+ hands them to the app only once the person allows it
+        linksState = page.label("", top = false)
+        linksButton = Button(this).apply {
+            text = getString(R.string.links_button)
+            setOnClickListener { AppLinks.openSettings(this@SettingsActivity) }
+        }
+        cur.addView(linksButton)
+        showLinks()
+    }
+
+    private lateinit var linksState: TextView
+    private lateinit var linksButton: Button
+
+    private fun showLinks() {
+        val on = AppLinks.on(this)
+        linksState.text = if (on == true) getString(R.string.links_on) else getString(R.string.links_off, AppLinks.host)
+        linksState.visibility = if (on == null) View.GONE else View.VISIBLE
+        linksButton.visibility = if (on == null) View.GONE else View.VISIBLE
     }
 
     /** Keep the line under the switch true while the screen is up. */
@@ -566,6 +584,7 @@ class SettingsActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         watchTailnet()
+        showLinks()
         showSignIn()
         showSetup()
         // the screen is on and someone is looking: a fresh reading, and the minute chain if that is chosen
