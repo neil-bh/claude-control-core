@@ -628,10 +628,10 @@ process.on('unhandledRejection',e=>{console.log('  FAIL unhandled: '+String(e&&e
         check('Android 1.6.0 ('+tag+'): permission, sign-out requests carry the key and only ASK (the app shows its own dialog)',await until(p,()=>window.__other.some(c=>c[0]==='perm'&&c[1]==='notifications'&&c[2]==='k1')&&window.__other.some(c=>c[0]==='perm'&&c[1]==='mic')&&window.__other.some(c=>c[0]==='out'&&c[1]==='k1')));
         await clickRow(p,'as-url');
         check('Android 1.6.0 ('+tag+'): Change opens an address field with Save and Cancel',await until(p,()=>!!document.querySelector('#menud .mnin')&&!!document.querySelector('#menud [data-fs]')));
-        await p.fill('#menud .mnin','other-dell.example.ts.net');await p.evaluate(()=>window.boardMenu.as.load());await sleep(200);
-        check('Android 1.6.0 ('+tag+'): what is typed survives a refresh of the page from the app',await p.evaluate(()=>document.querySelector('#menud .mnin').value==='other-dell.example.ts.net'));
+        await p.fill('#menud .mnin','other-server.example.ts.net');await p.evaluate(()=>window.boardMenu.as.load());await sleep(200);
+        check('Android 1.6.0 ('+tag+'): what is typed survives a refresh of the page from the app',await p.evaluate(()=>document.querySelector('#menud .mnin').value==='other-server.example.ts.net'));
         await p.evaluate(()=>document.querySelector('#menud [data-fs]').click());
-        check('Android 1.6.0 ('+tag+'): Save calls setBoardUrl(address, key); the page does not change the address itself',await until(p,()=>window.__other.some(c=>c[0]==='url'&&c[1]==='other-dell.example.ts.net'&&c[2]==='k1'))&&await p.evaluate(()=>window.__s.board_url==='https://box.tail1.ts.net/'));
+        check('Android 1.6.0 ('+tag+'): Save calls setBoardUrl(address, key); the page does not change the address itself',await until(p,()=>window.__other.some(c=>c[0]==='url'&&c[1]==='other-server.example.ts.net'&&c[2]==='k1'))&&await p.evaluate(()=>window.__s.board_url==='https://box.tail1.ts.net/'));
         if(tag==='phone 390'){check('Android 1.6.0 (phone 390): no sideways scroll',await noSideScroll(p));await shot2(p,'settings-android-390.png')}
         // a sandboxed or foreign frame: it has the bridge object but not the key (only the main frame gets it), so every setter is refused
         await p.evaluate(()=>{var f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts');f.srcdoc='<p>x</p>';f.id='evil';document.body.appendChild(f)});

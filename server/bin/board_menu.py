@@ -610,13 +610,13 @@ function whereNote(k){return k==='companion'?'Open Claude Control on your Androi
 function srcFact(x){if(!x||!x.readme||!M.devOn())return [];  /* where a build comes from: Developer only (0.108.0) */var m=/\/apps\/[^/]+\/README\.md$/.exec(x.readme),rd='<a href="'+esc(x.readme)+'" target="_blank" rel="noopener">'+esc(m?m[0].slice(1):'README')+'</a>';
   if(x.source==='app-releases')return [['Source','from app-releases'+(x.released?' · '+esc(x.released):'')+'<small class="mnote">'+rd+' on GitHub</small>']];
   var g=x.github||{};return [['Source','from @@HOST@@'+'<small class="mnote">'+(g.version?'app-releases has v'+esc(g.version)+' · ':g.problem?'app-releases: '+esc(g.problem)+' · ':'')+rd+'</small>']]}
-function dellAlt(x){return x&&x.source==='app-releases'&&x.dell_download?{t:'From @@HOST@@',href:x.dell_download,dl:1,keep:1}:null}
+function serverAlt(x){return x&&x.source==='app-releases'&&x.server_download?{t:'From @@HOST@@',href:x.server_download,dl:1,keep:1}:null}
 /* the Details facts: the build on offer (size, checksum, where it comes from) and what the board knows of the app's running state */
 function offerFacts(k){var x=srcOf(k);if(!x||!x.version)return [['Offered','Not published','warn']];
   var f=[['Offered','v'+esc(x.version)+(x.size?' · '+mb(x.size):'')]];if(x.min_os)f.push(['Needs',esc(x.min_os)]);f=f.concat(srcFact(x));
   if(x.sha256&&M.devOn())f.push(['SHA-256','<code class="msha">'+esc(x.sha256)+'</code>']);else if(x.problem)f.push(['Download',esc(x.problem),'warn']);return f}
 function stateFact(line){return line?[['Status',esc(line)]]:[]}
-function detActs(k,extra){var h=hrefOf(k),l=latestOf(k),a=[];if(h)a.push(go('Download v'+l,h,false));var d=dellAlt(srcOf(k));if(d)a.push(d);return a.concat(extra||[])}
+function detActs(k,extra){var h=hrefOf(k),l=latestOf(k),a=[];if(h)a.push(go('Download v'+l,h,false));var d=serverAlt(srcOf(k));if(d)a.push(d);return a.concat(extra||[])}
 /* an app's pair of pages: the page (hero, Latest / Current, one action, Details) and the Details page behind it */
 M.famx.pg={claude_control:'app-cc',shares:'app-shares',secrets:'app-secrets',companion:'app-companion',windows:'app-windows',tunnel:'app-tunnel',rbv:'app-rbv'};  /* owner only: a visitor's About lists the apps by name, with no page behind them */
 M.famx.na=function(k){try{if(k==='companion'&&(H.kind==='android'||window.ClaudeControlAndroid))return false;return k==='cc'?(H.kind==='android'||H.kind==='windows'):!!naOf(k)}catch(e){return false}};
@@ -803,7 +803,7 @@ function asOn(w){return function(){return AS.ok()&&(!w||w())}}
 function asw(o){PD({sec:o.sec,id:o.id,order:o.order,kind:'switch',ic:o.ic,t:o.t,sub:o.sub?{t:o.sub}:null,show:asOn(o.when),on:function(){return !!AS.s[o.key]},toggle:function(){AS.set(o.key,!AS.s[o.key])}})}
 var isAnd=function(){return H.kind==='android'},isWin=function(){return H.kind==='windows'};
 /* Connection: where this app is linked, who it is signed in as, the address, sign out */
-M.add({sec:'account',id:'connection',order:6,kind:'page',ic:D.phone,t:'Connection',pt:'Menu: Connection',pal:true,w:'connection address linked signed in sign out phone dell url',h:'Where this app is linked and who it is signed in as',sect:'Connection',groups:1,nohero:1,sets:[['conn','']],show:asOn()});
+M.add({sec:'account',id:'connection',order:6,kind:'page',ic:D.phone,t:'Connection',pt:'Menu: Connection',pal:true,w:'connection address linked signed in sign out phone server url',h:'Where this app is linked and who it is signed in as',sect:'Connection',groups:1,nohero:1,sets:[['conn','']],show:asOn()});
 PC({sec:'conn',id:'as-link',order:10,kind:'info',ic:D.phone,get t(){return AS.s&&AS.s.signed_in?'Linked and signed in':'Linked, not signed in'},show:asOn(),
   sub:function(){var s=AS.s||{};return {t:s.board_host+(s.signed_in&&s.device_name?' · '+s.device_name:''),c:s.signed_in?'ok':'warn'}}});
 PC({sec:'conn',id:'conn-ts',order:10,ic:D.phone,t:'Built-in Tailscale',sub:{t:'Reach @@HOST@@ without the Tailscale app'},w:'built-in tailscale sign in vpn',show:function(){return andConnOk()},acts:[{label:'Built-in Tailscale: switch it on and sign in',run:andConn}]});

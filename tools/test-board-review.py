@@ -30,7 +30,7 @@ home = os.path.join(work, "home")
 os.makedirs(os.path.join(home, ".claude", "sessions"))
 os.makedirs(os.path.join(home, ".config", "claude-board"))
 OB, IB = os.path.join(work, "bridge", "outbox"), os.path.join(work, "bridge", "inbox")
-INBOX = os.path.join(work, "dell-inbox")
+INBOX = os.path.join(work, "server-inbox")
 for d in (OB, IB, INBOX):
     os.makedirs(d)
 CFG = os.path.join(work, "shares.json")

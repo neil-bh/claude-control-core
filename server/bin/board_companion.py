@@ -244,7 +244,7 @@ function draw(j,err){
     '<li><b>Android Auto</b>: your sessions on the car screen.</li>'+
     '<li><b>Setup</b>: one tap links it to Claude Control.</li></ul>'+ver+
     '<div class="acts"><a class="pri" id="cccc-dl" href="'+esc(rel?rel.url:'/api/control/companion/apk')+'" download'+(can?'':' aria-disabled="true" tabindex="-1"')+'>Download the app'+(can?' ('+esc(dv)+')':'')+'</a>'+
-    (rel&&j.available?'<a id="cccc-dell" href="/api/control/companion/apk" download>From @@HOST@@ ('+esc(j.latest_version)+')</a>':'')+
+    (rel&&j.available?'<a id="cccc-server" href="/api/control/companion/apk" download>From @@HOST@@ ('+esc(j.latest_version)+')</a>':'')+
     '<a id="cccc-setup" href="'+esc(setup)+'">Set up the app with Claude Control</a></div>'+
     '<ol><li>Download, open the file and allow the install.</li><li>Tap “Set up the app” and confirm '+esc(location.host)+'.</li><li>For the car: Android Auto developer settings › “Unknown sources”.</li></ol></div></div>'}
 function open(){if(!fits())return;

@@ -29,7 +29,7 @@
             android:ellipsize="end"
             android:letterSpacing="0.06"
             android:maxLines="1"
-            android:text="@string/glance_dell_title"
+            android:text="@string/glance_server_title"
             android:textColor="@color/usage_muted"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -46,14 +46,14 @@
         android:paddingStart="7dp"
         android:paddingEnd="4dp">
         <ImageView
-            android:id="@+id/dell_dot_power"
+            android:id="@+id/server_dot_power"
             android:layout_width="18dp"
             android:layout_height="18dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_dot_halo"
             android:tint="@color/cc_working" />
         <TextView
-            android:id="@+id/dell_power"
+            android:id="@+id/server_power"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
@@ -75,14 +75,14 @@
         android:paddingStart="7dp"
         android:paddingEnd="4dp">
         <ImageView
-            android:id="@+id/dell_dot_sessions"
+            android:id="@+id/server_dot_sessions"
             android:layout_width="18dp"
             android:layout_height="18dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_dot_halo"
             android:tint="@color/cc_working" />
         <TextView
-            android:id="@+id/dell_sessions"
+            android:id="@+id/server_sessions"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
@@ -104,14 +104,14 @@
         android:paddingStart="7dp"
         android:paddingEnd="4dp">
         <ImageView
-            android:id="@+id/dell_dot_board"
+            android:id="@+id/server_dot_board"
             android:layout_width="18dp"
             android:layout_height="18dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_dot_halo"
             android:tint="@color/cc_working" />
         <TextView
-            android:id="@+id/dell_board"
+            android:id="@+id/server_board"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"

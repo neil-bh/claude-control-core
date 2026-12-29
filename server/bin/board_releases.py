@@ -187,30 +187,30 @@ def vkey(v):
     return t + (0,) * (4 - len(t))
 
 
-def choose(gh, dell_version):
-    """'github' when GitHub's release is at least as new as @@HOST@@'s copy (or @@HOST@@ has none), else 'dell'."""
+def choose(gh, server_version):
+    """'github' when GitHub's release is at least as new as @@HOST@@'s copy (or @@HOST@@ has none), else 'server'."""
     if not gh:
-        return "dell"
-    if not dell_version:
+        return "server"
+    if not server_version:
         return "github"
-    a, b = vkey(gh["version"]), vkey(dell_version)
-    return "github" if a is not None and (b is None or a >= b) else "dell"
+    a, b = vkey(gh["version"]), vkey(server_version)
+    return "github" if a is not None and (b is None or a >= b) else "server"
 
 
 def merge(entry, key, gh, why):
     """Fold GitHub's record into one app's entry of /api/control/apps (in place, and returned): the newer of the two
     is what the menu offers (a server copy that cannot be downloaded does not count). Adds source ('app-releases' |
-    'dell'), readme and github, and keeps @@HOST@@'s own download as dell_download whenever GitHub's is offered."""
+    'server'), readme and github, and keeps @@HOST@@'s own download as server_download whenever GitHub's is offered."""
     entry["readme"] = readme(IDS[key])
     entry["github"] = ({"version": gh["version"], "url": gh["url"], "date": gh["date"], "page": gh["page"]} if gh else
                        {"problem": why or None})
-    dell_version = entry.get("version") if entry.get("download") else None
-    if gh and choose(gh, dell_version) == "github":
-        entry["dell_download"] = entry.get("download")
+    server_version = entry.get("version") if entry.get("download") else None
+    if gh and choose(gh, server_version) == "github":
+        entry["server_download"] = entry.get("download")
         entry.update(version=gh["version"], sha256=gh["sha256"], size=gh["size"], download=gh["url"], available=True,
                      problem=None, source="app-releases", released=gh["date"], title=gh["title"], min_os=gh.get("min_os"))
     else:
-        entry["source"] = "dell"
+        entry["source"] = "server"
     return entry
 
 

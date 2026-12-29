@@ -108,7 +108,7 @@ class WakeTest {
         assertEquals(37, calls) // 0..180 s in 5 s steps
     }
 
-    @Test fun wakeIsOfferedOnlyWhenTheDellDidNotAnswer() {
+    @Test fun wakeIsOfferedOnlyWhenTheServerDidNotAnswer() {
         val h = "box.tail1.ts.net"
         assertTrue(LoadProblem.network(LoadProblem.ERROR_TIMEOUT, null, h, online = true, vpn = true).offerWake)
         assertTrue(LoadProblem.http(503, h)!!.offerWake)

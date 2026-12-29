@@ -191,17 +191,17 @@ class PhoneAndReaderTest {
     }
 
     @Test fun aSetupLinkShowsTheAddressAndChangesNothingUntilLinkIsTapped() {
-        val a = Robolectric.buildActivity(SettingsActivity::class.java, link("cccc://setup?board=https%3A%2F%2Fother-dell.example.ts.net")).setup().get()
+        val a = Robolectric.buildActivity(SettingsActivity::class.java, link("cccc://setup?board=https%3A%2F%2Fother-server.example.ts.net")).setup().get()
         idle()
         assertTrue(dialog().isShowing)
-        assertTrue(dialogText(), dialogText().contains("https://other-dell.example.ts.net/"))
+        assertTrue(dialogText(), dialogText().contains("https://other-server.example.ts.net/"))
         assertTrue(dialogText(), dialogText().contains("It replaces " + Prefs.DEFAULT_URL))
         assertEquals("nothing is saved by the link itself", Prefs.DEFAULT_URL, Prefs(ctx).boardUrl)
         dialog().getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
         waitFor { text(a).contains("Up to date") }
-        assertEquals("https://other-dell.example.ts.net/", Prefs(ctx).boardUrl)
-        assertEquals("https://other-dell.example.ts.net/", a.window.decorView.findViewsOfType<EditText>().single().text.toString())
-        assertTrue(text(a).contains("at other-dell.example.ts.net"))
+        assertEquals("https://other-server.example.ts.net/", Prefs(ctx).boardUrl)
+        assertEquals("https://other-server.example.ts.net/", a.window.decorView.findViewsOfType<EditText>().single().text.toString())
+        assertTrue(text(a).contains("at other-server.example.ts.net"))
     }
 
     @Test fun cancellingASetupLinkKeepsTheOldBoard() {
@@ -254,9 +254,9 @@ class PhoneAndReaderTest {
         val root = a.window.decorView
         val url = root.findViewsOfType<EditText>().single()
         assertEquals(Prefs.DEFAULT_URL, url.text.toString())
-        url.setText("my-dell.example.ts.net")
+        url.setText("my-server.example.ts.net")
         root.findViewsOfType<Button>().first { it.text == "Save" }.performClick()
-        assertEquals("https://my-dell.example.ts.net/", Prefs(ctx).boardUrl)
+        assertEquals("https://my-server.example.ts.net/", Prefs(ctx).boardUrl)
     }
 
     @Test fun voiceNamesReadNaturally() {
@@ -277,7 +277,7 @@ class PhoneAndReaderTest {
         assertEquals(listOf("no reply yet in this session"), told)
     }
 
-    @Test fun readerFallsBackWhenTheDellsVoiceIsDown() {
+    @Test fun readerFallsBackWhenTheServersVoiceIsDown() {
         val told = mutableListOf<String>()
         // FakeApi.tts answers 503; with no text to fall back on, it says so instead of reading nothing
         val r = BoardReplyReader(ctx, FakeApi(), Prefs(ctx), CoroutineScope(SupervisorJob() + Dispatchers.Main)) { told += it }

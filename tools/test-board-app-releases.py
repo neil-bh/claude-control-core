@@ -5,7 +5,7 @@
     a url that is exactly that release's asset in app-releases); anything else counts as "nothing from GitHub"
   * GitHub is asked only when enabled: never by a throwaway or a test unless BOARD_APP_RELEASES_BASE points at a stand-in
   * answers are kept 10 minutes; all apps are asked in parallel and a slow GitHub costs at most about 3 seconds
-  * the newer of GitHub's release and this computer's copy is offered (this computer's stays as dell_download), in the apps API
+  * the newer of GitHub's release and this computer's copy is offered (this computer's stays as server_download), in the apps API
     and the Companion's info; a server copy that cannot be downloaded does not count
   * android-auto/tools/publish and windows/tools/publish --github hand the right arguments to app-releases' tools/publish
     (a stand-in here), and refuse a build with uncommitted changes
@@ -132,18 +132,18 @@ br.reset()
 g = {"version": "1.8.0", "sha256": "ab" * 32, "size": 1234, "url": DL + "t/a.exe", "date": "2026-11-18", "title": "T", "page": "p", "readme": "r"}
 check("choose: GitHub's when it is as new or newer, or this computer has none; this computer's when GitHub is older or absent",
       br.choose(g, "1.7.1") == "github" and br.choose(g, "1.8.0") == "github" and br.choose(g, None) == "github"
-      and br.choose(g, "1.9.0") == "dell" and br.choose(None, "1.0") == "dell" and br.choose(g, "1.10.0") == "dell")
+      and br.choose(g, "1.9.0") == "server" and br.choose(None, "1.0") == "server" and br.choose(g, "1.10.0") == "server")
 e = br.merge({"version": "1.7.1", "download": "/api/control/apps/TunnelControl.exe", "available": True}, "tunnel", g, "")
-check("merge: GitHub newer: its URL, SHA-256 and size are offered, this computer's download kept as dell_download",
-      e["source"] == "app-releases" and e["download"] == g["url"] and e["dell_download"] == "/api/control/apps/TunnelControl.exe"
+check("merge: GitHub newer: its URL, SHA-256 and size are offered, this computer's download kept as server_download",
+      e["source"] == "app-releases" and e["download"] == g["url"] and e["server_download"] == "/api/control/apps/TunnelControl.exe"
       and e["version"] == "1.8.0" and e["sha256"] == "ab" * 32 and e["released"] == "2026-11-18"
       and e["readme"].endswith("/apps/tunnel-control/README.md"), json.dumps(e))
 e = br.merge({"version": "1.9.0", "download": "/api/control/apps/TunnelControl.exe"}, "tunnel", g, "")
-check("merge: this computer newer: this computer's is offered, GitHub's noted", e["source"] == "dell" and e["download"] == "/api/control/apps/TunnelControl.exe" and e["github"]["version"] == "1.8.0")
+check("merge: this computer newer: this computer's is offered, GitHub's noted", e["source"] == "server" and e["download"] == "/api/control/apps/TunnelControl.exe" and e["github"]["version"] == "1.8.0")
 e = br.merge({"version": "1.9.0", "download": None, "available": False}, "tunnel", g, "")
 check("merge: a server copy that cannot be downloaded does not count", e["source"] == "app-releases" and e["download"] == g["url"])
 e = br.merge({"version": "1.7.1", "download": "/x"}, "tunnel", None, "GitHub could not be reached")
-check("merge: nothing from GitHub: this computer's, with the reason", e["source"] == "dell" and e["github"] == {"problem": "GitHub could not be reached"})
+check("merge: nothing from GitHub: this computer's, with the reason", e["source"] == "server" and e["github"] == {"problem": "GitHub could not be reached"})
 
 # ---- the apps API and the Companion's info, end to end against the stand-in
 def sha(b): return hashlib.sha256(b).hexdigest()
@@ -160,12 +160,12 @@ br.reset()
 a = board_apps.info("0.58.0")
 check("apps API: Tunnel Control offers GitHub's 1.8.0 over this computer's 1.7.1, server kept as the fallback",
       a["tunnel"]["source"] == "app-releases" and a["tunnel"]["version"] == "1.8.0" and a["tunnel"]["download"].startswith(DL)
-      and a["tunnel"]["dell_download"] == "/api/control/apps/TunnelControl.exe", json.dumps(a["tunnel"]))
+      and a["tunnel"]["server_download"] == "/api/control/apps/TunnelControl.exe", json.dumps(a["tunnel"]))
 check("apps API: RBV Control with nothing on GitHub or this computer says so, from this computer",
-      a["rbv"]["source"] == "dell" and a["rbv"]["github"]["problem"] == "nothing published there yet")
-check("apps API: Claude Control for Windows with nothing on either has no download", a["windows"]["source"] == "dell" and not a["windows"]["download"])
+      a["rbv"]["source"] == "server" and a["rbv"]["github"]["problem"] == "nothing published there yet")
+check("apps API: Claude Control for Windows with nothing on either has no download", a["windows"]["source"] == "server" and not a["windows"]["download"])
 check("apps API: the Companion offers GitHub's 0.5.0, its status judged against 0.5.0",
-      a["companion"]["source"] == "app-releases" and a["companion"]["version"] == "0.5.0" and a["companion"]["dell_download"] == "/api/control/companion/apk"
+      a["companion"]["source"] == "app-releases" and a["companion"]["version"] == "0.5.0" and a["companion"]["server_download"] == "/api/control/companion/apk"
       and a["companion"]["status"]["state"] in ("not_seen", "unknown"), json.dumps(a["companion"]))
 c = board_companion.info()
 check("Companion info: this computer's own fields stay (older apps judge by them), and release names GitHub's build",

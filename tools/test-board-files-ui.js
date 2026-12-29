@@ -98,9 +98,9 @@ sys.stdout.buffer.write(b'\\x89PNG\\r\\n\\x1a\\n'+c(b'IHDR',struct.pack('>IIBBBB
         const hl=await page.evaluate(()=>history.length);
         await page.locator('[data-tab=you]:visible').first().click();
         check(tag+'From you has its own address',await until(page,()=>location.pathname==='/files/from-you'&&window.boardFilesPage.state().tab==='you'));
-        await page.locator('[data-tab=dell]:visible').first().click();
-        check(tag+'server says it is coming next',await until(page,()=>location.pathname==='/files/dell'&&/coming next/.test(document.getElementById('flist').textContent)));
-        if(label==='desktop')await shot(page,'files-'+label+'-'+scheme+'-dell.png');
+        await page.locator('[data-tab=server]:visible').first().click();
+        check(tag+'server says it is coming next',await until(page,()=>location.pathname==='/files/server'&&/coming next/.test(document.getElementById('flist').textContent)));
+        if(label==='desktop')await shot(page,'files-'+label+'-'+scheme+'-server.png');
         await page.locator('[data-tab=claude]:visible').first().click();
         check(tag+'switching tabs adds no Back steps (Back leaves Files, as an app\'s tabs do)',await until(page,()=>location.pathname==='/files/'&&window.boardFilesPage.state().tab==='claude')&&await page.evaluate(()=>history.length)===hl,String(await page.evaluate(()=>history.length))+' vs '+hl);
         await page.reload();await until(page,s=>!!document.querySelector(s),'#flist [data-id="'+pic+'"]');

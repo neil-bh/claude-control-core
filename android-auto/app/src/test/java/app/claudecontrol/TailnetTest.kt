@@ -47,7 +47,7 @@ class TailnetTest {
         real = Tailnet.node
         Tailnet.node = fake
         Tailnet.init(ctx)
-        Prefs(ctx).boardUrl = "https://dell.example/"
+        Prefs(ctx).boardUrl = "https://server.example/"
     }
 
     @After fun tearDown() {
@@ -60,19 +60,19 @@ class TailnetTest {
 
     @Test fun offByDefaultAndNothingStarts() {
         assertFalse(Prefs(ctx).builtInTailscale)
-        assertEquals(Proxy.Type.DIRECT, via("https://dell.example/api/state").type())
+        assertEquals(Proxy.Type.DIRECT, via("https://server.example/api/state").type())
         assertFalse(Tailnet.ensureStarted())
         assertNull(fake.started)
     }
 
     @Test fun onlyTheBoardHostGoesThroughTheNode() {
         Prefs(ctx).builtInTailscale = true
-        val p = via("https://dell.example/api/state")
+        val p = via("https://server.example/api/state")
         assertEquals(Proxy.Type.HTTP, p.type())
         assertEquals(4567, (p.address() as InetSocketAddress).port)
-        assertEquals("claude-control-phone dell.example:443", fake.started)
+        assertEquals("claude-control-phone server.example:443", fake.started)
         assertEquals(Proxy.Type.DIRECT, via("https://github.com/x").type())
-        assertEquals(Proxy.Type.DIRECT, via("http://dell.example/").type())
+        assertEquals(Proxy.Type.DIRECT, via("http://server.example/").type())
         Tailnet.stop() // still wanted: stays up
         assertEquals(0, fake.stops)
         Prefs(ctx).builtInTailscale = false
@@ -86,7 +86,7 @@ class TailnetTest {
         var t = 1_000_000L
         Tailnet.now = { t }
         Prefs(ctx).builtInTailscale = true
-        via("https://dell.example/api/state") // a background refresh starts it
+        via("https://server.example/api/state") // a background refresh starts it
         assertFalse(Tailnet.stopIfIdle())     // just used
         t += Tailnet.IDLE_MS - 1
         assertFalse(Tailnet.stopIfIdle())
@@ -100,14 +100,14 @@ class TailnetTest {
         assertTrue(Tailnet.stopIfIdle())
         assertEquals(1, fake.stops)
         assertNull(Tailnet.proxyAddress())
-        assertEquals(Proxy.Type.HTTP, via("https://dell.example/api/state").type()) // the next request starts it again
+        assertEquals(Proxy.Type.HTTP, via("https://server.example/api/state").type()) // the next request starts it again
         Tailnet.now = { android.os.SystemClock.elapsedRealtime() }
     }
 
     private fun challenge(proxyPort: Int, header: String?): Request? {
-        val req = Request.Builder().url("https://dell.example/").apply { header?.let { header("Proxy-Authorization", it) } }.build()
+        val req = Request.Builder().url("https://server.example/").apply { header?.let { header("Proxy-Authorization", it) } }.build()
         val client = okhttp3.OkHttpClient()
-        val address = Address("dell.example", 443, client.dns, client.socketFactory, client.sslSocketFactory, client.hostnameVerifier, null, client.proxyAuthenticator, null, client.protocols, client.connectionSpecs, client.proxySelector)
+        val address = Address("server.example", 443, client.dns, client.socketFactory, client.sslSocketFactory, client.hostnameVerifier, null, client.proxyAuthenticator, null, client.protocols, client.connectionSpecs, client.proxySelector)
         val route = Route(address, Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", proxyPort)), InetSocketAddress("127.0.0.1", proxyPort))
         val res = Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(407).message("auth").build()
         return Tailnet.proxyAuthenticator.authenticate(route, res)
@@ -129,9 +129,9 @@ class TailnetTest {
     }
 
     @Test fun errorPageOffersTheRightThing() {
-        val off = LoadProblem.network(LoadProblem.ERROR_TIMEOUT, null, "dell.example", online = true, vpn = false)
+        val off = LoadProblem.network(LoadProblem.ERROR_TIMEOUT, null, "server.example", online = true, vpn = false)
         assertTrue(off.offerBuiltIn && off.offerTailscale)
-        val on = LoadProblem.network(LoadProblem.ERROR_CONNECT, null, "dell.example", online = true, vpn = false, builtIn = true)
+        val on = LoadProblem.network(LoadProblem.ERROR_CONNECT, null, "server.example", online = true, vpn = false, builtIn = true)
         assertFalse(on.offerBuiltIn || on.offerTailscale)
         assertEquals("https://login.tailscale.com/a/x", LoadProblem.signIn("https://login.tailscale.com/a/x").signInUrl)
     }

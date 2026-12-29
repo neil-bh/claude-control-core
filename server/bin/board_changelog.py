@@ -217,7 +217,7 @@ def clean(doc, app=None):
         notes = e.get("notes") if isinstance(e.get("notes"), list) else []
         title = re.sub(r"\s+", " ", title).strip()
         server = e.get("server_only") is True
-        m = re.search(r"\s*\((?:dell|server)[ -]only\)\s*$", title, re.I)
+        m = re.search(r"\s*\(server[ -]only\)\s*$", title, re.I)
         if m:
             server, title = True, title[:m.start()]
         x = {"version": ver, "date": date if _DATE.fullmatch(date) else "", "title": _cap(title, TITLE_MAX),

@@ -14,7 +14,7 @@ Questions are not files: open questions are answered in the board's Needs sheet 
 shows a one-line link to it while any is waiting.
 
 Routes (all GET unless said):
-  /files/  /files/from-you  /files/dell[/…]  /files/i/<id>  /files/c/<name>   the page (owner only; 403 otherwise)
+  /files/  /files/from-you  /files/server[/…]  /files/i/<id>  /files/c/<name>   the page (owner only; 403 otherwise)
   /files/manifest.webmanifest  /files/sw.js  /files/icon*.png|svg           the app's files (public, static)
   POST /files/share-target                                                 the Share sheet (handled by the board)
   /api/files/feed     owner only: transcript items, disk free, store usage split by direction
@@ -87,7 +87,7 @@ STATIC = {"/files/manifest.webmanifest": ("files-manifest.webmanifest", "applica
           "/files/icon.svg": ("files-icon.svg", "image/svg+xml"),
           **{f"/files/icon-{n}.png": (f"files-icon-{n}.png", "image/png") for n in (32, 96, 192, 512)},
           "/files/icon-maskable-512.png": ("files-icon-maskable-512.png", "image/png")}
-PAGE_RE = re.compile(r"^/files/(?:from-you|dell(?:/.*)?|i/[A-Za-z0-9_-]{1,80}|c/[A-Za-z0-9._ -]{1,80})?$")
+PAGE_RE = re.compile(r"^/files/(?:from-you|server(?:/.*)?|i/[A-Za-z0-9_-]{1,80}|c/[A-Za-z0-9._ -]{1,80})?$")
 CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'; "
        "img-src data: blob: 'self'; media-src 'self' blob:; font-src 'self'; manifest-src 'self'; worker-src 'self'; "
        "base-uri 'self'; form-action 'none'")
@@ -224,7 +224,7 @@ def handle_get(h, path, q):
         return True
     focus = path[len("/files/i/"):] if path.startswith("/files/i/") else ""
     demo = (q.get("demo") or [""])[0] == "1"
-    tab = "you" if path.startswith("/files/from-you") else "dell" if path.startswith("/files/dell") else "claude"
+    tab = "you" if path.startswith("/files/from-you") else "server" if path.startswith("/files/server") else "claude"
     if focus:
         m = board_store.get(focus) if board_store.ID_RE.match(focus) else None
         if m and m.get("dir") == "in":
@@ -602,7 +602,7 @@ function trMatch(i){var words=Q.trim().toLowerCase().split(/\s+/).filter(Boolean
   var hay=[i.title,i.desc,i.name,i.project].join(' ').toLowerCase();return words.every(function(w){return hay.indexOf(w)>=0})}
 function trItems(){return (TR.items||[]).filter(function(i){return i.kind!=='question'&&!(i.kind==='file'&&HIDE[i.id])})}
 function items(){var out;
-  if(TAB==='dell')return [];
+  if(TAB==='server')return [];
   if(active()){out=(RES&&RES.key===key()?RES.items:[]).slice();if((TAB==='claude'||everywhere())&&!PIN&&!UNS)trItems().filter(trMatch).forEach(function(i){out.push(i)})}
   else{var inn=TAB==='you';out=all().filter(function(i){return (i.dir==='in')===inn});if(!inn)out=out.concat(trItems())}
   return out.sort(function(a,b){return b.ts-a.ts})}
@@ -644,11 +644,11 @@ function skel(n){var o='<div class="skl" aria-hidden="true">';while(n--)o+='<div
 function emptyHtml(){if(active())return SBUSY?'<div class="status">Searching…</div>':'<div class="empty"><span class="big">'+ic('search')+'</span><b>Nothing matches</b><span class="eh">Try fewer or different words.</span><button class="btn" type="button" data-f="clear">Clear the search</button></div>';
   if(TAB==='you')return '<div class="empty"><img class="ecc" src="/pwa/cc-idle.svg" width="104" height="104" alt=""><b>Nothing sent yet</b><span>Files you send appear here.</span><button class="btn pri" type="button" data-f="add">'+ic('plus')+'Upload files</button></div>';
   return TR.ready||LAST?'<div class="empty"><img class="ecc" src="/pwa/cc-idle.svg" width="104" height="104" alt=""><b>Nothing from Claude yet</b><span>Pages and files sessions hand you show here.</span><button class="btn" type="button" data-f="add">'+ic('plus')+'Upload files</button></div>':skel(6)}
-function dellHtml(){return '<div class="soon"><span class="big">'+ic('dell')+'</span><b>@@Host@@’s own folders, coming next</b><span>Inbox, @@HOST@@ files and projects.</span>'+
+function serverHtml(){return '<div class="soon"><span class="big">'+ic('server')+'</span><b>@@Host@@’s own folders, coming next</b><span>Inbox, @@HOST@@ files and projects.</span>'+
   '<ul><li>· Inbox: everything you send, as plain files</li><li>· Files: your general area on @@HOST@@</li><li>· Projects: read-only, secrets never shown</li></ul></div>'}
 function body(){var o='';var qn=questions().length;
   if(TAB==='claude'&&qn&&!active())o+='<a class="qlink" href="/?needs=1" data-f="answer">'+ic('question')+'<span>'+qn+' question'+(qn===1?'':'s')+' waiting</span><i>Answer ›</i></a>';
-  if(TAB==='dell')return dellHtml();
+  if(TAB==='server')return serverHtml();
   if(TAB==='claude'&&SECW&&!active())o+='<a href="/secrets/" role="button" class="qlink sec" data-f="secrets">'+ic('lock')+'<span>'+(SECW===1?'A secret is waiting for you':SECW+' secrets are waiting for you')+' in Secrets</span><i>Open ›</i></a>';
   var g=ordered();
   if(active()){o+='<div class="status" role="status">'+(SBUSY&&(!RES||RES.key!==key())?'Searching…':RES&&RES.err?'Search failed ('+esc(RES.err)+')':num(g.live.length)+' shown'+(RES&&RES.total>RES.items.length?' of '+num(RES.total)+' kept':'')+(everywhere()?' · '+num(g.live.filter(function(i){return i.dir==='in'}).length)+' from you, '+num(g.live.filter(function(i){return i.dir!=='in'}).length)+' from Claude':'')+'<button class="btn" type="button" data-f="clear">Clear</button>')+'</div>'}
@@ -669,23 +669,23 @@ function draw(){var L=$('flist');var h=body();
 function observe(){if(!window.IntersectionObserver)return;if(IO){IO.disconnect();IO=null}var b=$('fmorebtn');if(!b||b.disabled)return;
   IO=new IntersectionObserver(function(en){if(en.some(function(e){return e.isIntersecting})){IO.disconnect();IO=null;more()}},{rootMargin:'0px 0px 300px 0px'});IO.observe(b)}
 function meLc(){try{return window.boardMe?window.boardMe().lc:'you'}catch(e){return 'you'}}
-var TABS=[['claude','From Claude','spark'],['you','From '+meLc(),'up'],['dell','@@SHORT@@','dell']];
+var TABS=[['claude','From Claude','spark'],['you','From '+meLc(),'up'],['server','@@SHORT@@','server']];
 document.addEventListener('board:me',function(){TABS[1][1]='From '+meLc();try{LASTH='';draw()}catch(e){}});
 function counts(){var c=all().filter(function(i){return i.dir!=='in'&&unread(i)}).length+trItems().filter(unread).length;return {claude:c}}
 function chrome(){var c=counts(),qn=questions().length;
   var tabs=TABS.map(function(t){var n=t[0]==='claude'&&c.claude?'<i class="n" aria-label="'+c.claude+' new">'+(c.claude>99?'99+':c.claude)+'</i>':'';return [t,n]});
   var th=tabs.map(function(x){return '<button type="button" role="tab" data-tab="'+x[0][0]+'" aria-selected="'+(TAB===x[0][0])+'">'+esc(x[0][1])+x[1]+'</button>'}).join('');
   if($('ftabs').dataset.h!==th){$('ftabs').dataset.h=th;$('ftabs').innerHTML=th}
-  var rn=tabs.map(function(x){return '<button type="button" role="tab" data-tab="'+x[0][0]+'" aria-selected="'+(TAB===x[0][0])+'">'+ic(x[0][2])+'<span>'+esc(x[0][1])+'</span>'+(x[0][0]==='dell'?'<i class="soonb">soon</i>':x[1])+'</button>'}).join('');
+  var rn=tabs.map(function(x){return '<button type="button" role="tab" data-tab="'+x[0][0]+'" aria-selected="'+(TAB===x[0][0])+'">'+ic(x[0][2])+'<span>'+esc(x[0][1])+'</span>'+(x[0][0]==='server'?'<i class="soonb">soon</i>':x[1])+'</button>'}).join('');
   var rnav=document.querySelector('.rnav');if(rnav.dataset.h!==rn){rnav.dataset.h=rn;rnav.innerHTML=rn}
   var rq=document.querySelector('.rail .rq'),rqh=qn?'<a class="qlink" href="/?needs=1" data-f="answer">'+ic('question')+'<span>'+qn+' question'+(qn===1?'':'s')+'</span><i>Answer ›</i></a>':'';if(rq.dataset.h!==rqh){rq.dataset.h=rqh;rq.innerHTML=rqh}
   $('ftitle').textContent=wide()?TABS.filter(function(t){return t[0]===TAB})[0][1]:'Files';
   $('fverbar').style.display=wide()?'none':'';
   $('fdemo').hidden=!BOOT.demo;
   var ch=chips();if($('fchips').dataset.h!==ch){var x=$('fchips').scrollLeft;$('fchips').dataset.h=ch;$('fchips').innerHTML=ch;$('fchips').scrollLeft=x;fade()}
-  $('fchipsw').hidden=TAB==='dell';
-  var vb=$('fview');vb.innerHTML=ic(VIEW==='grid'?'list':'grid');vb.setAttribute('aria-label',VIEW==='grid'?'Show as a list':'Show as a grid');vb.title=vb.getAttribute('aria-label');vb.hidden=TAB==='dell';
-  $('fsearch').hidden=TAB==='dell';
+  $('fchipsw').hidden=TAB==='server';
+  var vb=$('fview');vb.innerHTML=ic(VIEW==='grid'?'list':'grid');vb.setAttribute('aria-label',VIEW==='grid'?'Show as a list':'Show as a grid');vb.title=vb.getAttribute('aria-label');vb.hidden=TAB==='server';
+  $('fsearch').hidden=TAB==='server';
   var sb=$('fselbar');sb.hidden=!SEL;$('ftop').classList.toggle('selecting',!!SEL);if(SEL)$('fseln').textContent=Object.keys(SEL).length+' selected';
   $('fqx').hidden=!Q;if(document.activeElement!==$('fq')&&$('fq').value!==Q)$('fq').value=Q;
   $('fstore').innerHTML=railStore();paneDraw();fade();
@@ -902,7 +902,7 @@ window.filesUploads={jobs:function(){return UP.jobs.map(function(j){return {k:j.
 
 /* ---------- tabs ---------- */
 function setTab(t){if(t===TAB)return;TAB=t;SEL=null;CUR=null;if(t!=='claude')UNS=false;if(active()){RES=null;soon(0)}
-  var p=t==='you'?'/files/from-you':t==='dell'?'/files/dell':'/files/';try{history.replaceState(history.state,'',p+location.search)}catch(e){}
+  var p=t==='you'?'/files/from-you':t==='server'?'/files/server':'/files/';try{history.replaceState(history.state,'',p+location.search)}catch(e){}
   LASTH='';FRESH={};draw();seen();window.scrollTo(0,0);var m=$('fmain');if(m)m.scrollTop=0}
 
 /* ---------- events ---------- */
@@ -1042,7 +1042,7 @@ for _n in ("plus", "cc", "back", "search", "x", "grid", "more", "all", "dl", "tr
 
 # 0.122.0: the page's first bytes are its frame, not an empty shell. These are the tab strip, rail list, filter chips and list rows
 # the script draws after it starts, written out server-side in the same markup (the script replaces them in place, so nothing moves).
-_TABS = (("claude", "From Claude", "spark"), ("you", "From you", "up"), ("dell", "@@SHORT@@", "dell"))
+_TABS = (("claude", "From Claude", "spark"), ("you", "From you", "up"), ("server", "@@SHORT@@", "server"))
 _KINDS = ("Pictures", "Video", "Audio", "Docs", "Pages", "Apps", "Other")
 
 
@@ -1051,12 +1051,12 @@ def _skeleton(tab):
     sel = lambda t: "true" if t == tab else "false"
     tabs = "".join('<button type="button" role="tab" data-tab="%s" aria-selected="%s">%s</button>' % (k, sel(k), lbl) for k, lbl, _ in _TABS)
     rnav = "".join('<button type="button" role="tab" data-tab="%s" aria-selected="%s">%s<span>%s</span>%s</button>'
-                   % (k, sel(k), _I(ic), lbl, '<i class="soonb">soon</i>' if k == "dell" else "") for k, lbl, ic in _TABS)
+                   % (k, sel(k), _I(ic), lbl, '<i class="soonb">soon</i>' if k == "server" else "") for k, lbl, ic in _TABS)
     chip = lambda lbl, on=False, kind=None: ('<button class="chip" type="button" data-f="kind"%s aria-pressed="%s">%s%s</button>'
                                             % (' data-k=""' if kind == "" else "", "true" if on else "false", _I("check"), lbl))
     chips = (chip("All", True, "") + "".join(chip(k) for k in _KINDS) + chip("Pinned") + (chip("Unseen") if tab == "claude" else "")
              + '<select class="chip" id="fproj" aria-label="Project"><option value="">All projects</option></select>')
     rows = "".join('<div class="row sk"><span class="th"></span><span class="nm"><i></i><i></i></span></div>' for _ in range(9))
-    return {"__SK_TABS__": tabs, "__SK_RNAV__": rnav, "__SK_CHIPS__": chips, "__SK_CHIPSW__": " hidden" if tab == "dell" else "",
+    return {"__SK_TABS__": tabs, "__SK_RNAV__": rnav, "__SK_CHIPS__": chips, "__SK_CHIPSW__": " hidden" if tab == "server" else "",
             "__SK_STORE__": '<div class="sk"><i></i><i></i></div>',
-            "__SK_LIST__": "" if tab == "dell" else '<div class="skl" aria-hidden="true"><div class="day sk"><i></i></div>' + rows + "</div>"}
+            "__SK_LIST__": "" if tab == "server" else '<div class="skl" aria-hidden="true"><div class="day sk"><i></i></div>' + rows + "</div>"}
