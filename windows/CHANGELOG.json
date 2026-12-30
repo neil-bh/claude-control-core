@@ -2,6 +2,14 @@
   "app": "windows",
   "entries": [
     {
+      "version": "1.7.16",
+      "date": "2026-12-30",
+      "title": "The original icon, full size",
+      "notes": [
+        "The app's icon is Claude Control's own again, large and clear, without the Windows badge in the corner. If Windows still shows the old one on a pinned button, unpin it and pin it again."
+      ]
+    },
+    {
       "version": "1.7.15",
       "date": "2026-12-29",
       "title": "Send wake signal",

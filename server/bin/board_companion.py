@@ -185,7 +185,7 @@ def handle_get(handler, path):
 
 
 def _glyph():
-    """The small companion mark (Claude Control's with a phone badge: pwa/companion.svg, made by android-auto/tools/make-icons), inline: no extra request."""
+    """The app's small icon (Claude Control's own, no badge: pwa/companion.svg, made by android-auto/tools/make-icons), inline: no extra request."""
     try:
         with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "pwa", "companion.svg"), encoding="utf-8") as f:
             svg = f.read().strip()
@@ -219,7 +219,7 @@ PAGE = r"""<style>
 </style><script>
 (function(){
 var A=window.boardApp;if(!A)return;
-var GLYPH=__GLYPH__,GLYPH2=GLYPH.replace(/cccc-m/g,'cccc-m2'),  /* two copies on the page: each needs its own mask id */
+var GLYPH=__GLYPH__,GLYPH2=GLYPH.replace(/cccc-m/g,'cccc-m2'),  /* two copies on the page: each needs its own ids */
     NAME='__NAME__',SHORT='__SHORT__';
 var esc=window.boardEsc;  /* the owner's page carries the shared helper (board_api_client.js) */
 /* a car-sized screen (the board's own wide-and-short layout) is not where an app is installed */

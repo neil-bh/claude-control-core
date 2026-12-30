@@ -49,8 +49,8 @@ if [ -n "$(git -C "$HERE" status --porcelain -- . 2>/dev/null)" ]; then COMMIT="
 work="$(mktemp -d "${TMPDIR:-/tmp}/ccw-build.XXXXXX")"
 syso="$HERE/rsrc_windows_amd64.syso"
 trap 'rm -rf "$work"; rm -f "$syso"' EXIT
-# the exe's icon (Explorer, Start, Add/Remove Programs, and the window and taskbar button) is the board's own app
-# icon: assets/appicon.ico is the Windows app's own icon (blue ground, window badge), every size rendered natively by tools/make-brand (tools/test-brand-icons.py checks it)
+# the exe's icon (Explorer, Start, Add/Remove Programs, and the window and taskbar button) is Claude Control's
+# plain icon, the same as the board's: assets/appicon.ico, every size rendered natively by tools/make-brand (tools/test-brand-icons.py checks it)
 IFS=. read -r a b c d <<<"$VERSION.0.0.0"
 cat > "$work/info.json" <<JSON
 {

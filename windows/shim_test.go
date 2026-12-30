@@ -67,11 +67,10 @@ func TestUserAgent(t *testing.T) {
 	}
 }
 
-// The window's and the taskbar's icon is Claude Control for Windows' own (blue ground, window badge; the board's and the
-// Android app's differ): the exe's icon resource is assets/appicon.ico (native 16..256, the badge-less head at 16..32) and
-// the PNG Wails falls back to is the 256 px icon. tools/make-brand writes both and tools/test-brand-icons.py proves they
-// are byte-for-byte what it makes; here we check they are really there, and not the board's.
-func TestAppIconIsWindows(t *testing.T) {
+// The window's and the taskbar's icon is the plain Claude Control icon, full size and with no device badge: the exe's icon
+// resource is assets/appicon.ico (native 16..256) and the PNG Wails falls back to is the 256 px icon. Both are the board's
+// own files, byte for byte. (The badged pictures in branding/ are only for listing the two apps side by side.)
+func TestAppIconIsThePlainOne(t *testing.T) {
 	ico, err1 := os.ReadFile("assets/appicon.ico")
 	png, err2 := os.ReadFile("assets/appicon-256.png")
 	if err1 != nil || err2 != nil || len(ico) < 22 || len(png) < 24 {
@@ -83,8 +82,10 @@ func TestAppIconIsWindows(t *testing.T) {
 	if !bytes.HasPrefix(png, []byte("\x89PNG")) || png[16] != 0 || png[17] != 0 || png[18] != 1 || png[19] != 0 {
 		t.Errorf("appicon-256.png must be a 256 px PNG")
 	}
-	if boards, err := os.ReadFile("../server/bin/pwa/icon-256.png"); err == nil && bytes.Equal(png, boards) {
-		t.Errorf("appicon-256.png must be the Windows icon, not the board's")
+	for name, ours := range map[string][]byte{"icon-256.png": png, "favicon.ico": ico} {
+		if boards, err := os.ReadFile("../server/bin/pwa/" + name); err == nil && !bytes.Equal(ours, boards) {
+			t.Errorf("the Windows icon must be the board's own %s", name)
+		}
 	}
 }
 
