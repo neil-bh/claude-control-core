@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """make-icons: every Claude Control Android icon, generated from the one master mark.
 
-Since the CC release the Android app icon is CC's head (branding/cc-icon.svg, drawn by tools/make-brand: cc_svg, cc_head,
-cc_badge_svg) on the night-blue ground, the same as the board's tab and install icon and Windows. The launcher layers are
-the small-size head (flat fills, no ear pods, no glow) and the themed layer is the one-colour badge silhouette. The
-sunburst (branding/claude-control-mark.svg) remains in the app only as the widgets' small mark (ic_sunburst) and, with a
-phone badge, as the board's Apps-list entry glyph (pwa/companion.svg, "on a phone"). The files keep their cccc- names. tools/make-brand runs this last, so one command regenerates everything.
+The app icon is the plain Claude Control icon (branding/cc-icon.svg, drawn by tools/make-brand: cc_svg, cc_head): CC's head,
+centred and full size on the night-blue ground, the same as the board's tab and install icon and the Windows app. No device
+badge: the badged pictures (branding/cc-android*, cc-windows*) only tell the two apps apart where they are listed side by
+side, on GitHub and in a release list. The themed layer is the same head in one colour. The sunburst
+(branding/claude-control-mark.svg) remains in the app only as the widgets' small mark (ic_sunburst). The files keep their
+cccc- names. tools/make-brand runs this last, so one command regenerates everything.
 
 Writes (run from anywhere; needs rsvg-convert, and Pillow for the preview sheet):
   android-auto/branding/cccc-icon.svg          the full square icon (the source to look at)
   android-auto/branding/cccc-foreground.svg    adaptive-icon foreground, 108x108, mark inside the safe zone
   android-auto/branding/cccc-monochrome.svg    the same in one colour (Android 13 themed icons)
-  android-auto/branding/cccc-glyph.svg         the small one-colour-pair mark with no ground
+  android-auto/branding/cccc-glyph.svg         the small-size icon (bigger head, no fine detail)
   android-auto/branding/cccc-icon-512.png      the full icon, 512x512 (store listings, release pages)
   android-auto/app/src/main/res/drawable/ic_launcher_{bg,fg,mono}.xml   (vector drawables)
   android-auto/app/src/main/res/mipmap-*dpi/ic_launcher.png, ic_launcher_round.png   (legacy launchers)
@@ -47,49 +48,32 @@ def _load_brand():
 
 
 MB = _load_brand()
-RAY, RAY2, NIGHT = "#e8794f", "#f0a868", "#0d1120"
-# THE mark, read from branding/claude-control-mark.svg (the single source; tools/make-brand makes the rest from it).
-_M = open(os.path.join(REPO, "branding", "claude-control-mark.svg"), encoding="utf-8").read()
-LONG, SHORT = re.findall(r'stroke-width="2\.[25]" d="([^"]+)"', _M)
-CORE_R = float(re.search(r'<circle cx="12" cy="12" r="([0-9.]+)"', _M).group(1))
-PHONE = ("M9.2 1.8H14.8Q17.6 1.8 17.6 4.6V19.4Q17.6 22.2 14.8 22.2H9.2Q6.4 22.2 6.4 19.4V4.6Q6.4 1.8 9.2 1.8Z"
-         "M8.5 4.6H15.5V17.4H8.5Z"
-         "M10.85 19.75a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0 -2.3 0Z")
-PHONE_CY = 12.0  # the glyph's centre on its grid
-
-
-def mark(cx, cy, s, long=RAY, short=RAY2, dot=RAY, mono=False):
-    """The master mark: rays round a core (mono is the same shape in one colour)."""
-    rays = (f'<path stroke="{long}" stroke-width="2.5" d="{LONG}"/><path stroke="{short}" stroke-width="2.2" d="{SHORT}"/>')
-    core = f'<circle cx="12" cy="12" r="{CORE_R}" fill="{dot}" stroke="none"/>'
-    return (f'<g transform="translate({cx} {cy}) scale({s}) translate(-12 -12)" fill="none" stroke-linecap="round">{rays}{core}</g>')
-
-
-DEFS = ('<defs><radialGradient id="bg" cx="30%" cy="22%" r="95%"><stop offset="0" stop-color="#1b2034"/>'
-        '<stop offset=".55" stop-color="#0d1120"/><stop offset="1" stop-color="#07090f"/></radialGradient>'
-        '<radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ec8a63" stop-opacity=".32"/>'
-        '<stop offset="1" stop-color="#ec8a63" stop-opacity="0"/></radialGradient>'
-        '<linearGradient id="bd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4b27a"/>'
-        '<stop offset="1" stop-color="#e8794f"/></linearGradient>' + '</defs>')
+HEAD = (54, 54.28, 0.62)   # on the 108 grid: a launcher shows the middle 72, where this is the plain icon's own size and place
 
 
 def icon_svg():
-    """The full Android icon (512, rounded square, green ground, phone badge): branding/cc-android.svg, made by tools/make-brand."""
-    return MB.app_svg("android")
+    """The full icon (512, rounded square): Claude Control's own, branding/cc-icon.svg."""
+    return MB.cc_svg("any")
 
 
 def foreground_svg(mono=False):
-    """The adaptive-icon layers on the 108 grid: head and phone badge inside the 66 dp safe circle (themed: one colour)."""
-    return MB.app_mono_svg("android") if mono else MB.app_adaptive_fg_svg("android")
+    """The adaptive-icon layers on the 108 grid: the head alone, inside the 66 dp safe circle (themed: one colour, the visor cut out)."""
+    hx, hy, hs = HEAD
+    at = f'<g transform="translate({hx} {hy}) scale({hs}) translate(-48 -34.1)">'
+    if not mono:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">{MB.NIGHT_DEFS}<defs>{MB.CC_DEFS}</defs>{at}{MB.cc_head()}</g></svg>'
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108"><defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="108" height="108">'
+            f'<rect width="108" height="108" fill="#000"/>{at}<g fill="#fff">'
+            '<rect x="16" y="15" width="64" height="50" rx="24"/><rect x="8" y="33" width="11" height="22" rx="5.5"/><rect x="77" y="33" width="11" height="22" rx="5.5"/>'
+            '<circle cx="48" cy="7.5" r="5.6"/><rect x="46.2" y="8" width="3.6" height="9"/></g><rect x="24" y="24" width="48" height="31" rx="15.5" fill="#000"/>'
+            '<ellipse cx="38" cy="40" rx="5.6" ry="7" fill="#fff"/><ellipse cx="58" cy="40" rx="5.6" ry="7" fill="#fff"/></g></mask></defs>'
+            '<rect width="108" height="108" fill="#000" mask="url(#m)"/></svg>')
 
 
 def glyph_svg():
-    """No ground: for the board's own dark and light themes (the gap round the badge is transparent)."""
-    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
-            '<defs><mask id="cccc-m"><rect width="24" height="24" fill="#fff"/><circle cx="19" cy="19" r="5.4" fill="#000"/></mask>'
-            + '</defs>'
-            f'<g mask="url(#cccc-m)">{mark(11, 11, 0.9)}</g><circle cx="19" cy="19" r="4.6" fill="{RAY}"/>'
-            f'<path transform="translate(19 19) scale(0.27) translate(-12 -{PHONE_CY})" fill="{NIGHT}" fill-rule="evenodd" d="{PHONE}"/></svg>\n')
+    """The small-size icon the board draws inline beside its Android app entry. Its ids start cccc-m: the page rewrites that
+    prefix for its second copy, so the two never share an id."""
+    return re.sub(r'(id="|url\(#)', r'\1cccc-m-', MB.cc_svg("any", small=True))
 
 
 # ---- Android vector drawables (the same geometry, written out: VectorDrawable has no masks or filters) ----
@@ -137,20 +121,8 @@ def _vd(body, size=108):
             f'android:viewportWidth="108" android:viewportHeight="108">\n{body}</vector>\n')
 
 
-def _chip_vd():
-    """The phone badge on the 108 grid (branding/cc-android.svg's chip): a disc with a ring, a phone outline and a speaker bar."""
-    t = MB.APP_THEMES["android"]
-    cx, cy, r = MB.ADAPTIVE["chip"]
-    k = r / 76
-    g = _p(_disc(0, 0, 76), fill=t["chip"], stroke=t["ring"], sw=8)
-    g += _p(_rr(-24, -42, 48, 84, 11), stroke=t["ink"], sw=9) .replace('android:strokeWidth', 'android:strokeLineJoin="round" android:strokeLineCap="round" android:strokeWidth')
-    g += _p("M-9,28H9", stroke=t["ink"], sw=9, cap="round")
-    return _group(k, g, cx=cx, cy=cy, gx=0, gy=0)
-
-
 def vd_foreground():
-    """The adaptive foreground: the full head (flat, without the eye glow, which VectorDrawable cannot blur) at 0.52 and the
-    phone badge, all inside the 66 dp safe circle."""
+    """The adaptive foreground: the full head (flat, without the eye glow, which VectorDrawable cannot blur), inside the 66 dp safe circle."""
     INK, EYE, CORAL = MB.INK, MB.EYE, MB.CORAL
     g = _p("M48,17V9", stroke=INK, sw=4, cap="round")
     g += _p(_disc(48, 7.5, 4.6), fill=CORAL, stroke=INK, sw=2.6)
@@ -160,28 +132,29 @@ def vd_foreground():
     g += _p("M30,31q4,-5 11,-5", stroke="#59FFFFFF", sw=2.6, cap="round")
     g += "".join(_p(_ell(x, 40, 5, 6.2), fill=EYE) for x in (38, 58))
     g += "".join(_p(_disc(x + 1.6, 37.6, 1.6), fill="#FFFFFF") for x in (38, 58))
-    hx, hy, hs = MB.ADAPTIVE["head"]
-    return _vd(_group(hs, g, cx=hx, cy=hy) + _chip_vd())
+    hx, hy, hs = HEAD
+    return _vd(_group(hs, g, cx=hx, cy=hy))
 
 
 def mono_png(out, size=432):
-    """The themed layer is a bitmap (alpha only): a vector cannot cut the gap round the badge out of the head."""
+    """The themed layer is a bitmap (alpha only): a vector cannot cut the visor out of the head."""
     render(os.path.join(BRAND, "cccc-monochrome.svg"), out, size)
 
 
 def vd_background():
-    t = MB.APP_THEMES["android"]
-    c = [x[1:].upper() for x in t["bg"]]
-    return ('<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated by android-auto/tools/make-icons: Claude Control for Android\'s green ground. -->\n'
+    """The plain icon's night-blue ground and faint halo, placed as they are on its tile (the middle 72 of the 108 grid)."""
+    c = [x.upper() for x in re.findall(r'stop-color="#([0-9a-f]{6})"', MB.NIGHT_DEFS)[:3]]
+    eye = MB.EYE[1:].upper()
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated by android-auto/tools/make-icons: the night-blue ground. -->\n'
             '<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"\n'
             '    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">\n'
             '    <path android:pathData="M0,0h108v108h-108z">\n        <aapt:attr name="android:fillColor">\n'
-            '            <gradient android:type="radial" android:centerX="32.4" android:centerY="23.8" android:gradientRadius="102">\n'
+            '            <gradient android:type="radial" android:centerX="39.6" android:centerY="33.8" android:gradientRadius="68.4">\n'
             f'                <item android:offset="0" android:color="#FF{c[0]}" />\n                <item android:offset="0.55" android:color="#FF{c[1]}" />\n'
             f'                <item android:offset="1" android:color="#FF{c[2]}" />\n            </gradient>\n        </aapt:attr>\n    </path>\n'
-            '    <path android:pathData="' + _disc(54, 54, 45) + '">\n        <aapt:attr name="android:fillColor">\n'
-            '            <gradient android:type="radial" android:centerX="54" android:centerY="54" android:gradientRadius="45">\n'
-            f'                <item android:offset="0" android:color="#52{t["glow"][1:].upper()}" />\n                <item android:offset="1" android:color="#00{t["glow"][1:].upper()}" />\n'
+            '    <path android:pathData="' + _disc(54, 54.8, 32.3) + '">\n        <aapt:attr name="android:fillColor">\n'
+            '            <gradient android:type="radial" android:centerX="54" android:centerY="54.8" android:gradientRadius="32.3">\n'
+            f'                <item android:offset="0" android:color="#33{eye}" />\n                <item android:offset="1" android:color="#00{eye}" />\n'
             '            </gradient>\n        </aapt:attr>\n    </path>\n</vector>\n')
 
 
@@ -227,7 +200,7 @@ def main():
     mono_xml = os.path.join(RES, "drawable", "ic_launcher_mono.xml")
     if os.path.exists(mono_xml):       # replaced by the bitmap below: both would be one resource twice
         os.remove(mono_xml)
-    adaptive = ('<?xml version="1.0" encoding="utf-8"?>\n<!-- Claude Control: THE mark (branding/claude-control-mark.svg), generated by android-auto/tools/make-icons. -->\n'
+    adaptive = ('<?xml version="1.0" encoding="utf-8"?>\n<!-- Claude Control: the CC head (branding/cc-icon.svg), generated by android-auto/tools/make-icons. -->\n'
                 '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
                 '    <background android:drawable="@drawable/ic_launcher_bg" />\n    <foreground android:drawable="@drawable/ic_launcher_fg" />\n'
                 '    <monochrome android:drawable="@drawable/ic_launcher_mono" />\n</adaptive-icon>\n')
@@ -257,7 +230,7 @@ def preview(out):
     comp = os.path.join(out, "_adaptive.svg")
     fg = open(os.path.join(BRAND, "cccc-foreground.svg")).read().split(">", 1)[1].rsplit("</svg>", 1)[0]
     i = fg.index("<g transform")
-    fg = fg[:i] + '<rect width="108" height="108" fill="url(#bg)"/><circle cx="54" cy="54" r="45" fill="url(#halo)"/>' + fg[i:]
+    fg = fg[:i] + '<rect width="108" height="108" fill="url(#bg)"/><circle cx="54" cy="54.8" r="32.3" fill="url(#halo)"/>' + fg[i:]
     write(comp, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">' + fg + '</svg>')
     render(comp, os.path.join(out, "_adaptive.png"), 108 * 8)
     ad = Image.open(os.path.join(out, "_adaptive.png")).convert("RGBA")

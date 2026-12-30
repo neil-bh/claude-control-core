@@ -2,6 +2,14 @@
  "app": "companion",
  "entries": [
   {
+   "version": "1.15.1",
+   "date": "2026-12-30",
+   "title": "The original icon, full size",
+   "notes": [
+    "The app's icon is Claude Control's own again, large and clear, without the phone badge in the corner. Themed icons and the car use it too."
+   ]
+  },
+  {
    "version": "1.15.0",
    "date": "2026-12-29",
    "title": "Shared file links open in the app",
