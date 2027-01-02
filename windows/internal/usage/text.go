@@ -62,8 +62,10 @@ func LimitTooltip(s State, l Limit) string {
 			lines = append(lines, "Resets "+At(*w.Reset, r.Now)+" (in "+Dur(*w.Reset-r.Now)+")")
 		}
 	}
-	if s.Offline {
-		lines = append(lines, "Can't reach Claude Control")
+	if s.Waking != "" {
+		lines = append(lines, s.Waking)
+	} else if s.Offline {
+		lines = append(lines, s.status())
 	} else if r != nil {
 		if l == FiveHour {
 			if n := r.Sessions.Needs; n > 0 {
@@ -99,16 +101,20 @@ func clip(s string, n int) string {
 // NeedRows is how many waiting sessions get their own tray row (the tray menu has the same number).
 const NeedRows = 3
 
-// MenuLines are the tray menu's information rows (shown greyed, above the actions).
-func MenuLines(s State) []string {
+func (s State) status() string {
+	if s.Status == "" && s.Offline {
+		return "The server isn't answering"
+	}
+	return s.Status
+}
+
+// MenuLines are the tray menu's information rows (shown greyed, above the actions): the connection, then the limits,
+// the icon's own one (lead) first.
+func MenuLines(s State, lead Limit) []string {
 	r := s.Reading
 	var out []string
-	if s.Offline {
-		p := s.Problem
-		if p == "" {
-			p = "no answer"
-		}
-		out = append(out, "Can't reach Claude Control: "+p)
+	if t := s.status(); t != "" {
+		out = append(out, t)
 	}
 	if r == nil {
 		if !s.Offline {
@@ -116,11 +122,16 @@ func MenuLines(s State) []string {
 		}
 		return out
 	}
-	for _, x := range []struct {
+	type row struct {
 		name string
 		w    *Window
 		far  bool
-	}{{"5-hour", r.FH, false}, {"Weekly", r.SD, true}} {
+	}
+	rows := []row{{"5-hour", r.FH, false}, {"Weekly", r.SD, true}}
+	if lead == Weekly {
+		rows[0], rows[1] = rows[1], rows[0]
+	}
+	for _, x := range rows {
 		if x.w == nil || x.w.Pct == nil {
 			out = append(out, x.name+": no reading")
 			continue

@@ -244,7 +244,7 @@ class PhoneChromeTest {
         val a = Robolectric.buildActivity(app.claudecontrol.phone.SettingsActivity::class.java).setup().get()
         idle()
         val t = texts(a)
-        for (s in listOf("Claude Control", "Settings", "Developer", "About")) assertTrue(s, t.uppercase().contains(s.uppercase()))
+        for (s in listOf("Connection", "Server", "How this phone reaches it", "Sign-in", "Help with a problem")) assertTrue(s, t.uppercase().contains(s.uppercase()))
         for (s in listOf("Voice and car", "Display")) assertFalse("$s moved to the board's Settings page", t.uppercase().contains(s.uppercase()))
         assertFalse(t, t.contains("old web app"))
         // no paragraph of sub-text: every label and hint is short
@@ -313,7 +313,7 @@ class PhoneChromeTest {
         assertEquals(AppsActivity::class.java.name, shadowOf(a).nextStartedActivity.component?.className)
         // the thin screen: it leads to the board's Settings; nothing says CC Companion
         val t = texts(a)
-        assertTrue(t, t.contains("Open Claude Control settings") && !t.contains("CC Companion"))
+        assertTrue(t, t.contains("All settings") && !t.contains("CC Companion"))
     }
 
     @Test fun firstRunShowsTheThreeStepsAndTheChannelsAreGrouped() {

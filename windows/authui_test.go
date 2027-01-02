@@ -49,13 +49,13 @@ func TestCookieJS(t *testing.T) {
 	if strings.Contains(js, "</script>") || !strings.Contains(js, "location.origin!==") || !strings.Contains(js, "Secure; SameSite=Strict") {
 		t.Fatalf("cookie script:\n%s", js)
 	}
-	if !strings.Contains(cookieJS(origin, ""), "Max-Age=0") {
-		t.Fatal("empty token must remove the cookie")
+	if !strings.Contains(signOutNowJS(origin), "Max-Age=0") || !strings.Contains(js, "removeItem('ccw_out')") {
+		t.Fatal("signing out removes the cookie, and signing in lets a later sign-out run again")
 	}
 	// the scripts must at least parse: run them through node when it is here
 	if node, err := exec.LookPath("node"); err == nil {
 		dir := t.TempDir()
-		for name, src := range map[string]string{"a.js": cookieJS(origin, "abc.def"), "b.js": cookieJS(origin, ""), "c.js": authReadyJS,
+		for name, src := range map[string]string{"a.js": cookieJS(origin, "abc.def"), "b.js": signOutNowJS(origin), "c.js": authReadyJS,
 			"d.js": authStateJS(authStateOf(board.State{Phase: board.PhaseRecovery, Recovery: []string{"a", "b"}}))} {
 			p := filepath.Join(dir, name)
 			os.WriteFile(p, []byte(src), 0o600)

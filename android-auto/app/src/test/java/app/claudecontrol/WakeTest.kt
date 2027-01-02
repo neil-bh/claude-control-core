@@ -111,7 +111,7 @@ class WakeTest {
     @Test fun wakeIsOfferedOnlyWhenTheServerDidNotAnswer() {
         val h = "box.tail1.ts.net"
         assertTrue(LoadProblem.network(LoadProblem.ERROR_TIMEOUT, null, h, online = true, vpn = true).offerWake)
-        assertTrue(LoadProblem.http(503, h)!!.offerWake)
+        for (code in listOf(502, 503, 504)) assertFalse("it answered $code, so it is awake", LoadProblem.http(code, h)!!.offerWake)
         assertFalse(LoadProblem.network(0, null, h, online = false, vpn = false).offerWake)
         assertFalse(LoadProblem.insecure(h).offerWake)
         assertNotNull(LoadProblem.unreachableBuiltIn(h))

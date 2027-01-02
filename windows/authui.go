@@ -69,16 +69,18 @@ func authMessage(msg, windowName string) (kind, text string, ok bool) {
 // (Checked 20 Nov 2026 for finding 10: WebView2's cookie manager, which could set it HttpOnly, exists only inside
 // wails/v3's internal/webview2 package; Go forbids importing it and wails v3.1.0's public WebviewWindow exposes no
 // cookie API, only ExecJS. So the script route stays until wails exposes one. Sign out deletes it by the same route.) When the
-// view had no such cookie yet the page is reloaded once (a session flag stops a second reload). token "" removes it.
+// view had no such cookie yet the page is reloaded once (a session flag stops a second reload). Removing it: windowplan.go.
 func cookieJS(origin, token string) string {
-	if token == "" {
-		return `(function(){try{if(location.origin!==` + jsString(origin) + `)return;` +
-			`document.cookie='board_device=; Max-Age=0; Path=/; Secure; SameSite=Strict'}catch(e){}})()`
-	}
-	return `(function(){try{var B=` + jsString(origin) + `;if(location.origin!==B)return;` +
+	return `(function(){try{var B=` + jsString(origin) + `;if(location.origin!==B)return;sessionStorage.removeItem('ccw_out');` +
 		`if(document.cookie.indexOf('board_device=')>=0&&document.cookie.indexOf('board_device=` + "'" + `+` + jsString(token) + `)>=0)return;` +
 		`document.cookie='board_device='+` + jsString(token) + `+'; Max-Age=31536000; Path=/; Secure; SameSite=Strict';` +
 		`if(!sessionStorage.getItem('ccw_ck')){sessionStorage.setItem('ccw_ck','1');location.reload()}}catch(e){}})()`
+}
+
+// putCookieJS puts the cookie in and nothing else: for the sign-in page, which the app itself then leaves.
+func putCookieJS(origin, token string) string {
+	return `(function(){try{if(location.origin!==` + jsString(origin) + `)return;sessionStorage.removeItem('ccw_out');` +
+		`document.cookie='board_device='+` + jsString(token) + `+'; Max-Age=31536000; Path=/; Secure; SameSite=Strict'}catch(e){}})()`
 }
 
 // authReadyJS tells Wails the sign-in page is up (it has no other page script).

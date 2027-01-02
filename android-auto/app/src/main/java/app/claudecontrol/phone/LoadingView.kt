@@ -12,15 +12,17 @@ import app.claudecontrol.art.BotArt
 
 /**
  * What shows while the board loads, instead of a blank screen: the bot at work (the app's icon
- * breathing before), its ring turning, and a line saying what it is waiting for. After a few seconds the line asks
- * the useful question (is Tailscale on?). It moves only while this is showing; with animations off it stands still.
+ * breathing before), its ring turning, and a line saying what it is waiting for. After a few seconds the line says
+ * the likely reason (the server may be asleep). It moves only while this is showing; with animations off it stands still.
  */
 class LoadingView(context: Context) : LinearLayout(context) {
     private val icon = BotView(context).apply { mood = BotArt.Mood.WORKING; loopMs = 3200 }
     private val line = TextView(context)
     private var pulse: ObjectAnimator? = null
-    private val slow = Runnable { if (visibility == VISIBLE) line.text = slowWords }
-    private var host = ""
+    private val slow = Runnable { if (visibility == VISIBLE) { say(context.getString(R.string.loading_slow)); onSlow?.invoke() } }
+
+    /** Called once when it has been taking a while. */
+    var onSlow: (() -> Unit)? = null
 
     init {
         orientation = VERTICAL
@@ -38,12 +40,11 @@ class LoadingView(context: Context) : LinearLayout(context) {
         visibility = GONE
     }
 
-    var slowWords = "Still connecting. Is Tailscale on?"
+    private fun say(words: String) { line.text = words; contentDescription = words }
 
-    fun begin(host: String) {
-        this.host = host
-        line.text = "Connecting to $host"
-        contentDescription = line.text
+    /** [words]: what it is doing, when that is not simply connecting to [name]. */
+    fun begin(name: String, words: String = context.getString(R.string.loading_connecting, name)) {
+        say(words)
         removeCallbacks(slow)
         postDelayed(slow, 7000)
         animate().cancel()

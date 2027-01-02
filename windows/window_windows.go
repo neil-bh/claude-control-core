@@ -74,28 +74,26 @@ func (c *ccw) show() {
 	c.win.Focus()
 }
 
-// openSession shows the window on one project's own page of the board (/?p=<id>).
-func (c *ccw) openSession(project string) {
-	c.show()
-	if c.boardShown.Load() {
-		c.win.SetURL(c.origin + usage.SessionPath(project))
-	}
-}
+// openSession shows the window on one project's own page (/?p=<id>).
+func (c *ccw) openSession(project string) { c.goTo(usage.SessionPath(project)) }
 
-func (c *ccw) openUsage() {
-	c.show()
-	if !c.boardShown.Load() {
-		return // the launcher says why; the board (and this) follows once it answers
-	}
-	c.win.SetURL(c.origin + "/#usage")
-}
+func (c *ccw) openUsage() { c.goTo("/#usage") }
 
 func (c *ccw) openShares() {
 	c.show()
-	if !c.boardShown.Load() {
+	if !c.boardShown.Load() { // the app's own page is up: open Files once Claude Control's has loaded (menuLoaded)
+		c.mu.Lock()
+		c.queued = "files"
+		c.mu.Unlock()
+		c.leaveLauncher()
 		return
 	}
-	c.win.ExecJS(`(function(){var b=document.getElementById('sharesbtn');if(b)b.click()})()`)
+	c.filesOpened()
+}
+
+// filesOpened opens Files in the page that is up, and counts what was new as seen.
+func (c *ccw) filesOpened() {
+	c.win.ExecJS(filesJS)
 	c.mu.Lock()
 	c.st.SharesSeen = float64(time.Now().Unix())
 	c.state.Shares = 0
@@ -141,7 +139,7 @@ func (c *ccw) secondInstance(d application.SecondInstanceData) {
 	}
 }
 
-// message handles what the page script posts (shim.go): links for the default browser, and "try again".
+// message handles what the page script posts (shim.go): links for the default browser, where it is, and the launcher's buttons.
 func (c *ccw) message(w application.Window, msg string, from *application.OriginInfo) {
 	if strings.HasPrefix(msg, "ccw:auth:") {
 		if kind, text, ok := authMessage(msg, w.Name()); ok {
@@ -157,23 +155,44 @@ func (c *ccw) message(w application.Window, msg string, from *application.Origin
 		c.settingsMessage(msg, from)
 		return
 	}
+	src, top := "", ""
+	if from != nil {
+		src, top = from.Origin, from.TopOrigin
+	}
+	if msg == cookieGoneMsg { // a page of the server removed the sign-in cookie: the sign-out is finished
+		c.setDebt(func(d string) string { return cookiePaid(d, msg, src, top) })
+		return
+	}
+	if c.launcherMessage(msg, w.Name(), src, top) {
+		return
+	}
 	switch {
+	case strings.HasPrefix(msg, "ccw:at:"):
+		if w.Name() == "main" && from != nil && isMainFrame(from.IsMainFrame, src, top) && sameOrigin(src, c.origin) {
+			if u := returnAddress(msg, c.origin); u != "" && c.boardShown.Load() {
+				c.mu.Lock()
+				c.ret = u
+				c.mu.Unlock()
+				c.menuLoaded()
+			}
+		}
+	case strings.HasPrefix(msg, "ccw:draft:"):
+		if w.Name() == "main" && from != nil && isMainFrame(from.IsMainFrame, src, top) {
+			if msg == "ccw:draft:0" { // from any page in the window: the launcher and the browser's error page say so too
+				c.draft.Store(false)
+			} else if msg == "ccw:draft:1" && sameOrigin(src, c.origin) {
+				c.draft.Store(true)
+			}
+		}
+	case strings.HasPrefix(msg, "ccw:menu:"):
+		if id := menuPageOf(msg); id != "" && w.Name() == "main" && from != nil && isMainFrame(from.IsMainFrame, src, top) && sameOrigin(src, c.origin) {
+			go c.menuFromOverview(id)
+		}
 	case msg == "ccw:signin":
 		if from != nil && sameOrigin(from.Origin, c.origin) {
 			c.onSigninPage()
 		}
-	case msg == "ccw:retry":
-		c.kick()
-	case msg == "ccw:wake":
-		// only the launcher page (the app's own HTML, shown while Claude Control cannot be reached) has this button
-		if from == nil || !sameOrigin(from.Origin, c.origin) {
-			go c.wakeServer()
-		}
 	case strings.HasPrefix(msg, "ccw:open:"):
-		src := ""
-		if from != nil {
-			src = from.Origin
-		}
 		if u := openTarget(msg, src, c.origin); u != "" {
 			// the board's pop-out buttons (window.open of its own /wall page) become windows of their own;
 			// everything else still goes to the default browser
@@ -240,13 +259,10 @@ func (c *ccw) settingsMessage(msg string, from *application.OriginInfo) {
 			return
 		}
 	}
-	// keep the tray menus' ticks in step with what the page just set
-	c.eachMenu(func(t *trayMenu) {
-		t.alertsItem.SetChecked(next.UsageAlerts)
-		t.needsItem.SetChecked(next.NeedAlerts)
-		t.closeItem.SetChecked(next.CloseToTray)
-		t.startItem.SetChecked(startWithWindows())
-	})
+	if key == "wall_on_top" {
+		c.setWallOnTop(next.WallOnTop) // the pop-out windows that are open follow at once; it saves too
+	}
+	c.refreshMenus()
 	c.save()
 	reply("ok")
 }
@@ -310,28 +326,4 @@ func (c *ccw) switchBoard(next string) {
 		return
 	}
 	c.quit()
-}
-
-func (c *ccw) about() {
-	where := selfPath()
-	if !c.installed {
-		where += " (not the installed copy)"
-	}
-	built := version
-	if commit != "" {
-		built += " (" + commit + ")"
-	}
-	c.app.Dialog.Info().SetTitle("About Claude Control").SetMessage(
-		"Claude Control for Windows " + built + "\nby " + install.Publisher + "\n\n" +
-			"Address: " + c.origin + "\nProgram: " + where + "\nSettings: " + c.setPath + "\n\n" +
-			"The window is Claude Control on the server; the two notification-area icons are your 5-hour and weekly usage " +
-			"(Claude has no monthly limit).").Show()
-}
-
-func (c *ccw) boardAddress() {
-	c.app.Dialog.Info().SetTitle("Claude Control address").SetMessage(
-		"Claude Control is showing " + c.origin + ".\n\nTo use another address, change \"board\" in the settings file " +
-			"that opens next, save it, then Quit and start Claude Control again. (Settings in the window also has this.)").Show()
-	c.save()
-	openPath(c.setPath)
 }

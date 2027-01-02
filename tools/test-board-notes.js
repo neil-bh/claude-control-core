@@ -119,14 +119,15 @@ async function until(page,fn,arg,ms){const end=Date.now()+(ms||6000);while(Date.
         await page.evaluate(()=>{[].forEach.call(document.querySelectorAll('.ctl-term [data-a=x]'),b=>b.click())});await sleep(300);
         /* the row menu, then Clear */
         const items=await page.evaluate(id=>{const s=window.boardApp.state().sessions.find(x=>x.id===id);window.boardEnd.menu(s,60,60);return [].map.call(document.querySelectorAll('.es-menu button'),b=>b.textContent)},t0.id);
-        check(tag+'the session menu (right-click, long press) offers the note',items.includes('Change the note'),JSON.stringify(items));
+        check(tag+'the session menu (right-click, long press) offers the note',items.includes('Edit note…'),JSON.stringify(items));
+        await sleep(250);await shot(page,'notes-'+label+'-menu.png');
         await page.evaluate(()=>{[].find.call(document.querySelectorAll('.es-menu button'),b=>b.dataset.m==='note').click()});
         check(tag+'which opens the editor',await until(page,()=>!document.getElementById('notesheet').hidden&&!document.querySelector('#notesheet [data-n=clear]').hidden));
         await page.click('#notesheet [data-n=clear]');
         check(tag+'Clear removes the note',await (async()=>{for(let i=0;i<40;i++){if(!(t0.t in disk()))return true;await sleep(100)}return false})());
         check(tag+'and it goes from the row and the focus line',await until(page,id=>!document.querySelector('#listb .srow[data-id="'+id+'"] .un'),t0.id));
         const items2=await page.evaluate(id=>{const s=window.boardApp.state().sessions.find(x=>x.id===id);window.boardEnd.menu(s,60,60);const r=[].map.call(document.querySelectorAll('.es-menu button'),b=>b.textContent);document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));return r},t0.id);
-        check(tag+'with no note the menu says "Add a note"',items2.includes('Add a note'),JSON.stringify(items2));
+        check(tag+'with no note the menu says "Add a note"',items2.includes('Add a note…'),JSON.stringify(items2));
         await page.evaluate(()=>{const m=document.querySelector('.es-menu');if(m)m.hidden=true});
         /* Esc cancels without saving; the chips start a line */
         await page.evaluate(t=>window.boardNotes.edit(t),t0.t);await until(page,()=>!document.getElementById('notesheet').hidden);

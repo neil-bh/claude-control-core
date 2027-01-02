@@ -3,8 +3,7 @@ package main
 // The window shows the board itself, unchanged: the board's own page from the server, in WebView2. Two small pieces
 // of this app go in with it.
 //
-// launcherHTML is the window's first page, shown until the board answers (and again with a reason while it cannot
-// be reached at start-up).
+// launcherHTML (launcher.go) is the app's own page, shown while the board cannot be.
 //
 // pageJS is registered to run at the start of every document the window loads (WebView2's
 // AddScriptToExecuteOnDocumentCreated, which Wails uses for a window's JS when it starts from HTML). On the board it
@@ -15,7 +14,7 @@ package main
 
 import (
 	"encoding/json"
-	"html"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -34,8 +33,10 @@ var B=` + jsString(origin) + `,V=` + jsString(version) + `;
 function post(m){try{window.chrome.webview.postMessage(m)}catch(e){}}
 function ready(){post('wails:runtime:ready')}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
+` + quietMenuJS + `
+if(window===window.top&&location.origin!==B)post('ccw:draft:0'); // the launcher, or the browser's error page: nothing typed here to keep
 if(location.origin!==B)return;
-try{window.claudeControlWindows={version:V};document.documentElement.setAttribute('data-ccw-app',V)}catch(e){}
+` + signOutStartJS + `try{window.claudeControlWindows={version:V};document.documentElement.setAttribute('data-ccw-app',V)}catch(e){}
 if(window===window.top&&/^\/signin(\/|$)/.test(location.pathname))post('ccw:signin'); // the board sent the view to its sign-in page: the app signs in natively
 (function(){ // in-window loading state: a calm veil with the working dots until the board has loaded
   try{
@@ -64,8 +65,92 @@ document.addEventListener('click',function(e){
 document.addEventListener('auxclick',function(e){if(e.button!==1)return;var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(a&&out(a.href))e.preventDefault()},true);
 var wo=window.open;
 window.open=function(u){if(u&&String(u)!=='about:blank'&&out(String(u)))return null;return wo.apply(window,arguments)};
-` + settingsPageJS + `
+` + whereJS + settingsPageJS + `
 })();`
+}
+
+// quietMenuJS switches off the browser's own right-click menu where it is no help. It stays on selected text, in a box
+// you can type in, and in the terminal (its copy and paste). It listens last and only ever stops the browser's menu, so
+// a menu the page opens itself is never affected.
+const quietMenuJS = `window.addEventListener('contextmenu',function(e){
+  if(e.defaultPrevented)return;
+  var t=(e.composedPath&&e.composedPath()[0])||e.target;if(t&&t.nodeType!==1)t=t.parentElement;
+  if(!t||!t.closest)return;
+  if(t.closest('.xterm')||t.isContentEditable)return;
+  var f=t.closest('input,textarea');
+  if(f&&!f.disabled&&(f.tagName==='TEXTAREA'||!/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i.test(f.type)))return;
+  var s=window.getSelection&&window.getSelection();
+  if(s&&!s.isCollapsed&&String(s).trim()){
+    if(e.button!==2)return; // the menu key acts on the selection, wherever the focus is
+    for(var i=0;i<s.rangeCount;i++){var q=s.getRangeAt(i).getClientRects();
+      for(var j=0;j<q.length;j++)if(e.clientX>=q[j].left-2&&e.clientX<=q[j].right+2&&e.clientY>=q[j].top-2&&e.clientY<=q[j].bottom+2)return}
+  }
+  e.preventDefault();
+});`
+
+// whereJS tells the app which address the window is on, so it can come back to it after the server was away.
+const whereJS = `
+(function(){
+  if(window!==window.top)return;
+  var last='';function at(){var h=location.href;if(h!==last&&h.length<=2048){last=h;post('ccw:at:'+h)}}
+  ['pushState','replaceState'].forEach(function(k){var f=history[k];history[k]=function(){var r=f.apply(this,arguments);at();return r}});
+  ['hashchange','popstate','pageshow'].forEach(function(k){window.addEventListener(k,at)});at();
+  // unsent typing: the app then leaves this page up when the server goes away. A yes or no only, never the text.
+  var typed=null;function draft(){var d=[].some.call(document.querySelectorAll('textarea,input:not([type]),input[type=text]'),function(e){return !e.readOnly&&!e.disabled&&e.value.trim()&&e.value!==e.defaultValue&&e.getClientRects().length>0});
+    if(d!==typed){typed=d;post('ccw:draft:'+(d?1:0))}}
+  window.addEventListener('pageshow',function(){typed=null;draft()}); // also a page brought back whole by the Back button
+  document.addEventListener('input',draft,true);setInterval(draft,3000);draft();
+})();`
+
+// menuPageJS opens a page of Claude Control's menu. Some of its pages (Files, Secrets) have no menu: with ask, the app is
+// then told, and goes to the Overview for it.
+func menuPageJS(id string, ask bool) string {
+	wait, miss := "n>0", "" // on the Overview it is only a matter of time
+	if ask {
+		wait = "document.readyState!=='complete'&&n>0"
+		miss = ";else try{window.chrome.webview.postMessage('ccw:menu:'+I)}catch(e){}"
+	}
+	return "(function w(n){var I=" + jsString(id) + ";if(window.boardMenu)window.boardMenu.open(I);else if(" + wait + ")setTimeout(w,100,n-1)" + miss + "})(200)"
+}
+
+// menuPageOf is the page a "ccw:menu:" message asks for, "" when it is not one the tray offers.
+func menuPageOf(msg string) string {
+	switch id, _ := strings.CutPrefix(msg, "ccw:menu:"); id {
+	case "connection", "settings":
+		return id
+	}
+	return ""
+}
+
+// LeaveTypingText asks before the window leaves a page with unsent typing on it. Cancel is the default.
+const LeaveTypingText = "You have typed something in Claude Control that has not been sent.\n\nOnly press OK if you can lose it. Cancel keeps the page as it is."
+
+// returnAddress is the address to come back to, from a "ccw:at:" message: only one on the configured origin, and never
+// its sign-in page ("" for anything else).
+func returnAddress(msg, origin string) string {
+	u, ok := strings.CutPrefix(msg, "ccw:at:")
+	if !ok || len(u) > 2048 || !sameOrigin(u, origin) {
+		return ""
+	}
+	for _, r := range u {
+		if r < ' ' || r == 0x7f {
+			return ""
+		}
+	}
+	if _, err := url.Parse(u); err != nil {
+		return origin + "/" // a browser takes it (a stray % after the #, say) but the app could not open it again
+	}
+	path := u[len(strings.TrimRight(origin, "/")):]
+	if p := strings.TrimRight(path, "/"); p == "/signin" || strings.HasPrefix(path, "/signin/") || strings.HasPrefix(path, "/signin?") || strings.HasPrefix(path, "/signin#") {
+		return origin + "/"
+	}
+	return u
+}
+
+// healJS runs when the server answers again after one missed look. The page is left alone, with whatever is being typed
+// in it, unless what is showing is not Claude Control at all: the browser's error page, or its offline page.
+func healJS(origin, back string) string {
+	return "if(location.origin!==" + jsString(origin) + "||/offline$|^50[234]\\b/i.test(document.title))location.replace(" + jsString(back) + ")"
 }
 
 // Backoff is how long the launcher waits before its next try at reaching the board: quick at first (the board is
@@ -80,45 +165,6 @@ func Backoff(failures int) time.Duration {
 		failures = len(steps) - 1
 	}
 	return steps[failures] * time.Second
-}
-
-// launcherHTML is the first page. window.ccwStatus(text, offline, nextSeconds) is how the app updates it: while
-// offline it counts down to the next try and lists what usually fixes it. The last address is shown, so a wrong one
-// (edited in settings.json) is obvious.
-func launcherHTML(origin, version string) string {
-	host := strings.TrimPrefix(strings.TrimPrefix(origin, "https://"), "http://")
-	return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>Claude Control</title>
-<meta name="color-scheme" content="light dark"><style>
-:root{--bg:#f3f4f8;--fg:#10131c;--mut:#6c7489;--accent:#2a78d6;--need:#d03b3b;--line:#dfe3ed}
-@media (prefers-color-scheme:dark){:root{--bg:#07090f;--fg:#eef0f6;--mut:#8a92a8;--accent:#6ba4ff;--need:#ff6471;--line:#232a3e}}
-html,body{height:100%;margin:0}body{background:var(--bg);color:var(--fg);font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;display:grid;place-items:center}
-main{max-width:440px;padding:24px;text-align:center;animation:f .45s ease-out both}h1{font-size:20px;margin:18px 0 4px;font-weight:600}
-p{margin:6px 0;color:var(--mut)}#s.off{color:var(--need)}
-.orbit{position:relative;width:64px;height:64px;margin:auto}
-.orbit i{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px var(--accent);transform:rotate(calc(var(--k)*120deg)) translateY(-24px);animation:o 1.8s ease-in-out infinite;animation-delay:calc(var(--k)*-.6s)}
-.orbit::after{content:"";position:absolute;inset:18px;border-radius:50%;background:var(--accent);opacity:.18;animation:b 1.8s ease-in-out infinite}
-.orbit.stop i{animation:none;opacity:.35;background:var(--need);box-shadow:none}.orbit.stop::after{animation:none;background:var(--need);opacity:.12}
-@keyframes o{0%,100%{opacity:.35;transform:rotate(calc(var(--k)*120deg)) translateY(-24px) scale(.8)}50%{opacity:1;transform:rotate(calc(var(--k)*120deg + 40deg)) translateY(-24px) scale(1.2)}}
-@keyframes b{0%,100%{transform:scale(.8);opacity:.1}50%{transform:scale(1.15);opacity:.28}}
-@keyframes f{from{opacity:0;transform:translateY(6px)}}
-ul{text-align:left;margin:14px auto 0;padding:0 0 0 20px;color:var(--mut);font-size:13px;max-width:340px}
-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){main{animation:none}.orbit i,.orbit::after{animation:none;opacity:.7}}
-button{margin-top:16px;font:600 14px inherit;font-family:inherit;padding:8px 18px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
-button:hover{border-color:var(--accent)}[hidden]{display:none}small{display:block;margin-top:20px;color:var(--mut);font-size:12px}
-</style></head><body><main><div class="orbit" id="sp"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i></div><h1>Claude Control</h1>
-<p id="s" role="status" aria-live="polite">Connecting to Claude Control at ` + html.EscapeString(host) + `…</p>
-<ul id="h" hidden><li>Is Tailscale connected on this PC?</li><li>Is the server switched on? If it is asleep, send it a wake signal and give it a minute.</li><li>Changed the address? Edit <code>board</code> in settings.json.</li></ul>
-<button id="b" hidden>Try now</button> <button id="w" hidden>Send wake signal</button>
-<small>Claude Control for Windows ` + html.EscapeString(version) + `</small></main><script>
-var tm=null;
-window.ccwStatus=function(t,off,next){var s=document.getElementById('s');clearInterval(tm);s.className=off?'off':'';
-document.getElementById('sp').className='orbit'+(off?' stop':'');document.getElementById('b').hidden=!off;document.getElementById('h').hidden=!off;if(!off)document.getElementById('w').hidden=true;
-if(off&&next>0){var n=next;var tick=function(){s.textContent=t+' Trying again in '+n+'s.';if(n>0)n--};tick();tm=setInterval(tick,1000)}else{s.textContent=t}};
-window.ccwWake=function(label,busy){var w=document.getElementById('w');w.textContent=label;w.disabled=!!busy;w.hidden=!label};
-document.getElementById('w').onclick=function(){try{window.chrome.webview.postMessage('ccw:wake')}catch(e){}};
-document.getElementById('b').onclick=function(){window.ccwStatus('Trying again…',false);try{window.chrome.webview.postMessage('ccw:retry')}catch(e){}};
-</script></body></html>`
 }
 
 // openTarget checks a "ccw:open:" message: it must come from the board's own page, and name an http(s) or mailto

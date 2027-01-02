@@ -803,11 +803,13 @@ function asOn(w){return function(){return AS.ok()&&(!w||w())}}
 function asw(o){PD({sec:o.sec,id:o.id,order:o.order,kind:'switch',ic:o.ic,t:o.t,sub:o.sub?{t:o.sub}:null,show:asOn(o.when),on:function(){return !!AS.s[o.key]},toggle:function(){AS.set(o.key,!AS.s[o.key])}})}
 var isAnd=function(){return H.kind==='android'},isWin=function(){return H.kind==='windows'};
 /* Connection: where this app is linked, who it is signed in as, the address, sign out */
-M.add({sec:'account',id:'connection',order:6,kind:'page',ic:D.phone,t:'Connection',pt:'Menu: Connection',pal:true,w:'connection address linked signed in sign out phone server url',h:'Where this app is linked and who it is signed in as',sect:'Connection',groups:1,nohero:1,sets:[['conn','']],show:asOn()});
-PC({sec:'conn',id:'as-link',order:10,kind:'info',ic:D.phone,get t(){return AS.s&&AS.s.signed_in?'Linked and signed in':'Linked, not signed in'},show:asOn(),
+M.add({sec:'account',id:'connection',order:6,kind:'page',ic:D.phone,t:'Connection',pt:'Menu: Connection',pal:true,w:'connection address linked signed in sign out phone server url',h:'The server this app uses and who it is signed in as',sect:'Connection',groups:1,nohero:1,sets:[['conn','']],show:asOn(function(){return !andConnOk()})});
+/* the Android app has its own Connection screen, which also works while the server is asleep: open that one, not a second copy */
+M.add({sec:'account',id:'connection-app',order:6,ic:D.phone,t:'Connection',w:'connection address linked signed in sign out phone server url tailscale',h:'The server, how this phone reaches it, and signing in',show:andConnOk,acts:[{label:'Connection',run:andConn}]});
+PC({sec:'conn',id:'as-link',order:10,kind:'info',ic:D.phone,get t(){return AS.s&&AS.s.signed_in?'Connected and signed in':'Connected, not signed in'},show:asOn(),
   sub:function(){var s=AS.s||{};return {t:s.board_host+(s.signed_in&&s.device_name?' · '+s.device_name:''),c:s.signed_in?'ok':'warn'}}});
-PC({sec:'conn',id:'conn-ts',order:10,ic:D.phone,t:'Built-in Tailscale',sub:{t:'Reach @@HOST@@ without the Tailscale app'},w:'built-in tailscale sign in vpn',show:function(){return andConnOk()},acts:[{label:'Built-in Tailscale: switch it on and sign in',run:andConn}]});
-PC({sec:'conn',id:'as-url',order:20,kind:'field',ic:IC.set,t:'Claude Control address',show:asOn(function(){return isAnd()||(isWin()&&!!AS.s.board_url)}),sub:{t:'@@Host@@ this app is linked to'},value:function(){return AS.s?AS.s.board_url:''},st:null,
+PC({sec:'conn',id:'conn-ts',order:10,ic:D.phone,t:'Built-in Tailscale',sub:{t:'Reach the server without the Tailscale app'},w:'built-in tailscale sign in vpn',show:function(){return andConnOk()},acts:[{label:'Built-in Tailscale: switch it on and sign in',run:andConn}]});
+PC({sec:'conn',id:'as-url',order:20,kind:'field',ic:IC.set,t:'Claude Control address',show:asOn(function(){return isAnd()||(isWin()&&!!AS.s.board_url)}),sub:{t:'Where the app finds the server'},value:function(){return AS.s?AS.s.board_url:''},st:null,
   editing:function(){return AS.ed},edit:function(on){AS.ed=!!on;M.redraw()},
   save:function(v){var b=AS.br();if(!b)return;
     var done=function(r){if(r==='asked'){AS.ed=false;toast('Confirm the change in the window that opened');M.redraw()}else if(r==='ok'){AS.ed=false;M.redraw()}else toast(r==='refused'?'The app refused that change':r)};
@@ -840,11 +842,12 @@ asw({sec:'app',id:'as-car',order:10,ic:D.flow,t:'Moving pictures in the car',sub
 asw({sec:'app',id:'as-chip',order:12,ic:D.focus,t:'“Agents working” chip',sub:'A small count over the page',key:'agent_chip',when:isAnd});
 asw({sec:'app',id:'as-tray',order:10,ic:D.tray,t:'Closing the window keeps it in the tray',sub:'Off: closing the window quits',key:'close_to_tray',when:isWin});
 asw({sec:'app',id:'as-start',order:12,ic:D.power,t:'Start with Windows',sub:'Opens in the tray when you sign in',key:'start_with_windows',when:isWin});
+asw({sec:'app',id:'as-ontop',order:14,ic:D.tray,t:'Keep pop-out windows on top',sub:'They stay in front of other windows',key:'wall_on_top',when:function(){return isWin()&&typeof AS.s.wall_on_top==='boolean'}});
 /* the native Android settings (the shell adds ClaudeControlAndroid.openSettings): only offered where it exists (an app older than 1.6.0) */
 PD({sec:'app',id:'t-andset',order:10,ic:D.phone,t:'App options',sub:{t:'Link to @@HOST@@, usage, alerts, the car'},w:'android app options settings link usage notification widgets car',show:function(){return andSettingsOk()&&!AS.has()},acts:[{label:'Claude Control for Android: link to @@HOST@@, usage, alerts, the car',run:andSettings}]});
-PD({sec:'app',id:'t-andconn',order:11,ic:D.phone,t:'Built-in Tailscale',sub:{t:'Reach @@HOST@@ without the Tailscale app'},w:'android connection built-in tailscale sign in vpn link',show:function(){return andConnOk()&&!AS.has()},acts:[{label:'Built-in Tailscale: switch it on and sign in',run:andConn}]});
+PD({sec:'app',id:'t-andconn',order:11,ic:D.phone,t:'Built-in Tailscale',sub:{t:'Reach the server without the Tailscale app'},w:'android connection built-in tailscale sign in vpn link',show:function(){return andConnOk()&&!AS.has()},acts:[{label:'Built-in Tailscale: switch it on and sign in',run:andConn}]});
 PD({sec:'app',id:'t-wintray',order:10,ic:D.tray,t:'Tray options',sub:{t:'Close to tray, start with Windows, quiet hours'},w:'windows tray close to tray start with windows quiet hours',show:function(){return H.kind==='windows'&&!AS.has()},
-  acts:[{label:'Tray options: right-click the Claude Control tray icon, then Settings',run:function(){toast('Right-click the Claude Control icon in the notification area, then Settings')}}]});
+  acts:[{label:'Tray options: right-click the Claude Control tray icon, then More',run:function(){toast('Right-click the Claude Control icon in the notification area, then More')}}]});
 
 /* ---------- the Board group, and the Tools / Developer groups of Settings ---------- */
 function ctl(){return window.boardControl||null}

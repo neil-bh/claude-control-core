@@ -25,7 +25,7 @@ import (
 )
 
 // SettingKeys are the settings the page may read and change, in the order the page shows them.
-var SettingKeys = []string{"close_to_tray", "start_with_windows", "need_alerts", "usage_alerts", "quiet_start", "quiet_end"}
+var SettingKeys = []string{"close_to_tray", "start_with_windows", "wall_on_top", "need_alerts", "usage_alerts", "quiet_start", "quiet_end"}
 
 var hhmm = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
@@ -42,6 +42,7 @@ func settingsJSON(st settings.Settings, startWithWindows bool, version string, s
 		"signed_in":          signedIn,
 		"close_to_tray":      st.CloseToTray,
 		"start_with_windows": startWithWindows,
+		"wall_on_top":        st.WallOnTop,
 		"need_alerts":        st.NeedAlerts,
 		"usage_alerts":       st.UsageAlerts,
 		"quiet_start":        st.Quiet.Start,
@@ -114,7 +115,7 @@ func applySetting(st *settings.Settings, key, raw string) (start *bool, err erro
 		return false, fmt.Errorf("%s needs true or false", key)
 	}
 	switch key {
-	case "close_to_tray", "need_alerts", "usage_alerts", "start_with_windows":
+	case "close_to_tray", "need_alerts", "usage_alerts", "start_with_windows", "wall_on_top":
 		v, err := boolOf()
 		if err != nil {
 			return nil, err
@@ -122,6 +123,8 @@ func applySetting(st *settings.Settings, key, raw string) (start *bool, err erro
 		switch key {
 		case "close_to_tray":
 			st.CloseToTray = v
+		case "wall_on_top": // the caller also tells the pop-out windows that are open
+			st.WallOnTop = v
 		case "need_alerts":
 			st.NeedAlerts = v
 		case "usage_alerts":

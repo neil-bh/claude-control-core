@@ -25,6 +25,10 @@ type Info struct {
 	Iface     string `json:"iface"`
 	Relay     string `json:"relay"`
 	Name      string `json:"name"`
+	// Optional times from the server's settings, in seconds (see Estimates); 0 when not set.
+	WakeSeconds    int `json:"wake_seconds,omitempty"`
+	WakeOffSeconds int `json:"wake_off_seconds,omitempty"`
+	WakeOffAfter   int `json:"wake_off_after,omitempty"`
 }
 
 // Parse reads the board's answer. An answer with no usable MAC is an error (the board found no card).
@@ -155,16 +159,16 @@ func OnLAN(broadcast string, addrs []net.Addr) bool {
 }
 
 // Relay POSTs an empty body to the relay URL over HTTPS (10 s timeout). Errors never include the URL.
-func Relay(rawURL string) error {
-	return relayWith(http.DefaultClient, rawURL)
+func Relay(ctx context.Context, rawURL string) error {
+	return relayWith(ctx, http.DefaultClient, rawURL)
 }
 
-func relayWith(hc *http.Client, rawURL string) error {
+func relayWith(ctx context.Context, hc *http.Client, rawURL string) error {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || u.Scheme != "https" || u.Host == "" {
 		return errors.New("the wake relay must be an https address")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "POST", u.String(), nil)
 	if err != nil {

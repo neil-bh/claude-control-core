@@ -113,7 +113,7 @@ func (c *Client) AuthPost(ctx context.Context, path string, body map[string]any)
 	}
 	resp, err := c.httpClient().Do(req)
 	if err != nil {
-		return 0, Answer{}, &Problem{Words: "no answer from " + c.host(), Unreachable: true}
+		return 0, Answer{}, &Problem{Words: "no answer from " + c.host(), Unreachable: true, Err: err}
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))

@@ -84,7 +84,13 @@ type Problem struct {
 	Invalid     bool // 401 device_invalid: a token WAS presented and the board refused it (only this clears it)
 	CantConfirm bool // 403 not_owner: the board could not confirm the owner just now; keep the token, try again
 	NeedStepUp  bool // 403 stepup_required: the 6-digit code is wanted (do asks for it)
+
+	Status int   // the HTTP status, 0 when there was no answer
+	Err    error // what went wrong underneath, for the log and for sorting (internal/conn); never in Words
 }
+
+// ErrRedirect is a redirect to another host, which is refused: a network's own sign-in page, usually.
+var ErrRedirect = errors.New("refusing a redirect to another host")
 
 // Unreachable says whether err means the board could not be reached at all.
 func Unreachable(err error) bool {
@@ -93,6 +99,8 @@ func Unreachable(err error) bool {
 }
 
 func (p *Problem) Error() string { return p.Words }
+
+func (p *Problem) Unwrap() error { return p.Err }
 
 // httpClient is c.HTTP with a redirect rule: a redirect to another host is refused, so the device token header (set
 // by hand on the first request) is never sent anywhere but the board. Same-host redirects are followed as usual.
@@ -111,7 +119,7 @@ func (c *Client) redirectRule() *http.Client {
 	prev := cp.CheckRedirect
 	cp.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) > 0 && !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
-			return errors.New("refusing a redirect to another host")
+			return ErrRedirect
 		}
 		if prev != nil {
 			return prev(req, via)
@@ -158,33 +166,33 @@ func (c *Client) doOnce(ctx context.Context, method, path string, body []byte, l
 	if err != nil {
 		var ne net.Error
 		if errors.As(err, &ne) && ne.Timeout() {
-			return nil, nil, &Problem{Words: "no answer from " + c.host() + " (timed out)", Unreachable: true}
+			return nil, nil, &Problem{Words: "no answer from " + c.host() + " (timed out)", Unreachable: true, Err: err}
 		}
-		return nil, nil, &Problem{Words: "no answer from " + c.host(), Unreachable: true}
+		return nil, nil, &Problem{Words: "no answer from " + c.host(), Unreachable: true, Err: err}
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, nil, &Problem{Words: "Claude Control's answer was cut off"}
+		return nil, nil, &Problem{Words: "Claude Control's answer was cut off", Status: resp.StatusCode, Err: err}
 	}
 	if int64(len(data)) > limit {
 		return nil, nil, &Problem{Words: "Claude Control's answer is larger than expected"}
 	}
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized && authError(data) == "device_invalid":
-		return nil, nil, &Problem{Words: "Claude Control no longer accepts this PC's sign-in", NeedSignIn: true, Invalid: true}
+		return nil, nil, &Problem{Words: "Claude Control no longer accepts this PC's sign-in", NeedSignIn: true, Invalid: true, Status: resp.StatusCode}
 	case resp.StatusCode == http.StatusUnauthorized && authError(data) == "device_required":
-		return nil, nil, &Problem{Words: "Claude Control needs this PC to sign in", NeedSignIn: true}
+		return nil, nil, &Problem{Words: "Claude Control needs this PC to sign in", NeedSignIn: true, Status: resp.StatusCode}
 	case resp.StatusCode == http.StatusForbidden && authError(data) == "not_owner":
-		return nil, nil, &Problem{Words: "Claude Control can't confirm you right now, try again in a moment", CantConfirm: true}
+		return nil, nil, &Problem{Words: "Claude Control can't confirm you right now, try again in a moment", CantConfirm: true, Status: resp.StatusCode}
 	case resp.StatusCode == http.StatusForbidden && authError(data) == "stepup_required":
-		return nil, nil, &Problem{Words: "Claude Control wants your authenticator code for this", NeedStepUp: true}
+		return nil, nil, &Problem{Words: "Claude Control wants your authenticator code for this", NeedStepUp: true, Status: resp.StatusCode}
 	case resp.StatusCode == http.StatusForbidden:
-		return nil, nil, &Problem{Words: "Claude Control does not see this PC as its owner (is Tailscale signed in?)"}
+		return nil, nil, &Problem{Words: "Claude Control does not see this PC as its owner (is Tailscale signed in?)", Status: resp.StatusCode}
 	case resp.StatusCode == http.StatusNotFound:
-		return nil, resp.Header, &Problem{Words: "Claude Control does not have " + path}
+		return nil, resp.Header, &Problem{Words: "Claude Control does not have " + path, Status: resp.StatusCode}
 	case resp.StatusCode/100 != 2:
-		return nil, nil, &Problem{Words: fmt.Sprintf("Claude Control answered %d", resp.StatusCode)}
+		return nil, nil, &Problem{Words: fmt.Sprintf("Claude Control answered %d", resp.StatusCode), Status: resp.StatusCode}
 	}
 	return data, resp.Header, nil
 }

@@ -65,7 +65,7 @@ class PhoneAndReaderTest {
         assertTrue(t, !t.contains("Car Companion") && !t.contains("CCCC") && !t.contains("Claude Control Companion"))
         // 1.1.0: the car says Claude Control too (was "CC Companion")
         assertEquals("Claude Control", a.getString(R.string.app_short))
-        assertTrue(t, t.contains("Linked to"))
+        assertTrue(t, t.contains("Connected to cc.example.com"))
         assertTrue(t, t.contains("Claude Control 0.29.0 at cc.example.com"))
         assertTrue(t, t.contains("reachable, you are its owner"))
         assertTrue(a.window.decorView.findViewsOfType<Button>().any { it.text == "Open Claude Control" })

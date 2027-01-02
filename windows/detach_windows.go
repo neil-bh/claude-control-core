@@ -23,7 +23,7 @@ import (
 	"claudecontrol/internal/settings"
 )
 
-const maxDetached = 8 // the tray menu has this many rows for them
+const maxDetached = 8 // more than this open in the browser
 
 // detWin is one detached view.
 type detWin struct {
@@ -38,10 +38,9 @@ type detWin struct {
 
 // detState is the app's detached views.
 type detState struct {
-	mu    sync.Mutex
-	m     map[string]*detWin
-	order []string // the tray menu's rows, in order
-	hold  awakeHold
+	mu   sync.Mutex
+	m    map[string]*detWin
+	hold awakeHold
 }
 
 // detachEnabled says whether new-window requests for board wall pages should become windows of their own.
@@ -155,6 +154,7 @@ func (c *ccw) tryDetach(t WallTarget) (ok bool) {
 	// page learns the full-screen state
 	w.OnWindowEvent(events.Windows.WebViewNavigationCompleted, func(*application.WindowEvent) {
 		w.ExecJS(c.detachedScript())
+		c.payDebt(w.ExecJS)
 		w.ExecJS(fsJS(w.IsFullscreen()))
 		c.detStart(d)
 	})
@@ -163,7 +163,7 @@ func (c *ccw) tryDetach(t WallTarget) (ok bool) {
 	c.det.mu.Lock()
 	d.win = w
 	c.det.mu.Unlock()
-	c.refreshDetMenus()
+	c.refreshMenus()
 	log.Printf("detached view %s opened at %d,%d %dx%d (full screen %v)", t.Key, pl.X, pl.Y, pl.W, pl.H, pl.Full)
 	return true
 }
@@ -328,7 +328,7 @@ func (c *ccw) detClosed(d *detWin) {
 		keepDisplayAwake(on)
 	}
 	if !c.quitting.Load() {
-		c.refreshDetMenus()
+		c.refreshMenus()
 	}
 }
 
@@ -373,7 +373,7 @@ func (c *ccw) closeDetached(key string) {
 	}
 }
 
-// setWallOnTop is the "Always on top" choice for every detached view.
+// setWallOnTop is the "Keep pop-out windows on top" choice for every detached view.
 func (c *ccw) setWallOnTop(on bool) {
 	c.mu.Lock()
 	c.st.WallOnTop = on
@@ -383,7 +383,7 @@ func (c *ccw) setWallOnTop(on bool) {
 			d.win.SetAlwaysOnTop(on)
 		}
 	}
-	c.eachMenu(func(t *trayMenu) { t.detTop.SetChecked(on) })
+	c.refreshMenus()
 	c.save()
 }
 
@@ -412,72 +412,6 @@ func (c *ccw) wallMessageFrom(w application.Window, msg string, from *applicatio
 			go c.toggleDetFull(d)
 		}
 	}
-}
-
-// addDetachedMenu adds the "Detached views" submenu to a tray menu.
-func (c *ccw) addDetachedMenu(m *application.Menu, tm *trayMenu) {
-	sub := m.AddSubmenu("Detached views")
-	tm.detNone = sub.Add("None open").SetEnabled(false)
-	for i := range tm.detRows {
-		i := i
-		tm.detRows[i][0] = sub.Add("").SetHidden(true).OnClick(func(*application.Context) { go c.detRow(i, false) })
-		tm.detRows[i][1] = sub.Add("").SetHidden(true).OnClick(func(*application.Context) { go c.detRow(i, true) })
-	}
-	sub.AddSeparator()
-	tm.detCloseAll = sub.Add("Close all detached views").SetHidden(true).OnClick(func(*application.Context) { go c.closeDetached("") })
-	tm.detTop = sub.AddCheckbox("Always on top", c.st.WallOnTop).OnClick(func(*application.Context) {
-		c.mu.Lock()
-		on := !c.st.WallOnTop
-		c.mu.Unlock()
-		c.setWallOnTop(on)
-	})
-}
-
-// detRow acts on the i-th row of the Detached views submenu: bring it to the front, or close it.
-func (c *ccw) detRow(i int, closeIt bool) {
-	c.det.mu.Lock()
-	var d *detWin
-	if i < len(c.det.order) {
-		d = c.det.m[c.det.order[i]]
-	}
-	c.det.mu.Unlock()
-	if d == nil {
-		return
-	}
-	if closeIt {
-		c.closeDetached(d.key)
-	} else {
-		c.raiseDetached(d)
-	}
-}
-
-// refreshDetMenus lists the open detached views in both tray menus.
-func (c *ccw) refreshDetMenus() {
-	c.det.mu.Lock()
-	order := sortedKeys(c.det.m)
-	c.det.order = order
-	titles := make([]string, len(order))
-	for i, k := range order {
-		titles[i] = wallTitle(c.det.m[k].t.View)
-	}
-	c.det.mu.Unlock()
-	c.eachMenu(func(t *trayMenu) {
-		if t.detNone == nil {
-			return
-		}
-		t.detNone.SetHidden(len(order) > 0)
-		t.detCloseAll.SetHidden(len(order) == 0)
-		for i, r := range t.detRows {
-			if i < len(order) {
-				name := titles[i][len("Claude Control: "):]
-				r[0].SetLabel(name + ": bring to front").SetHidden(false)
-				r[1].SetLabel(name + ": close").SetHidden(false)
-			} else {
-				r[0].SetHidden(true)
-				r[1].SetHidden(true)
-			}
-		}
-	})
 }
 
 // Display sleep: SetThreadExecutionState applies to the calling thread, so one goroutine locked to its own OS

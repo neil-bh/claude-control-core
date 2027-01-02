@@ -139,17 +139,50 @@ class WakeStore(private val sp: SharedPreferences, private val box: SecretBox) {
         return WakeInfo(mac, sp.getString(K_BC, "").orEmpty(), relay, sp.getString(K_NAME, null) ?: "server")
     }
 
-    fun save(i: WakeInfo) {
+    /** [host] is the address it came from: another server's details and times are dropped first. */
+    fun save(i: WakeInfo, host: String? = null) {
+        if (host != null) { if (!isFor(host)) clear(); sp.edit { putString(K_HOST, host) } }
         val sealed = i.relay?.let { Base64.encodeToString(box.seal(it.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP) }
         sp.edit { putString(K_MAC, i.mac); putString(K_BC, i.broadcast); putString(K_NAME, i.name); if (sealed == null) remove(K_RELAY) else putString(K_RELAY, sealed) }
     }
 
     fun clear() = sp.edit { clear() }
 
-    private companion object {
-        const val K_MAC = "mac"
-        const val K_BC = "broadcast"
-        const val K_NAME = "name"
-        const val K_RELAY = "relay_sealed"
+    /** Are the kept details for the server at [host]? (Kept by an older version: no host, taken as yes.) */
+    fun isFor(host: String): Boolean = sp.getString(K_HOST, null)?.equals(host, ignoreCase = true) ?: true
+
+    /** When the server last answered (unix seconds), 0 when it never has. */
+    val seen: Long get() = sp.getLong(K_SEEN, 0)
+    /** The server at [host] answered. Cheap to call on every answer: written at most once a minute, and only for the server kept here. */
+    fun sawServer(host: String, now: Long = System.currentTimeMillis() / 1000) {
+        if (isFor(host) && now - seen !in 0 until 60) sp.edit { putLong(K_SEEN, now) }
+    }
+    /** Has this phone ever reached the server at [host]? (Details kept by an older version count too.) */
+    fun everSaw(host: String): Boolean = (seen > 0 || sp.contains(K_MAC)) && isFor(host)
+
+    fun saveTold(t: Triple<Int, Int, Int>) = sp.edit { putInt(K_TOLD_SLEEP, t.first); putInt(K_TOLD_OFF, t.second); putInt(K_OFF_AFTER, t.third) }
+
+    fun estimate(): WakeEstimate =
+        WakeEstimate.of(sp.getInt(K_SLEEP, 0), sp.getInt(K_OFF, 0), sp.getInt(K_TOLD_SLEEP, 0), sp.getInt(K_TOLD_OFF, 0), sp.getInt(K_OFF_AFTER, 0))
+
+    /** Keeps how long a real wake took, for the next countdown. */
+    fun learn(off: Boolean, took: Int) { if (took in WakeEstimate.SANE) sp.edit { putInt(if (off) K_OFF else K_SLEEP, took) } }
+
+    companion object {
+        fun open(c: android.content.Context): WakeStore? = try {
+            WakeStore(c.applicationContext.getSharedPreferences("claude-control-wake", android.content.Context.MODE_PRIVATE), app.claudecontrol.auth.KeystoreSecretBox("cc_wake_relay_v1"))
+        } catch (e: Exception) { null }
+
+        private const val K_HOST = "host"
+        private const val K_SEEN = "seen"
+        private const val K_SLEEP = "took_sleep"
+        private const val K_OFF = "took_off"
+        private const val K_TOLD_SLEEP = "told_sleep"
+        private const val K_TOLD_OFF = "told_off"
+        private const val K_OFF_AFTER = "off_after"
+        private const val K_MAC = "mac"
+        private const val K_BC = "broadcast"
+        private const val K_NAME = "name"
+        private const val K_RELAY = "relay_sealed"
     }
 }

@@ -2,6 +2,17 @@
  "app": "companion",
  "entries": [
   {
+   "version": "1.16.0",
+   "date": "2027-01-02",
+   "title": "Wake the Server, with a countdown",
+   "notes": [
+    "Send wake signal is now Wake the Server. A ring counts down to when the server should be back, longer when it was probably switched off, and Claude Control opens as soon as it answers. It learns from each real wake, and Stop waiting ends the countdown.",
+    "Connection problems are explained in plain words, with one clear button. Wake the Server is only offered when nothing answers.",
+    "The Connection screen is reordered: how things stand first, then the server, how this phone reaches it, sign-in and help.",
+    "Long-press the app's icon for Wake the Server, Files, Usage and Connection."
+   ]
+  },
+  {
    "version": "1.15.1",
    "date": "2026-12-30",
    "title": "The original icon, full size",

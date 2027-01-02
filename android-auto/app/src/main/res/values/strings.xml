@@ -5,19 +5,39 @@
     <!-- 1.0.0: the app IS Claude Control on Android (the board full screen, replacing its web app), by One Development. -->
     <string name="app_name">Claude Control</string>
     <string name="publisher" translatable="false">One Development</string>
-    <string name="settings_title">Claude Control settings</string>
-    <string name="settings">Settings</string>
-    <string name="settings_device">Device settings</string>
-    <string name="reload">Reload</string>
-    <string name="retry">Retry</string>
-    <string name="wake_button">Send wake signal</string>
-    <string name="wake_connect_first">Connect once at home first, so this phone learns where to send the wake signal.</string>
-    <string name="wake_waking">Wake signal sent</string>
-    <string name="wake_waking_detail">Waiting for %1$s to answer. Claude Control will open as soon as it answers; a cold start takes about a minute.</string>
-    <string name="wake_gave_up_title">No answer from %1$s</string>
-    <string name="wake_gave_up">Nothing answered within 3 minutes of the wake signal. Check the server has power and is on the network, then tap Send wake signal or Retry.</string>
+    <string name="connection">Connection</string>
+    <string name="connection_details">Connection details</string>
+    <string name="shortcut_files">Files</string>
+    <string name="shortcut_usage">Usage</string>
+    <string name="set_address">Set the server address</string>
+    <string name="try_now">Try now</string>
+    <string name="trying_again">Trying again in %1$d s.</string>
+    <string name="trying_now">Trying again now…</string>
+    <string name="loading_connecting">Connecting to %1$s…</string>
+    <string name="loading_slow">Taking a while. It may be asleep.</string>
+    <string name="wake_button">Wake the Server</string>
+    <string name="wake_again">Wake the Server again</string>
+    <string name="wake_stop">Stop waiting</string>
+    <string name="wake_connect_first">Connect once at home first, so this phone learns how to wake %1$s.</string>
+    <string name="wake_checking">Checking whether %1$s is awake…</string>
+    <string name="wake_already">%1$s is already awake</string>
+    <string name="wake_waking">Waking %1$s</string>
+    <string name="wake_starting">Starting %1$s</string>
+    <string name="wake_sending">Sending the wake signal…</string>
+    <!-- %1$s is a rounded time that says "about": "about 30 seconds" -->
+    <string name="wake_note_sleep">Back in %1$s.</string>
+    <string name="wake_note_off">It looks switched off, so this takes %1$s.</string>
+    <string name="wake_note_longer">Not back yet, so it was probably switched off. %1$s more.</string>
+    <string name="wake_overdue_title">Taking longer than usual</string>
+    <string name="wake_overdue">Still trying. Some starts take a few minutes.</string>
+    <string name="wake_back">%1$s is back</string>
+    <string name="wake_back_note">Opening Claude Control…</string>
+    <string name="wake_gave_up_title">%1$s didn\'t answer</string>
+    <string name="wake_gave_up">Check it has power and is on its network. Away from home, the wake signal needs the relay.</string>
+    <string name="wake_not_sent_title">Couldn\'t send the wake signal</string>
+    <string name="wake_not_sent">Try again on the home network.</string>
     <string name="open_tailscale">Open Tailscale</string>
-    <string name="section_connection">Connection</string>
+    <string name="section_reach">How this phone reaches it</string>
     <string name="tailnet_switch">Built-in Tailscale</string>
     <string name="tailnet_about">Reach the server without the Tailscale app. Only this app is connected, and it appears in Tailscale as its own device.</string>
     <string name="tailnet_use_built_in">Use built-in Tailscale</string>
@@ -29,17 +49,17 @@
     <string name="links_off">Links to shared files open in the browser. To open them here, tap the button, then Add link, and tick %1$s.</string>
     <string name="tailnet_no_browser">No browser on this phone could open the sign-in page.</string>
     <string name="tailnet_starting">Starting…</string>
-    <string name="tailnet_failed">Could not start. Check the board address starts with https.</string>
+    <string name="tailnet_failed">Could not start. Check the server address starts with https.</string>
     <!-- The car's launcher tile and car titles. 1.1.0: "Claude Control" (was "CC Companion"; the car is the same app). -->
     <string name="app_short" translatable="false">Claude Control</string>
-    <string name="section_board">Claude Control</string>
-    <string name="section_settings">Settings</string>
-    <string name="companion_of">Linked to</string>
+    <string name="section_server">Server</string>
+    <string name="server_awake">Awake</string>
+    <string name="server_change">Change address</string>
     <string name="open_board">Open Claude Control</string>
     <string name="get_update">Update</string>
-    <string name="board_url">Claude Control address</string>
+    <string name="board_url">Server address</string>
     <string name="save">Save</string>
-    <string name="test_connection">Test connection</string>
+    <string name="test_connection">Test the connection</string>
     <string name="link_title">Link to this Claude Control?</string>
     <string name="link_yes">Link</string>
     <string name="link_no">Cancel</string>
@@ -53,8 +73,21 @@
     <!-- 1.1.0: "needs you" alerts natively (the board's Web Push cannot reach the app's WebView) -->
     <string name="needs_channel">Needs you</string>
     <string name="needs_channel_about">When a Claude session starts waiting on your answer.</string>
-    <string name="developer_show">Show developer tools</string>
-    <string name="developer_hide">Hide developer tools</string>
+    <string name="help_title">Help with a problem</string>
+    <string name="help_show">Show checks and details</string>
+    <string name="help_hide">Hide checks and details</string>
+    <string name="help_just_now">just now</string>
+    <string name="saved">Saved.</string>
+    <string name="version_line">Claude Control for Android %1$s</string>
+    <string name="help_copy">Copy details</string>
+    <string name="help_copied">Copied</string>
+    <string name="help_last">Last answered: %1$s</string>
+    <string name="help_never">not yet</string>
+    <string name="help_error">Technical error: %1$s</string>
+    <string name="status_connected">Connected to %1$s</string>
+    <string name="status_answered">Answered just now</string>
+    <string name="status_signed_in">signed in</string>
+    <string name="status_signed_in_as">signed in as %1$s</string>
     <!-- 1.2.0: the Apps screen, the agents chip, tidier Settings -->
     <string name="apps_title">Apps</string>
     <string name="apps_open">Apps and updates</string>
@@ -63,7 +96,6 @@
     <string name="apps_not_published">Nothing published yet.</string>
     <string name="apps_latest">Latest version: %1$s</string>
     <string name="apps_installed">Current version: %1$s</string>
-    <string name="apps_whats_new">What’s new</string>
         <string name="apps_collapsed">Collapsed</string>
     <string name="apps_expanded">Expanded</string>
     <string name="apps_downloading_pct">Downloading %1$d%%</string>
@@ -83,12 +115,10 @@
     <string name="setup_alerts">Alert me when a session needs you</string>
     <string name="setup_go">Turn on alerts</string>
     <string name="back">Back</string>
-    <string name="section_developer">Developer</string>
-    <string name="section_about">About</string>
     <string name="section_signin">Sign-in</string>
     <string name="signin_title">Sign in this phone</string>
     <string name="signin_help">Claude Control will give a short code. Approve it from a signed-in device (Settings, Devices and sign-in) or on the server with: claude-control auth approve CODE</string>
-    <string name="signin_first">This is the first device on this Claude Control. Set it up on the board\'s sign-in page with the one-time code from the server (claude-control auth bootstrap).</string>
+    <string name="signin_first">This is the first device on this Claude Control. Set it up on its sign-in page with the one-time code from the server (claude-control auth bootstrap).</string>
     <string name="signin_name">Name for this phone</string>
     <string name="signin_ask">Ask for approval</string>
     <string name="signin_web">Open the sign-in page</string>
@@ -103,10 +133,9 @@
     <string name="settings_signout_msg">This phone will forget its sign-in. You will need to sign in again to use Claude Control here.</string>
     <string name="settings_url_title">Link to a different Claude Control?</string>
     <string name="settings_url_msg">Now linked to %1$s. Change to %2$s? The app will reload from there.</string>
-    <string name="settings_open_web">Open Claude Control settings</string>
-    <string name="settings_moved">Alerts, voice, the car and widgets are now in Settings inside Claude Control.</string>
+    <string name="settings_open_web">All settings</string>
     <string name="signin_out">Sign out of this phone</string>
-    <string name="signin_out_done">Signed out. The phone no longer holds a token; remove it from Devices on the board to be sure.</string>
+    <string name="signin_out_done">Signed out. To be sure, also remove this phone under Devices and sign-in in Claude Control.</string>
     <string name="signin_in">Sign in this phone</string>
     <string name="stepup_channel">Confirm it\'s you</string>
     <string name="stepup_title">Confirm it\'s you</string>

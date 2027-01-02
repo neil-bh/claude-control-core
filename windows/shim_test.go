@@ -45,9 +45,8 @@ func TestScriptsQuoteSafely(t *testing.T) {
 	if !strings.Contains(pageJS(origin, "1.0.0"), "wails:runtime:ready") {
 		t.Fatal("the page must signal Wails' runtime-ready, or the app can never run script in the window")
 	}
-	h := launcherHTML(`https://<b>x</b>.ts.net`, `1.0.0"><script>`)
-	if strings.Contains(h, "<b>x</b>") || strings.Contains(h, `1.0.0"><script>`) {
-		t.Fatal("the launcher page must escape what it shows")
+	if h := healJS(origin, origin+`/?x="</script>`); strings.Contains(h, "</script>") || !strings.Contains(h, `[234]\b/i`) {
+		t.Errorf("heal script: %s", h)
 	}
 }
 
@@ -103,19 +102,6 @@ func TestBackoff(t *testing.T) {
 	}
 }
 
-func TestLauncherStates(t *testing.T) {
-	h := launcherHTML("https://board.example:8443", "1.3.1")
-	for _, want := range []string{"Connecting to Claude Control at board.example:8443", "role=\"status\"", "prefers-reduced-motion",
-		"Is Tailscale connected", "Try now", "ccwStatus=function(t,off,next)", "Trying again in"} {
-		if !strings.Contains(h, want) {
-			t.Errorf("launcher lacks %q", want)
-		}
-	}
-	if strings.Contains(launcherHTML(`https://x"><script>`, "1"), `"><script>`) {
-		t.Error("address must be escaped")
-	}
-}
-
 func TestPageJSLoadingVeil(t *testing.T) {
 	js := pageJS("https://b.example", "1.3.1")
 	for _, want := range []string{"ccw-load", "prefers-reduced-motion", "opacity", "addEventListener('load'"} {
@@ -133,11 +119,31 @@ func TestPageJSLoadingVeil(t *testing.T) {
 	}
 }
 
-func TestLauncherWakeButton(t *testing.T) {
-	h := launcherHTML("https://board.example", "1.0.0")
-	for _, want := range []string{`id="w" hidden`, "window.ccwWake=function", "ccw:wake"} {
-		if !strings.Contains(h, want) {
-			t.Errorf("launcher lacks %q", want)
+// The right-click rule goes on every page, before the origin check; the address is only ever reported from the board's own.
+func TestPageJSMenuAndAddress(t *testing.T) {
+	js := pageJS(origin, "1.0.0")
+	gate := strings.Index(js, "if(location.origin!==B)return;")
+	if m := strings.Index(js, "'contextmenu'"); m < 0 || m > gate {
+		t.Error("the right-click rule must come before the origin check")
+	}
+	if a := strings.Index(js, "'ccw:at:'"); a < gate {
+		t.Error("the address must only be reported from the board's origin")
+	}
+	if d := strings.Index(js, "'ccw:draft:'"); d < gate {
+		t.Error("unsent typing must only be reported from the board's origin")
+	}
+}
+
+func TestMenuPage(t *testing.T) {
+	for msg, want := range map[string]string{"ccw:menu:connection": "connection", "ccw:menu:settings": "settings", "ccw:menu:x');alert(1)": "", "ccw:menu:": "", "settings:": ""} {
+		if got := menuPageOf(msg); got != want {
+			t.Errorf("%q: %q", msg, got)
 		}
+	}
+	if !strings.Contains(menuPageJS("connection", true), "ccw:menu:") || strings.Contains(menuPageJS("connection", false), "ccw:menu:") {
+		t.Error("only the first try may ask the app to go to the Overview, or the two could go round for ever")
+	}
+	if js := pageJS(origin, "1.0.0"); strings.Index(js, "post('ccw:draft:0')") < 0 || strings.Index(js, "post('ccw:draft:0')") > strings.Index(js, "if(location.origin!==B)return;") {
+		t.Error("a page that is not Claude Control must say it holds no typing")
 	}
 }

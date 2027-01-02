@@ -2,6 +2,7 @@ package wake
 
 import (
 	"bytes"
+	"context"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -69,7 +70,7 @@ func TestOnLAN(t *testing.T) {
 
 func TestRelayHTTPSOnly(t *testing.T) {
 	for _, u := range []string{"http://x.example/h", "ftp://x", "", "/h", "https://"} {
-		if err := Relay(u); err == nil {
+		if err := Relay(context.Background(), u); err == nil {
 			t.Errorf("%q accepted", u)
 		}
 	}
@@ -79,11 +80,11 @@ func TestRelayHTTPSOnly(t *testing.T) {
 		got, n = r.Method, int(r.ContentLength)
 	}))
 	defer s.Close()
-	if err := relayWith(s.Client(), s.URL+"/api/webhook/secretid"); err != nil || got != "POST" || n > 0 {
+	if err := relayWith(context.Background(), s.Client(), s.URL+"/api/webhook/secretid"); err != nil || got != "POST" || n > 0 {
 		t.Fatalf("%v %q %d", err, got, n)
 	}
 	s.Close()
-	err := relayWith(s.Client(), s.URL+"/api/webhook/secretid")
+	err := relayWith(context.Background(), s.Client(), s.URL+"/api/webhook/secretid")
 	if err == nil || strings.Contains(err.Error(), "secretid") {
 		t.Errorf("error leaks or missing: %v", err)
 	}

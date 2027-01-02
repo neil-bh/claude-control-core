@@ -32,6 +32,7 @@ type Settings struct {
 	SharesSeen            float64               `json:"shares_seen"`     // when "Shared with you" was last opened from the tray
 	FirstRunDone          bool                  `json:"first_run_done"`
 	OldTrayCheckedVersion string                `json:"old_tray_checked_version,omitempty"` // the version that last found no old tray (the PowerShell scan is skipped after)
+	SignOutDebt           string                `json:"sign_out_debt,omitempty"`            // the address whose sign-in cookie the window still holds after a sign-out (removed on its next load)
 	Quiet                 usage.Quiet           `json:"quiet_hours"`                        // toasts about sessions and limits are held back in this daily window (off when empty)
 }
 
