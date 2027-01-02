@@ -69,8 +69,8 @@ internal class BoardBridge(private val h: BoardBridgeHost) {
     /** the menu's "Connection" row: the native screen with Built-in Tailscale (since 1.14.1). */
     @JavascriptInterface fun openConnection() { if (h.isBoard()) act.runOnUiThread { h.openConnection() } }
 
-    /** the menu's "Close app" row: leave the app now (the activity finishes; nothing else is stopped). */
-    @JavascriptInterface fun closeApp() { if (h.isBoard()) act.runOnUiThread { act.finish() } }
+    /** the menu's "Close app" row: leave the app now (its screens finish; nothing else is stopped). */
+    @JavascriptInterface fun closeApp() { if (h.isBoard()) act.runOnUiThread { act.finishAffinity() } }
 
     @JavascriptInterface fun reload() { if (h.isBoard()) act.runOnUiThread { h.reload() } }
 
