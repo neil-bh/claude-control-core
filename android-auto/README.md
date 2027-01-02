@@ -3,7 +3,15 @@
 The Android app for [Claude Control](../README.md). One APK that:
 
 - opens your Claude Control board full screen in the system WebView (only the board; other links open in the
-  browser), with a native page that says why when the board cannot be reached;
+  browser). When it cannot be reached, a native page says why and offers the one thing that helps: **Wake the Server**
+  when the server may be asleep or switched off, opening Tailscale, signing in, or trying again. It keeps asking by
+  itself and opens once the server answers;
+- **wakes the server** (Wake-on-LAN, and a relay if the server names one) with a countdown to when it should be back. It
+  only ever does so for a tap: the button, or the launcher shortcut below. The time is an estimate that each real wake
+  corrects, kept per server address;
+- has a **Connection** screen that works without the server: the connection's state, the server's address, Tailscale,
+  sign-in, checks and technical details under *Help with a problem*, and the app's version and updates;
+- has launcher shortcuts (long-press the icon): **Wake the Server**, **Files**, **Usage** and **Connection**;
 - shows usage (5-hour and weekly limits) in a notification and home-screen widgets, and can alert you when a
   session needs you;
 - runs on **Android Auto** (Google's Android for Cars App Library, `IOT` category): sessions list, read the
@@ -13,6 +21,13 @@ The Android app for [Claude Control](../README.md). One APK that:
   separate Tailscale app to reach a board on a tailnet.
 
 Package/namespace `app.claudecontrol`; Kotlin; minSdk 29, target/compile SDK 36.
+
+### Wake the Server and other apps
+
+`BoardActivity` has to be exported, so any app can send it an Intent. It wakes the server only for one that carries the key
+of a tap made in this app moments before (`wake/WakeTap.kt`: random, in memory, good once, for 15 seconds). The shortcut
+opens `WakeActivity`, which is not exported and makes that key; Android starts a shortcut as the app that published it.
+A screen rebuilt by Android, or reopened from Recents, wakes nothing.
 
 ## Requirements
 

@@ -77,15 +77,51 @@ func (c *ccw) wireAuth(dataDir string) {
 	c.client.PromptStepUp = c.promptStepUp
 }
 
-// pageScript is the page script for the board's pages, with the device cookie for the view when signed in.
+// startScript is what Wails registers, once, to run as every document of the window starts. It never holds the token:
+// a registered script cannot be taken back, so one that did would put the cookie in again after a sign-out.
+func (c *ccw) startScript() string { return pageJS(c.origin, version) }
+
+// pageScript is run in each page once it has loaded: the page script again (it does nothing twice), then the device
+// cookie for the view, with the token as it is now. While a sign-out's cookie is still owed nothing is put in.
 func (c *ccw) pageScript() string {
 	js := pageJS(c.origin, version)
-	if c.auth != nil {
+	if c.auth != nil && !owes(c.debt(), c.origin) {
 		if t := c.auth.tokens.Token(); t != "" {
 			js += "\n" + cookieJS(c.origin, t)
 		}
 	}
 	return js
+}
+
+// debt is the address whose sign-in cookie the window still holds after a sign-out ("" when none).
+func (c *ccw) debt() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.st.SignOutDebt
+}
+
+func (c *ccw) setDebt(change func(string) string) {
+	c.mu.Lock()
+	was := c.st.SignOutDebt
+	now := change(was)
+	c.st.SignOutDebt = now
+	c.mu.Unlock()
+	if now != was {
+		c.save()
+		c.refreshMenus() // the app's own page says what is still owed
+	}
+}
+
+// load opens one of the server's addresses in the main window. While a sign-out's cookie is owed there, the load is
+// marked, and the page script removes the cookie before anything shows (windowplan.go).
+func (c *ccw) load(u string) { c.win.SetURL(loadURL(u, c.origin, c.debt())) }
+
+// payDebt asks a page that has just loaded to remove the owed cookie. It is the second way, for a page of the server
+// that came up without load() (a pop-out window, a page mended after an error).
+func (c *ccw) payDebt(run func(string)) {
+	if owes(c.debt(), c.origin) {
+		run(signOutNowJS(c.origin))
+	}
 }
 
 // createAuthWindow makes the (hidden) sign-in window. It must be called with the app built, before Run.
@@ -196,7 +232,7 @@ func (c *ccw) deviceInvalid() {
 func (c *ccw) deviceRequired() {
 	k := c.auth
 	k.needed.Store(true)
-	c.refreshAuthMenu()
+	c.refreshMenus()
 	if k.asked.CompareAndSwap(false, true) {
 		c.startSignIn()
 	}
@@ -280,13 +316,14 @@ func (c *ccw) startSignIn() {
 }
 
 // onSigninPage is the view reaching the board's /signin page (the page script told us). With a token stored the
-// first answer is "the view just lacked the cookie": load the board again (the page script sets it). If that does
+// first answer is "the view just lacked the cookie": put it in and load the board again. If that does
 // not help within half a minute the token is no good: drop it and sign in.
 func (c *ccw) onSigninPage() {
 	k := c.auth
 	if k.tokens.Token() != "" && time.Since(k.lastReload) > 30*time.Second {
 		k.lastReload = time.Now()
-		c.win.SetURL(c.origin + "/")
+		c.win.ExecJS(putCookieJS(c.origin, k.tokens.Token())) // first, or the load below comes straight back here
+		c.load(c.origin + "/")
 		return
 	}
 	if k.tokens.Token() != "" {
@@ -294,7 +331,7 @@ func (c *ccw) onSigninPage() {
 		c.expireViewCookie()
 	}
 	k.needed.Store(true)
-	c.refreshAuthMenu()
+	c.refreshMenus()
 	c.startSignIn()
 }
 
@@ -303,28 +340,50 @@ func (c *ccw) signedIn() {
 	k := c.auth
 	k.needed.Store(false)
 	k.asked.Store(false)
-	c.refreshAuthMenu()
-	c.win.SetURL(c.origin + "/") // the page script puts the cookie in as it loads
+	c.refreshMenus()
+	c.setDebt(func(d string) string { return debtAfterSignIn(d, c.origin) }) // the new sign-in must not be signed out
+	c.mu.Lock()
+	c.held, c.stay = false, "" // signing in was asked for: go on to Claude Control
+	c.mu.Unlock()
+	// the page script puts the cookie in as the page loads; a page with unsent typing is asked about first
+	if p := goPlan(c.boardShown.Load(), c.draft.Load(), c.downPolls.Load()); p.Do == goLoad && (!p.Ask || c.mayLeave()) {
+		c.load(c.origin + "/")
+	}
 	c.kick()
 }
 
-// signOut deletes the token (and the view's cookie). The board is not told: revoking the device is done in
-// Settings > Security > Devices and sign-in, which needs a step-up.
+// signOut deletes the token, and the view's cookie as soon as a page of the server can do it. The board is not told:
+// revoking the device is done in Settings > Security > Devices and sign-in, which needs a step-up.
 func (c *ccw) signOut() {
 	k := c.auth
 	if err := k.tokens.Clear(); err != nil {
 		log.Printf("sign-out: %v", err)
 	}
-	c.expireViewCookie()
 	k.asked.Store(true) // signing out is on purpose: do not pop the window up by itself
-	c.refreshAuthMenu()
-	c.win.Reload()
+	c.expireViewCookie()
+	c.refreshMenus()
 	c.kick()
 }
 
+// expireViewCookie removes the view's cookie. Only script on a page of the server can, so the cookie is first written
+// down as owed (in the settings file: the server may be asleep, and the app may be restarted before it is back).
+// Every window that may be on such a page is then asked; the one that does it says so, and only that clears the debt
+// (message: cookiePaid). With none, the next load of the server's page pays it before the page shows (load).
 func (c *ccw) expireViewCookie() {
-	if c.win != nil {
-		c.win.ExecJS(cookieJS(c.origin, ""))
+	c.setDebt(func(was string) string {
+		if was != "" && !owes(was, c.origin) {
+			log.Printf("sign-out: the cookie for %s was never removed (that address has not been opened since); now tracking %s", hostOnly(was), hostOnly(c.origin))
+		}
+		return c.origin
+	})
+	js := signOutNowJS(c.origin)
+	if c.win != nil && c.boardShown.Load() {
+		c.win.ExecJS(js)
+	}
+	for _, d := range c.detList() {
+		if d.win != nil {
+			d.win.ExecJS(js)
+		}
 	}
 }
 
@@ -351,17 +410,4 @@ func (c *ccw) promptStepUp(ctx context.Context, wrong bool) (string, bool) {
 	case <-time.After(3 * time.Minute):
 		return "", false
 	}
-}
-
-// refreshAuthMenu shows "Signed in" and "Sign out" when a token is stored, "Sign in…" when the board asked for
-// one, and nothing at all otherwise (sign-in off).
-func (c *ccw) refreshAuthMenu() {
-	k := c.auth
-	have := k.tokens.Token() != ""
-	need := k.needed.Load() && !have
-	c.eachMenu(func(t *trayMenu) {
-		t.signedItem.SetHidden(!have)
-		t.signOutItem.SetHidden(!have)
-		t.signInItem.SetHidden(!need)
-	})
 }

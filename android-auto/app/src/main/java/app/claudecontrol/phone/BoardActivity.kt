@@ -39,11 +39,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.TextView
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -51,7 +48,9 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import app.claudecontrol.api.HttpBoardApi
@@ -77,9 +76,10 @@ import app.claudecontrol.web.LinkRouter
 import app.claudecontrol.web.LoadProblem
 import app.claudecontrol.web.ShareLink
 import app.claudecontrol.wake.Wake
+import app.claudecontrol.wake.WakeEstimate
 import app.claudecontrol.wake.WakeInfo
 import app.claudecontrol.wake.WakeStore
-import app.claudecontrol.auth.KeystoreSecretBox
+import app.claudecontrol.wake.WakeTap
 import app.claudecontrol.web.WebPermissions
 
 /**
@@ -88,23 +88,20 @@ import app.claudecontrol.web.WebPermissions
  *
  * Only the board's origin loads here (LinkRouter); other links open outside. The board gets what the web app had:
  * the microphone (board origin only, WebPermissions), sound without a tap, uploads, downloads, storage that lasts,
- * Back that goes back. When the board cannot be loaded, a native page says why (LoadProblem) and offers Retry,
- * Tailscale and Settings. Settings (the old CC Companion screen) opens from the launcher icon's long-press menu,
- * from the error page, and from the page via ClaudeControlAndroid.openSettings().
+ * Back that goes back. When the board cannot be loaded, a native page says why (LoadProblem) with the one button that
+ * helps, Wake the Server when the server may be asleep. The Connection screen (SettingsActivity) opens from the launcher
+ * icon's long-press menu, from that page, and from the page's own menu.
  */
 class BoardActivity : ComponentActivity() {
     private lateinit var prefs: Prefs
     private lateinit var root: FrameLayout
     private lateinit var web: WebView
     private lateinit var bar: ProgressBar
-    private lateinit var errorBox: LinearLayout
-    private lateinit var errorTitle: TextView
-    private lateinit var errorDetail: TextView
-    private lateinit var tailscale: Button
-    private lateinit var wakeButton: Button
-    private lateinit var signInTailscale: View
-    private lateinit var builtIn: View
-    private var signInUrl: String? = null
+    /** In place of the page when it cannot be shown: the connection's state and the one thing to press. */
+    private lateinit var errorBox: View
+    private lateinit var status: ConnectionView
+    private lateinit var wake: WakeWait
+    private var problem: LoadProblem.Problem? = null
     private lateinit var back: OnBackPressedCallback
     private var lastExitHintMs = 0L
     private lateinit var loading: LoadingView
@@ -141,13 +138,17 @@ class BoardActivity : ComponentActivity() {
 
     // ---- the board's sign-in. The token lives in the Keystore-backed store; the WebView gets it as the board_device cookie.
     private var signInOpen = false
+    /** The sign-in screen was opened because the server refused the page, so there is no page behind it. */
+    private var signInRefused = false
     /** True while the board's own /signin page is deliberately shown (the first device), so it is not turned into the native screen. */
     private var allowWebSignin = false
 
     private val signIn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         signInOpen = false
+        val signInRefused = signInRefused.also { signInRefused = false }
         when (r.resultCode) {
             RESULT_OK -> load(home())
+            android.app.Activity.RESULT_CANCELED -> if (signInRefused && !DeviceAuth.signedIn()) showProblem(LoadProblem.signInNeeded()) // closed without signing in: say so, not an empty page
             SignInActivity.RESULT_WEB -> { allowWebSignin = true; load(prefs.boardUrl.trimEnd('/') + "/signin" + (wanted?.let { "?next=" + Uri.encode(Uri.parse(it).path) } ?: "")) }
         }
     }
@@ -183,6 +184,7 @@ class BoardActivity : ComponentActivity() {
      */
     private fun deviceRefused() {
         refused = true
+        signInRefused = true
         if (!DeviceAuth.signedIn()) { openSignIn(); return }
         val url = prefs.boardUrl.trimEnd('/') + "/api/state"
         lifecycleScope.launch {
@@ -233,7 +235,7 @@ class BoardActivity : ComponentActivity() {
         root.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; visibility = View.GONE }
         root.addView(bar, FrameLayout.LayoutParams(MATCH_PARENT, (3 * resources.displayMetrics.density).toInt()).apply { gravity = Gravity.TOP })
-        loading = LoadingView(this).apply { setBackgroundColor(first) }
+        loading = LoadingView(this).apply { setBackgroundColor(first); onSlow = ::checkSlowLoad }
         root.addView(loading, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         root.addView(buildErrorBox(), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // the agents chip (bottom centre) and the pull-to-reload ring (top centre), both over the page
@@ -274,7 +276,9 @@ class BoardActivity : ComponentActivity() {
         if (savedInstanceState != null && !Tailnet.routes(origin?.host) && web.restoreState(savedInstanceState) != null) return
         // coming back after Android ended the app: where it was, not the link that once started it
         val at = savedInstanceState?.getString(STATE_AT)?.takeIf { origin?.owns(it) == true && !SignInFlow.isSignInPath(it) }
-        if (savedInstanceState != null) load(at ?: prefs.boardUrl) else { wanted = linkIn(intent); load(home()) }
+        if (savedInstanceState != null) load(at ?: prefs.boardUrl)
+        else if (wakeAsked(intent)) checkThenWake()
+        else { wanted = linkIn(intent); load(home()) }
     }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
@@ -296,7 +300,7 @@ class BoardActivity : ComponentActivity() {
         web.addJavascriptInterface(BoardBioBridge(bridgeHost), BIO_BRIDGE)
         web.webViewClient = Client()
         web.webChromeClient = Chrome()
-        web.setDownloadListener { url, ua, disposition, mime, _ -> download(url, ua, disposition, mime) }
+        web.setDownloadListener { url, ua, disposition, mime, _ -> if (!arrived) { wanted = null; loading.end() } /* the address was a file, not a page */; download(url, ua, disposition, mime) }
     }
 
     /** An address this app was handed (a notification, a widget, a tapped link) and has not shown yet: kept through sign-in, a
@@ -309,11 +313,19 @@ class BoardActivity : ComponentActivity() {
 
     private fun home(): String = wanted ?: prefs.boardUrl
 
-    private fun linkIn(i: Intent?): String? = ShareLink.target(i?.dataString, origin, AppLinks.host)
+    /** Where an Intent wants to go: the launcher's Files and Usage shortcuts (always on the server set now), or a link. */
+    private fun linkIn(i: Intent?): String? = when (i?.action) {
+        ACTION_FILES -> origin?.let { it.text + "/files/" }
+        ACTION_USAGE -> origin?.let { it.text + "/#usage" }
+        else -> ShareLink.target(i?.dataString, origin, AppLinks.host)
+    }
 
     private fun load(url: String) {
+        stopAsking()
         hideProblem()
-        loading.begin(host())
+        pageSeen = false
+        arrived = false
+        loading.begin(name())
         currentUrl = url
         if (SignInFlow.isSignInPath(url)) allowWebSignin = true // asked for on purpose (the first device)
         applyCookie()
@@ -369,7 +381,7 @@ class BoardActivity : ComponentActivity() {
             TailnetWeb.route(o.host, port, main) {
                 if (webGone) return@route
                 hideProblem()
-                loading.begin(host())
+                loading.begin(name())
                 then()
             }
         }
@@ -377,14 +389,23 @@ class BoardActivity : ComponentActivity() {
 
     private var routedByTailnet = false
 
+    /** Another server from here on: nothing remembered about the old one's pages or its wake details applies. */
+    private fun originChanged(now: BoardOrigin?) {
+        origin = now
+        wanted = null
+        wakeFetched = false
+        web.clearHistory()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         val now = BoardOrigin.of(prefs.boardUrl) // changed in Settings since: a link opens on the new board
-        if (now != origin) { origin = now; wanted = null; web.clearHistory(); if (linkIn(intent) == null) load(prefs.boardUrl) }
+        if (now != origin) { originChanged(now); if (linkIn(intent) == null) load(prefs.boardUrl) }
         when {
             intent.action == ACTION_SETTINGS -> { wantSettings = true; if (!problemShown && origin?.owns(currentUrl) == true) openSettings() }
             intent.action == ACTION_RELOAD -> reload()
+            intent.action == ACTION_WAKE -> if (wakeAsked(intent)) checkThenWake()
             else -> linkIn(intent)?.let { wanted = it; load(it) }
         }
     }
@@ -396,9 +417,7 @@ class BoardActivity : ComponentActivity() {
         // the board address may have been changed in Settings: follow it
         val now = BoardOrigin.of(prefs.boardUrl)
         if (now != origin) {
-            origin = now
-            wanted = null
-            web.clearHistory()
+            originChanged(now)
             load(prefs.boardUrl)
         } else if (origin != null && connecting?.isActive != true && (routedByTailnet != Tailnet.routes(origin?.host) ||
                 (routedByTailnet && TailnetWeb.routed != TailnetWeb.key(origin!!.host, Tailnet.proxyAddress()?.first)))) {
@@ -436,8 +455,11 @@ class BoardActivity : ComponentActivity() {
 
     private fun reload() {
         if (webGone) return
+        stopAsking()
         hideProblem()
-        if (wanted != null || web.url.isNullOrEmpty() || web.url == "about:blank") load(home()) else { loading.begin(host()); connected { web.reload() } }
+        pageSeen = false
+        arrived = false
+        if (wanted != null || web.url.isNullOrEmpty() || web.url == "about:blank") load(home()) else { loading.begin(name()); connected { web.reload() } }
     }
 
     /** Settings is the board's own page (the one Settings area). The native screen is only the fallback when the board cannot be reached. */
@@ -446,7 +468,7 @@ class BoardActivity : ComponentActivity() {
         web.evaluateJavascript(OPEN_SETTINGS_JS, null)
     }
 
-    /** The thin native screen: link to a board, sign in, update. Used when the board cannot be reached or linked. */
+    /** The native Connection screen: the server's address, how the phone reaches it, sign-in, updates. It works without the server. */
     private fun openFallback() = startActivity(Intent(this, SettingsActivity::class.java))
 
     private fun openApps() = startActivity(Intent(this, AppsActivity::class.java))
@@ -469,7 +491,7 @@ class BoardActivity : ComponentActivity() {
         val cm = getSystemService(ConnectivityManager::class.java)
         if (cm != null) {
             val cb = object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: android.net.Network) { runOnUiThread { if (problemShown && !webGone) reload() } }
+                override fun onAvailable(network: android.net.Network) { runOnUiThread { if (problemShown && !webGone && !wake.active) reload() /* a wake under way goes on: coming back to the app must not end it */ } }
             }
             try { cm.registerDefaultNetworkCallback(cb); netCallback = cb } catch (e: Exception) { /* no callback: Retry is still there */ }
         }
@@ -499,7 +521,9 @@ class BoardActivity : ComponentActivity() {
         statusJob = lifecycleScope.launch {
             while (true) {
                 if (!problemShown) try {
+                    val base = prefs.boardUrl
                     val st = api.state()
+                    if (base == prefs.boardUrl) sawServer(base)
                     chip.buzz(AgentStatus.buzz(lastCounts, st.working, st.needs))
                     lastCounts = st.working to st.needs
                 } catch (e: Exception) {
@@ -516,8 +540,11 @@ class BoardActivity : ComponentActivity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (!request.isForMainFrame) return false
             val u = request.url.toString()
-            if (origin?.owns(u) == true && SignInFlow.isSignInPath(u) && !allowWebSignin && !DeviceAuth.signedIn()) { openSignIn(); return true } // the native screen answers /signin for a phone that is not signed in; a signed-in one goes on to the web page (the authenticator step)
-            return follow(u)
+            if (origin?.owns(u) == true && SignInFlow.isSignInPath(u) && !allowWebSignin && !DeviceAuth.signedIn()) { if (!arrived && loading.visibility == View.VISIBLE) { signInRefused = true; loading.end() }; openSignIn(); return true } // the native screen answers /signin for a phone that is not signed in; a signed-in one goes on to the web page (the authenticator step)
+            val elsewhere = follow(u)
+            // sent elsewhere before any page came: nothing will arrive, so stop waiting for it. A link tapped on a page is a new load.
+            if (elsewhere) { if (!arrived) { wanted = null; loading.end() } } else if (loading.visibility != View.VISIBLE) arrived = false
+            return elsewhere
         }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -534,17 +561,21 @@ class BoardActivity : ComponentActivity() {
             if (!SignInFlow.isSignInPath(url)) allowWebSignin = false
         }
 
+        override fun onPageCommitVisible(view: WebView, url: String?) { pageSeen = true; arrived = true }
+
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
             currentUrl = url
+            arrived = true
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
+            if (!arrived) return // stopped or replaced, not finished: the server has not answered
             currentUrl = url
             captureCookie(url)
             if (refused) refused = false
             else if (!problemShown && wanted != null && url?.substringBefore('?') == wanted?.substringBefore('?')) wanted = null
             if (origin?.owns(url) == true) {
-                if (!problemShown) fetchWakeInfo()
+                if (!problemShown) { fetchWakeInfo(); wakeStore?.sawServer(host()) }
                 // the page's setters need this key; it is handed to the MAIN frame only, so a foreign or sandboxed frame cannot have it
                 if (!ShareLink.isRawFile(url)) view.evaluateJavascript("window.__ccSettingsKey='$settingsKey'", null)
                 if (wantSettings && !problemShown && !SignInFlow.isSignInPath(url)) { wantSettings = false; view.evaluateJavascript(OPEN_SETTINGS_JS, null) }
@@ -556,7 +587,7 @@ class BoardActivity : ComponentActivity() {
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (!request.isForMainFrame) return
+            if (!request.isForMainFrame || wake.active) return // a page that was still loading must not end a wake
             val (online, vpn) = network()
             showProblem(LoadProblem.network(error.errorCode, error.description?.toString(), host(), online, vpn, routedByTailnet))
         }
@@ -774,9 +805,7 @@ class BoardActivity : ComponentActivity() {
             .setMessage(getString(R.string.settings_url_msg, host(), url))
             .setPositiveButton(R.string.link_yes) { _, _ ->
                 prefs.boardUrl = url
-                origin = BoardOrigin.of(prefs.boardUrl)
-                wanted = null
-                web.clearHistory()
+                originChanged(BoardOrigin.of(prefs.boardUrl))
                 load(prefs.boardUrl)
             }
             .setNegativeButton(R.string.link_no) { _, _ -> settingsChanged() }
@@ -787,69 +816,128 @@ class BoardActivity : ComponentActivity() {
 
     private fun buildErrorBox(): View {
         val pad = Ui.dp(this, 24)
-        errorBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(pad, pad, pad, pad)
+        status = ConnectionView(this, dark = true).apply { setPadding(pad, pad, pad, pad); onDetails = ::openFallback }
+        wake = WakeWait(this, status, ::host, ::ask, lan = { i -> wakeLan(i, ::bindToLan) }, relay = { wakeRelay(it) },
+            onBack = { reload() }, onStop = { showProblem(LoadProblem.notAnswering(host())) }, onTry = { reload() }, onAgain = { wakeTapped() },
+            onGaveUp = { askAgain(null) })
+        errorBox = android.widget.ScrollView(this).apply {
+            isFillViewport = true // centred, and it scrolls when large text does not fit
             setBackgroundColor(ContextCompat.getColor(this@BoardActivity, R.color.board_bg))
             visibility = View.GONE
             isClickable = true
+            addView(status, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
-        errorBox.addView(BotView(this).apply { mood = app.claudecontrol.art.BotArt.Mood.OFFLINE },
-            LinearLayout.LayoutParams(Ui.dp(this, 104), Ui.dp(this, 104)))
-        errorTitle = TextView(this).apply {
-            textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, pad / 2, 0, 0)
-            androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
-        }
-        errorDetail = TextView(this).apply { textSize = 15f; setTextColor(0xFFB8BECC.toInt()); gravity = Gravity.CENTER; setPadding(0, pad / 2, 0, pad) }
-        errorBox.addView(errorTitle)
-        errorBox.addView(errorDetail)
-        fun button(text: String, primary: Boolean, act: () -> Unit) = Button(this).apply { this.text = text; setOnClickListener { act() } }
-            .also { Ui.style(it, primary); errorBox.addView(it, LinearLayout.LayoutParams(Ui.dp(this, 220), WRAP_CONTENT).apply { topMargin = Ui.dp(this@BoardActivity, 8) }) }
-        button(getString(R.string.retry), true) { reload() }
-        signInTailscale = button(getString(R.string.tailnet_sign_in), true) { signInUrl?.let { openOutside(Uri.parse(it)) } }
-        builtIn = button(getString(R.string.tailnet_use_built_in), false) { prefs.builtInTailscale = true; hideProblem(); load(home()) }
-        tailscale = button(getString(R.string.open_tailscale), false) {
-            packageManager.getLaunchIntentForPackage(TAILSCALE)?.let { startActivity(it) }
-        }
-        wakeButton = button(getString(R.string.wake_button), false) { wakeTapped() }
-        button(getString(R.string.settings), false) { openFallback() }
         return errorBox
     }
 
-    private fun showProblem(p: LoadProblem.Problem) {
+    private fun tailscaleApp(): Intent? = ConnectionView.tailscaleApp(this)
+
+    private fun showProblem(found: LoadProblem.Problem) {
+        val p = known(found)
+        stopAsking()
+        wake.cancel()
         problemShown = true
-        errorTitle.text = p.title
-        errorDetail.text = p.detail
-        signInUrl = p.signInUrl
-        signInTailscale.visibility = if (p.signInUrl != null) View.VISIBLE else View.GONE
-        builtIn.visibility = if (p.offerBuiltIn && origin?.scheme == "https") View.VISIBLE else View.GONE
-        wakeWaiting?.cancel(); wakeWaiting = null
-        wakeButton.visibility = if (p.offerWake) View.VISIBLE else View.GONE
-        wakeButton.isEnabled = true
-        tailscale.visibility = if (p.offerTailscale && packageManager.getLaunchIntentForPackage(TAILSCALE) != null) View.VISIBLE else View.GONE
+        problem = p
+        status.show(p, tailscaleApp() != null, canBuiltIn = !prefs.builtInTailscale && origin?.scheme == "https", act = ::act)
         loading.end()
+        val fresh = errorBox.visibility != View.VISIBLE
         errorBox.visibility = View.VISIBLE
-        if (Ui.motionOk(this)) { errorBox.alpha = 0f; errorBox.animate().alpha(1f).setDuration(200).start() } else errorBox.alpha = 1f
+        if (fresh && Ui.motionOk(this)) { errorBox.alpha = 0f; errorBox.animate().alpha(1f).setDuration(200).start() } else { errorBox.animate().cancel(); errorBox.alpha = 1f }
         paintBars(ContextCompat.getColor(this, R.color.board_bg))
+        if (p.offerWake || p.kind == LoadProblem.Kind.BOARD_DOWN) askAgain(p) // a server still starting answers 502 first
+    }
+
+    private fun act(a: LoadProblem.Act) {
+        when (a) {
+            LoadProblem.Act.TRY -> reload()
+            LoadProblem.Act.WAKE -> wakeTapped()
+            LoadProblem.Act.SET_ADDRESS -> openFallback()
+            LoadProblem.Act.OPEN_TAILSCALE -> tailscaleApp()?.let { startActivity(it) }
+            LoadProblem.Act.USE_BUILT_IN -> { prefs.builtInTailscale = true; load(home()) }
+            LoadProblem.Act.SIGN_IN_TAILSCALE -> problem?.signInUrl?.let { openOutside(Uri.parse(it)) }
+            LoadProblem.Act.SIGN_IN -> { signInRefused = true; openSignIn() }
+        }
+    }
+
+    // ---- is it there now? Asked with the app's own client, so the screen stays as it is meanwhile
+
+    private var asking: Job? = null
+    /** The page now loading has drawn something, so the server is there. */
+    private var pageSeen = false
+    /** The load under way reached its page. Until then an onPageFinished is WebView's word for a load that was stopped or
+     *  replaced. Set from the visited history, which also hears about moves within a page (/#usage) and needs nothing drawn. */
+    private var arrived = false
+
+    private fun stopAsking() { asking?.cancel(); asking = null }
+
+    /** Asks the server once: what is wrong, or null when all is well. */
+    private suspend fun ask(): LoadProblem.Problem? = try {
+        val base = prefs.boardUrl
+        apiFor { base }.state()
+        sawServer(base)
+        null
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        val (online, vpn) = network()
+        LoadProblem.of(e, host(), online, vpn, Tailnet.routes(origin?.host))?.let(::known)
+    }
+
+    /** The server at [base] just answered: an app left open all day still knows it was there a moment ago. */
+    private fun sawServer(base: String) { BoardOrigin.of(base)?.host?.let { wakeStore?.sawServer(it) } }
+
+    /** Before any server has been set or has ever answered there is nothing to wake: ask for its address instead. */
+    private fun known(p: LoadProblem.Problem): LoadProblem.Problem =
+        if (p.offerWake && !prefs.linked && wakeStore?.everSaw(host()) != true) LoadProblem.noServer(p.technical, LoadProblem.Act.SET_ADDRESS) else p
+
+    /** While the server is not answering, or is up but still starting, ask again every so often and open it once it does. [p]: count down under its words. */
+    private fun askAgain(p: LoadProblem.Problem?) {
+        stopAsking()
+        asking = lifecycleScope.launch {
+            while (true) {
+                for (n in ASK_EVERY_S downTo 1) {
+                    if (p != null) status.say(p.title, p.detail + "\n" + getString(R.string.trying_again, n))
+                    delay(1000)
+                }
+                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) continue
+                if (p != null) status.say(p.title, p.detail + "\n" + getString(R.string.trying_now))
+                val now = ask()
+                if (now != null && now.kind == problem?.kind) continue
+                asking = null
+                if (WakeWait.awake(now)) reload() else showProblem(now!!)
+                return@launch
+            }
+        }
+    }
+
+    /** The page has been loading for a while. A web view can wait minutes for a server that is asleep: ask, and say so sooner. */
+    private fun checkSlowLoad() {
+        if (pageSeen || problemShown || connecting?.isActive == true || asking != null || webGone) return
+        asking = lifecycleScope.launch {
+            val now = ask()
+            asking = null
+            if (now == null || WakeWait.awake(now) || pageSeen || problemShown || webGone) return@launch
+            web.stopLoading()
+            showProblem(now)
+        }
     }
 
     // ---- Wake-on-LAN: only ever on a tap. The answer is fetched and kept while the server is awake (onPageFinished).
 
-    private val wakeStore: WakeStore? by lazy {
-        try { WakeStore(getSharedPreferences("claude-control-wake", MODE_PRIVATE), KeystoreSecretBox("cc_wake_relay_v1")) } catch (e: Exception) { null }
-    }
+    private val wakeStore: WakeStore? by lazy { WakeStore.open(this) }
     private var wakeFetched = false
-    private var wakeWaiting: Job? = null
 
     /** Keeps what the board says about waking it. Once per screen, quietly; a failure changes nothing already kept. */
     private fun fetchWakeInfo() {
         if (wakeFetched) return
         wakeFetched = true
-        val api = apiFor { prefs.boardUrl }
+        val base = prefs.boardUrl // one address for the whole question: its answer is kept under that address
+        val host = host()
+        val api = apiFor { base }
         lifecycleScope.launch {
             try {
-                WakeInfo.parse(api.wakeJson())?.let { info -> withContext(Dispatchers.IO) { wakeStore?.save(info) } }
+                val json = api.wakeJson()
+                if (host != host()) return@launch
+                WakeInfo.parse(json)?.let { info -> withContext(Dispatchers.IO) { wakeStore?.run { save(info, host); sawServer(host); saveTold(WakeEstimate.told(json)) } } }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 wakeFetched = false // try again at the next page load
@@ -870,54 +958,66 @@ class BoardActivity : ComponentActivity() {
         lan.bindSocket(s)
     }
 
-    private fun wakeTapped() {
-        if (wakeWaiting?.isActive == true) return
-        val info = wakeStore?.load()
-        if (info == null) { errorDetail.text = getString(R.string.wake_connect_first); return }
-        wakeButton.isEnabled = false
-        errorTitle.text = getString(R.string.wake_waking)
-        errorDetail.text = getString(R.string.wake_waking_detail, info.name)
-        val api = apiFor { prefs.boardUrl }
-        wakeWaiting = lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
-                try { Wake.sendLan(info, bind = ::bindToLan) } catch (e: Exception) { /* the relay may still work */ }
-                info.relay?.let { Wake.relay(it) }
-            }
-            val up = Wake.waitUp({
-                try { api.state(); true } catch (e: Exception) {
-                    if (e is kotlinx.coroutines.CancellationException) throw e
-                    // an answer that is not "can't reach it" (a refusal, a sign-in) still means it is awake
-                    e is app.claudecontrol.api.BoardError && e !is app.claudecontrol.api.BoardError.Unreachable &&
-                        e !is app.claudecontrol.api.BoardError.ServiceDown &&
-                        !(e is app.claudecontrol.api.BoardError.Http && e.code >= 500)
+    /** Was this Intent made by a tap on Wake the Server just now? Anything else with that action wakes nothing. */
+    private fun wakeAsked(i: Intent?): Boolean =
+        i?.action == ACTION_WAKE && WakeTap.take(i.getStringExtra(EXTRA_TAP), SystemClock.elapsedRealtime())
+
+    /** The shortcut: a server that answers is opened, and told apart from one that is asleep, which is woken at once. */
+    private fun checkThenWake() {
+        if (wake.active) return
+        val open = !problemShown && pageSeen && loading.visibility != View.VISIBLE
+        val tapped = SystemClock.elapsedRealtime()
+        stopAsking()
+        if (!open) { arrived = false; web.stopLoading() } // what becomes of it must not end this check
+        hideProblem()
+        loading.begin(name(), getString(R.string.wake_checking, name()))
+        connected {
+            asking = lifecycleScope.launch {
+                val question = lifecycleScope.async { ask() }
+                val answer = withTimeoutOrNull(CHECK_MS) { listOf(question.await()) }
+                if (answer == null) question.cancel()
+                val (online, vpn) = network()
+                val p = if (answer != null) answer[0] else known(LoadProblem.network(LoadProblem.ERROR_TIMEOUT, null, host(), online, vpn, Tailnet.routes(origin?.host)))
+                asking = null
+                when {
+                    p == null || WakeWait.awake(p) -> {
+                        Toast.makeText(this@BoardActivity, getString(R.string.wake_already, name()), Toast.LENGTH_SHORT).show()
+                        if (open) loading.end() else load(home())
+                    }
+                    // a tap from a while ago (the built-in Tailscale wanted its sign-in first) does not wake anything now
+                    p.offerWake && SystemClock.elapsedRealtime() - tapped < TAP_GOOD_MS -> { showProblem(p); wakeTapped() }
+                    else -> showProblem(p)
                 }
-            })
-            if (up) { wakeWaiting = null; reload() } else {
-                errorTitle.text = getString(R.string.wake_gave_up_title, info.name)
-                errorDetail.text = getString(R.string.wake_gave_up)
-                wakeButton.isEnabled = true
             }
         }
     }
 
+    /** Wake the Server: send the signal, count down to when it should answer, and open Claude Control when it does. */
+    private fun wakeTapped() {
+        if (wake.active) return
+        val store = wakeStore
+        val info = store?.takeIf { it.isFor(host()) }?.load()
+        if (info == null) {
+            status.say(status.title.text.toString(), getString(R.string.wake_connect_first, name()))
+            askAgain(null)
+            return
+        }
+        stopAsking()
+        wake.start(store, info)
+    }
+
     private fun hideProblem() {
-        wakeWaiting?.cancel(); wakeWaiting = null
+        wake.cancel()
         problemShown = false
+        problem = null
         errorBox.visibility = View.GONE
     }
 
     private fun host(): String = origin?.host ?: prefs.boardUrl
+    private fun name(): String = LoadProblem.nameOf(host())
 
     /** Does the phone have a network, and is a VPN (Tailscale) up. */
-    private fun network(): Pair<Boolean, Boolean> {
-        val cm = getSystemService(ConnectivityManager::class.java) ?: return true to true
-        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
-        val online = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-        @Suppress("DEPRECATION")
-        val vpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true ||
-            cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
-        return online to vpn
-    }
+    private fun network(): Pair<Boolean, Boolean> = ConnectionView.network(this)
 
     /** The system bars take the board's own background, with icons that can be read on it. */
     private fun paintBars(colour: Int) {
@@ -926,20 +1026,10 @@ class BoardActivity : ComponentActivity() {
         Ui.barIcons(window, root, light)
     }
 
-    /** Long-press the launcher icon: Settings and Reload. */
+    /** Long-press the launcher icon. Shortcuts pinned from older versions (Settings, Reload) still work. */
     private fun publishShortcuts() {
-        try {
-            val icon = IconCompat.createWithResource(this, R.mipmap.ic_launcher)
-            ShortcutManagerCompat.setDynamicShortcuts(this, listOf(
-                ShortcutInfoCompat.Builder(this, "settings").setShortLabel(getString(R.string.settings)).setIcon(icon)
-                    .setIntent(settingsIntent(this, prefs)).build(),
-                ShortcutInfoCompat.Builder(this, "connection").setShortLabel(getString(R.string.section_connection)).setIcon(icon)
-                    .setIntent(Intent(Intent.ACTION_MAIN, null, this, SettingsActivity::class.java)).build(),
-                ShortcutInfoCompat.Builder(this, "reload").setShortLabel(getString(R.string.reload)).setIcon(icon)
-                    .setIntent(Intent(ACTION_RELOAD, null, this, BoardActivity::class.java)).build(),
-            ))
-        } catch (e: Exception) {
-            // a launcher without shortcuts: Settings is still on the error page and in the page's own menu
+        try { ShortcutManagerCompat.setDynamicShortcuts(this, shortcuts(this)) } catch (e: Exception) {
+            // a launcher without shortcuts: all of it is in the app too
         }
     }
 
@@ -948,6 +1038,37 @@ class BoardActivity : ComponentActivity() {
         const val ACTION_RELOAD = "app.claudecontrol.RELOAD"
         /** open the board on its Settings page. */
         const val ACTION_SETTINGS = "app.claudecontrol.SETTINGS"
+        const val ACTION_FILES = "app.claudecontrol.FILES"
+        const val ACTION_USAGE = "app.claudecontrol.USAGE"
+        /** Wake the Server. Ignored without the key of a tap just made ([wakeIntent]). */
+        const val ACTION_WAKE = "app.claudecontrol.WAKE"
+        const val EXTRA_TAP = "tap"
+        private const val ASK_EVERY_S = 15
+        private const val CHECK_MS = 5_000L
+        private const val TAP_GOOD_MS = 120_000L
+
+        /** For a tap on Wake the Server elsewhere in this app, and only then: good once, and for a few seconds. */
+        fun wakeIntent(c: Context): Intent = Intent(ACTION_WAKE, null, c, BoardActivity::class.java)
+            .putExtra(EXTRA_TAP, WakeTap.make(SystemClock.elapsedRealtime())).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
+        /** The launcher icon's long-press menu, nearest the icon first. */
+        fun shortcuts(c: Context): List<ShortcutInfoCompat> {
+            fun one(id: String, label: Int, icon: Int, rank: Int, go: Intent) = ShortcutInfoCompat.Builder(c, id).setShortLabel(c.getString(label))
+                .setIcon(IconCompat.createWithResource(c, icon)).setRank(rank).setIntent(go).build()
+            return listOf(
+                one("wake", R.string.wake_button, R.drawable.ic_shortcut_wake, 0, Intent(Intent.ACTION_MAIN, null, c, WakeActivity::class.java)),
+                one("files", R.string.shortcut_files, R.drawable.ic_shortcut_files, 1, Intent(ACTION_FILES, null, c, BoardActivity::class.java)),
+                one("usage", R.string.shortcut_usage, R.drawable.ic_shortcut_usage, 2, Intent(ACTION_USAGE, null, c, BoardActivity::class.java)),
+                one("connection", R.string.connection, R.drawable.ic_shortcut_connection, 3, Intent(Intent.ACTION_MAIN, null, c, SettingsActivity::class.java)),
+            )
+        }
+
+        /** Sending the wake signal. Tests put fakes here: no test ever sends one. */
+        @androidx.annotation.VisibleForTesting
+        var wakeLan: (WakeInfo, (java.net.DatagramSocket) -> Unit) -> Int = { i, bind -> Wake.sendLan(i, bind = bind) }
+        @androidx.annotation.VisibleForTesting
+        var wakeRelay: (String) -> Boolean = { Wake.relay(it) }
+
         private const val OPEN_SETTINGS_JS = "window.boardMenu&&window.boardMenu.open&&window.boardMenu.open('settings')"
         private const val CHANGED_JS = "window.dispatchEvent(new CustomEvent('cc-android-settings'))"
 

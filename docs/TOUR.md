@@ -69,5 +69,5 @@ code, placed on a drawn taskbar with sample figures.
 
 - **The web terminal** for each session (through `ttyd`), docked beside the page, with a message box, history, key row
   and voice. It needs `ttyd` and a live session, so demo mode cannot show it.
-- **The Android app**, with widgets, Android Auto and a Send wake signal button, and the same button in the Windows app, plus
+- **The Android app**, with widgets, Android Auto and a Wake the Server button, and the same button in the Windows app, plus
   notifications. See [the apps](APPS.md).

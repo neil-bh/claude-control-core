@@ -88,14 +88,24 @@
             </intent-filter>
         </activity>
 
-        <!-- Settings (until 1.0.0 the whole app, "CC Companion"): linking to the board, updates, usage, the car's
-             voice. Reached from the app (the launcher icon's long-press menu, the error page, the page's own
-             ClaudeControlAndroid.openSettings()), the board's "Set up the app" link (cccc://setup), and
+        <!-- The launcher shortcut "Wake the Server". Not exported, so no other app can wake the server: Android starts a
+             shortcut as the app that published it. Its own task, and never in Recents, so it cannot be opened again. -->
+        <activity
+            android:name=".phone.WakeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- Connection (until 1.0.0 the whole app, "CC Companion"): the server's address, Tailscale, sign-in, updates.
+             Reached from the app (the launcher icon's long-press menu, "Connection details" when the server cannot be
+             reached, the page's Connection row), the board's "Set up the app" link (cccc://setup), and
              "App settings" on the system's app-info page. -->
         <activity
             android:name=".phone.SettingsActivity"
             android:exported="true"
-            android:label="@string/settings_title"
+            android:label="@string/connection"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

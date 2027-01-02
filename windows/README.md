@@ -66,7 +66,7 @@ bump (the newest entry must match `VERSION`).
 
 Run `ClaudeControl.exe`. It copies itself to `%LOCALAPPDATA%\Programs\Claude Control`, adds a Start menu shortcut
 under the publisher folder and an Add/Remove Programs entry (per user, no administrator rights), starts with Windows
-(changeable in the tray menu), and removes the old PowerShell tray if one is there. An older download never replaces a
+(changeable in Settings), and removes the old PowerShell tray if one is there. An older download never replaces a
 newer install. Remove it from Settings, Apps, or `ClaudeControl.exe -uninstall [-quiet] [-purge]` (`-purge` also
 deletes its settings and logs).
 
@@ -75,8 +75,9 @@ starts hidden; `-portable` (or `CLAUDE_CONTROL_PORTABLE=1`) runs without install
 replace a newer one. Settings are `%APPDATA%\Claude Control\settings.json` (`board`, `quiet_hours`
 `{"start":"22:00","end":"07:00"}`, and more); the log and WebView2 data are in `%LOCALAPPDATA%\Claude Control\`.
 
-The server address starts as the placeholder `https://cc.example.com`. Set yours with the tray menu, More, "Claude
-Control address..." (a Change or Cancel box, Cancel by default), then the app restarts on it.
+The server address starts as the placeholder `https://cc.example.com`. The window asks for yours
+on first run. To change it later: tray menu, About and help…, then Change the address… (or Connection in Claude Control's own menu). A Windows box asks first (Cancel by default), then the app
+restarts on the new address. An address with a port or plain `http` can only be set in the `board` setting of `settings.json`.
 
 ## The tray
 
@@ -84,17 +85,53 @@ Two number icons: the 5-hour and the weekly usage (green up to 50%, blending to 
 the reading is old; an orange dot when a session waits on you, a hollow ring when the server is out of reach). Left-click raises the window;
 right-click opens the menu:
 
-- Open Claude Control, Usage details, Files, a row for each session waiting on you, and Send wake signal (shown only when the
-  server cannot be reached).
-- Detached views: bring to front or close each open pop-out, close all, and an Always on top option.
-- More: alert and start-up options, the server address, sign in or out (only when the server's sign-in is on), links to
-  Tunnel Control and RBV Control when those apps are installed, Check for updates, About.
-- Quit.
+- The connection in plain words, then the two limits (each icon puts its own first). Greyed: they only tell you.
+- Only when they apply: Wake the Server (the server is not answering), Sign in, a row for each session waiting on you, and
+  Files when something new is there.
+- Open Claude Control. While a pop-out window is open, Close pop-out windows is under it.
+- Settings…: the Settings page. While the server cannot be reached, the app's own page with "Settings on this PC" open.
+- About and help…: the app's own page, whatever the server is doing: the address and how to change it, the version, where the
+  program, its settings and its log are, "Settings on this PC", Check for updates, and Sign out when this PC is signed in.
+  Open Claude Control there goes back to the page you were on.
+- Quit Claude Control.
+
+That is four rows on an ordinary day, with no submenu and no switch. Both icons carry the same menu. "Settings on this PC" has
+the switches that need nothing from the server: the two alerts, Start with Windows, Keep running when the window is closed and
+Keep pop-out windows on top. The Settings page has them too, and quiet hours. Under the switches are Check for updates, Sign
+out, and a button for Tunnel Control and for RBV Control when they are installed on this PC (the page names the app; the path
+comes from this PC's own install records). To bring one pop-out window to the front, use its taskbar button. Files, Usage
+and Connection are in Claude Control's own menu.
+
+Sign out deletes this PC's token at once. The window also holds a sign-in cookie, which only a page of the server can remove.
+If such a page is up (the main window or a pop-out) it is removed there and then. If not, it is written down as owed in
+`settings.json` (`sign_out_debt`), the page says so under the button, and it is removed on the next load of Claude Control,
+before the page shows. Signing in again clears what is owed. If the address is changed first, the cookie for the old address
+stays, and the page goes on saying so: it is removed only if that address is used again.
+
+A click on "Needs you", Files or a notification while the app's own page is up lets go of that page and opens what was asked
+for. A page with unsent typing is never left without asking. A wake that works, or the server coming back, leaves About and
+help… up: only Open Claude Control, or such a click, takes it away.
+
+The order is a pure function (`traymenu.go`) with tests.
 
 Alerts (off for usage, on for waiting sessions by default) arrive as Windows notifications and can be held back in
 quiet hours.
 
-## Detached views
+## When Claude Control cannot be shown
+
+The window then shows the app's own page: what is wrong in one line, and one button for it. It tells a server that is not
+answering from a PC that is offline or has Tailscale off, a sign-in that is needed, and a server that is awake without Claude
+Control running (`internal/conn`). The technical error is under "Help with a problem" and in the log.
+
+If the server stops answering while the app is in use, the window moves to this page after two missed looks in a row, and goes
+back to the address it was on once the server answers. One missed look leaves the page alone.
+While a box on the page has something typed in it that has not been sent, the page stays up, a notification says why, and the
+window moves once the text is sent or cleared. Text typed inside a session's terminal is not seen, so it does not hold the page.
+
+Right-click shows the browser's own menu only on selected text, in boxes you can type in and in the terminal; Claude Control's own
+menus are not affected.
+
+## Pop-out windows
 
 The pop-out buttons on Claude Control's cards open a window of their own (own taskbar button) instead of the browser.
 Drag it to another monitor, snap it with Win+arrow, press F11 for full screen on its monitor (Esc leaves; the pointer
@@ -102,10 +139,15 @@ hides and the display stays awake). Each view remembers its place, monitor and f
 window keeps the app in the tray while any view is open. Only same-origin `/wall` addresses open this way; any other
 link goes to your browser.
 
-## Send wake signal
+## Wake the Server
 
-When the server cannot be reached the launcher page and tray menu offer Send wake signal: it sends a Wake-on-LAN packet over the
+When the server is not answering, the window and the tray menu offer Wake the Server: it sends a Wake-on-LAN packet over the
 local network, or, when away and set up, through Home Assistant. Connect once at home first so the app learns how.
+
+It then counts down to when the server should answer, and opens Claude Control when it does. Stop waiting ends the countdown, not
+the wake. The server cannot say whether it is asleep or switched off, so the app
+guesses from how long ago it last answered, and allows longer for a start from off. Each real wake corrects the estimate. The
+first figures can be set in `board.json`: `wake_seconds`, `wake_off_seconds` and `wake_off_after` (all in seconds).
 
 ## Signing
 
@@ -115,8 +157,8 @@ SHA-256 in `latest.json`.
 ## Layout
 
 `main_windows.go` (start-up), `tray_windows.go`, `poll_windows.go` (polling, update, report), `window_windows.go`,
-`detach*.go`, `wake_windows.go`, `shim.go` (the page script and launcher page), `internal/` (`icon`, `usage`,
-`install`, `oldtray`, `update`, `settings`, `report`, `board`, `devtoken`, `wake`), `assets/` (`appicon.ico`,
+`detach*.go`, `wake_windows.go`, `traymenu.go` (the menu's order), `launcher*.go` (the page shown while Claude Control cannot be), `shim.go` (the page script), `internal/` (`icon`, `usage`,
+`install`, `oldtray`, `update`, `settings`, `report`, `board`, `conn`, `devtoken`, `wake`), `assets/` (`appicon.ico`,
 `appicon-256.png`, rendered from `../branding/claude-control-mark.svg`), `build/wails.exe.manifest`.
 
 Third-party licences: `THIRD_PARTY_NOTICES.md`. The project's own licence is `../LICENSE`.

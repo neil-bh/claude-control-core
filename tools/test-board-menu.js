@@ -646,6 +646,12 @@ process.on('unhandledRejection',e=>{console.log('  FAIL unhandled: '+String(e&&e
         await p.evaluate(()=>window.boardMenu.open('settings'));await until(p,()=>window.boardMenu.page()==='settings'&&!!document.querySelector('[data-mi="t-andset"]'));
         check('Android 1.5.0 (no getSettings): the old "App options" row and the notifications line stay; no new group rows',await p.evaluate(()=>!!document.querySelector('[data-mi="t-andset"]')&&!!document.querySelector('[data-mi="alerts-and"]')&&!document.querySelector('[data-mi="as-needs"]')&&!document.querySelector('[data-mi="as-link"]')));
         await p.context().close()}
+      {const p=await mk(ANDAPP('1.16.0'),412,915,ANDSTUB+';window.ClaudeControlAndroid.openConnection=function(){window.__conn=(window.__conn||0)+1};');
+        await p.evaluate(()=>window.boardMenu.open());
+        check('Android app with its own Connection screen: one Connection row, and it opens that screen',await until(p,()=>!!document.querySelector('[data-mi="connection-app"]'))&&await p.evaluate(()=>!document.querySelector('[data-mi="connection"]')));
+        await p.evaluate(()=>{const r=document.querySelector('#menud [data-mi="connection-app"]');(r.matches('button,.mnr')?r:r.querySelector('.mnr,button')).click()});
+        check('... tapping it calls openConnection() once',await until(p,()=>window.__conn===1));
+        await p.context().close()}
       // Windows: the same group from claudeControlWindows (asynchronous), the toast-only "Tray options" row is gone
       const WINSTUB=`(function(){var s={platform:'windows',version:'0.3.0',board_host:'box.tail1.ts.net',board_url:'https://box.tail1.ts.net/',signed_in:true,close_to_tray:true,start_with_windows:false,need_alerts:true,usage_alerts:false,quiet_start:'',quiet_end:''};
         window.__ws=s;window.__wc=[];window.claudeControlWindows={version:'0.3.0',getSettings:function(){return new Promise(function(r){setTimeout(function(){r(Object.assign({},s))},30)})},
@@ -659,8 +665,14 @@ process.on('unhandledRejection',e=>{console.log('  FAIL unhandled: '+String(e&&e
         await clickRow(p,'as-url');
         check('Windows app ('+tag+'): the Claude Control address row opens a field; Save only ASKS (setSetting("board_url", value)) and the page does not change the address',await until(p,()=>!!document.querySelector('#menud .mnin'))&&await (async()=>{await p.fill('#menud .mnin','cc.example.com');await p.evaluate(()=>document.querySelector('#menud [data-fs]').click());return await until(p,()=>window.__wc.some(c=>c[0]==='board_url'&&c[1]==='cc.example.com'))&&await p.evaluate(()=>window.__ws.board_url==='https://box.tail1.ts.net/')})());
         await p.evaluate(()=>window.boardMenu.open('settings'));await until(p,()=>window.boardMenu.page()==='settings'&&!!document.querySelector('[data-mi="as-start"]'));
+        check('Windows app ('+tag+'): an app that does not report the pop-outs-on-top setting shows no such switch',await p.evaluate(()=>!document.querySelector('[data-mi="as-ontop"]')));
         await clickRow(p,'as-start');
         check('Windows app ('+tag+'): a switch calls setSetting("start_with_windows","true") and follows the answer',await until(p,()=>window.__wc.some(c=>c[0]==='start_with_windows'&&c[1]==='true'))&&await until(p,()=>document.querySelector('[data-mi="as-start"] [role=switch]').getAttribute('aria-checked')==='true'));
+        await p.evaluate(()=>{window.__ws.wall_on_top=false;return window.boardMenu.open('connection')});await until(p,()=>window.boardMenu.page()==='connection');
+        await p.evaluate(()=>window.boardMenu.open('settings'));
+        check('Windows app ('+tag+'): one that does report it shows "Keep pop-out windows on top"',await until(p,()=>!!document.querySelector('[data-mi="as-ontop"]')));
+        await clickRow(p,'as-ontop');
+        check('Windows app ('+tag+'): ... and the switch calls setSetting("wall_on_top","true")',await until(p,()=>window.__wc.some(c=>c[0]==='wall_on_top'&&c[1]==='true')));
         await clickRow(p,'as-quiet');
         check('Windows app ('+tag+'): turning quiet hours on shows the two times (22:00 / 07:00 from the app)',await until(p,()=>!!document.querySelector('[data-mi="as-qs"]')&&/07:00/.test(document.querySelector('[data-mi="as-qe"]').textContent)));
         await p.evaluate(()=>document.querySelector('[data-mi="as-qe"] button[aria-label="One hour later"]').click());

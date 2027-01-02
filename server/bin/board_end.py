@@ -416,6 +416,7 @@ END_JS = r"""<style>
 .es-menu .es-mh{padding:6px 10px 8px;margin-bottom:4px;border-bottom:1px solid var(--line,#1f2a3d);font-size:12px;font-weight:650;color:var(--mut,#8b9bb4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .es-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:0 10px;border:0;border-radius:var(--r2,8px);background:none;color:var(--fg,#e5ecf5);font:500 14px var(--ui,system-ui,sans-serif);text-align:left;cursor:pointer}
 .es-menu button:hover,.es-menu button:focus-visible{background:color-mix(in srgb,var(--accent,#38bdf8) 16%,transparent);outline:0}
+.es-menu .es-hr{height:1px;margin:5px 10px;background:var(--line,#1f2a3d)}.es-menu button.ask{font-weight:650;color:var(--accent,#38bdf8)}
 .es-menu button.bad{color:var(--need,#f43f5e)}
 .srow.es-gone,.card.es-gone{opacity:.42;filter:grayscale(1);pointer-events:none;transition:opacity var(--d2,.2s)}
 .ctl-row .es-cb{color:var(--need,#f43f5e)}
@@ -549,15 +550,16 @@ var menuS=null,menuBack=null;
 function closeMenu(){if(menu.hidden)return;menu.hidden=true;menuS=null;if(menuBack){var f=menuBack;menuBack=null;try{window.boardBack.drop(f)}catch(e){}}}
 function openMenu(s,x,y){var c=window.boardControl,t=tmuxOf(s);if(!c||!okName(t))return;menuS=s;
   var I=function(d){return '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>'};
-  menu.innerHTML='<div class="es-mh"></div>'+(A.SOLO?'':'<button type="button" role="menuitem" data-m="open">'+I('M5 12h14M13 6l6 6-6 6')+'Open its page</button>')+
-    '<button type="button" role="menuitem" data-m="term">'+I('M4.5 4.5h15a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM6.6 9.6l3 2.4-3 2.4M12 14.6h5')+'Terminal</button>'+
-    '<button type="button" role="menuitem" data-m="msg">'+I('M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z')+'Send a message</button>'+
-    (window.boardNotes?'<button type="button" role="menuitem" data-m="note">'+I('M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4')+(window.boardNotes.text(t)?'Change the note':'Add a note')+'</button>':'')+
+  var HR='<div class="es-hr" role="separator"></div>',ask=s.state==='needs-input';
+  menu.innerHTML='<div class="es-mh"></div>'+(A.SOLO?'':'<button type="button" role="menuitem" data-m="open"'+(ask?' class="ask"':'')+'>'+I('M5 12h14M13 6l6 6-6 6')+(ask?'Open and answer':'Open')+'</button>')+
+    '<button type="button" role="menuitem" data-m="term">'+I('M4.5 4.5h15a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM6.6 9.6l3 2.4-3 2.4M12 14.6h5')+'Open terminal</button>'+
+    '<button type="button" role="menuitem" data-m="msg">'+I('M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z')+'Send a message…</button>'+HR+
     (window.boardNames?'<button type="button" role="menuitem" data-m="rename">'+I('M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z')+'Rename…</button>':'')+
+    (window.boardNotes?'<button type="button" role="menuitem" data-m="note">'+I('M6 3.5h12a1.5 1.5 0 0 1 1.5 1.5v9.5L14 20.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5zM14 20v-5.5h5.5M8 8.5h8M8 12h5')+(window.boardNotes.text(t)?'Edit note…':'Add a note…')+'</button>':'')+
     '<button type="button" role="menuitem" data-m="focus">'+I('M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3')+'Focus mode</button>'+
-    (document.querySelector('#listb [data-id="'+String(s.id).replace(/"/g,'')+'"]')&&A.selStart?'<button type="button" role="menuitem" data-m="sel">'+I('M4.5 12.5l4.5 4.5L19.5 6.5')+(A.selected(s.project)?'Deselect':'Select')+' (several sessions)</button>':'')+
+    (document.querySelector('#listb [data-id="'+String(s.id).replace(/"/g,'')+'"]')&&A.selStart?'<button type="button" role="menuitem" data-m="sel">'+I('M4.5 12.5l4.5 4.5L19.5 6.5')+(A.selected(s.project)?'Deselect':'Select')+'</button>':'')+HR+
     '<button type="button" role="menuitem" data-m="end" class="bad">'+I('M12 3.5v8M7.2 6.6a7 7 0 1 0 9.6 0')+'End session…</button>';
-  menu.firstChild.textContent=nameOf(s,t);menu.hidden=false;
+  menu.firstChild.textContent=nameOf(s,t)+(ask?' · needs you':s.state==='working'?' · working':s.state==='idle'?' · idle':'');menu.hidden=false;
   var w=menu.offsetWidth,h=menu.offsetHeight;menu.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';menu.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
   menuBack=function(){menuBack=null;menu.hidden=true;menuS=null};try{window.boardBack.push(menuBack)}catch(e){}
   var f=menu.querySelector('button');if(f&&!(window.matchMedia&&matchMedia('(pointer:coarse)').matches))f.focus()}

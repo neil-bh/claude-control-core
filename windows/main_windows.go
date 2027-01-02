@@ -11,6 +11,7 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 	"log"
 	"os"
@@ -24,6 +25,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"claudecontrol/internal/board"
+	"claudecontrol/internal/conn"
 	"claudecontrol/internal/devtoken"
 	"claudecontrol/internal/icon"
 	"claudecontrol/internal/install"
@@ -48,7 +50,6 @@ const (
 	sharesEvery  = 3 * time.Minute
 	updatesEvery = 4 * time.Hour
 	needRowsN    = usage.NeedRows // sessions waiting on you that get their own menu row (click: that session)
-	infoRows     = 8              // the tray menu's information rows (unused ones are hidden)
 )
 
 type ccw struct {
@@ -57,16 +58,14 @@ type ccw struct {
 	installed bool
 	args      install.Args
 
-	mu     sync.Mutex
-	needs  [needRowsN]string  // project ids behind the "needs you" rows
-	pulse  atomic.Bool        // the light frame of the working pulse is showing
-	launch [2]report.Launcher // the family apps' menu rows as last read
-	st     settings.Settings
-	state  usage.State
-	mem    usage.Memory
-	seen   bool        // a reading has been seen (NeedAlerts' first-reading rule)
-	icons  *icon.Cache // rendered icons by face, so the pulse and a repeated face cost nothing
-	faces  [2]string   // the icons last drawn (5-hour, weekly), to skip redrawing an unchanged one
+	mu    sync.Mutex
+	pulse atomic.Bool // the light frame of the working pulse is showing
+	st    settings.Settings
+	state usage.State
+	mem   usage.Memory
+	seen  bool        // a reading has been seen (NeedAlerts' first-reading rule)
+	icons *icon.Cache // rendered icons by face, so the pulse and a repeated face cost nothing
+	faces [2]string   // the icons last drawn (5-hour, weekly), to skip redrawing an unchanged one
 
 	client *board.Client
 	origin string
@@ -81,11 +80,12 @@ type ccw struct {
 
 	failures     atomic.Int32 // consecutive failed tries at reaching the board before it first showed (the launcher's backoff)
 	boardShown   atomic.Bool
-	boardDown    atomic.Bool // the last poll could not reach the board (reload once it answers again)
-	maxOnShow    atomic.Bool // started hidden from a maximised window: maximise on the first show
-	saveMu       sync.Mutex  // one save at a time
-	iconMu       sync.Mutex  // one icon update at a time
-	boardAtStart string      // the address read at start; an edit made to the file since is kept
+	draft        atomic.Bool  // the page in the window holds typing that has not been sent
+	downPolls    atomic.Int32 // looks in a row that found Claude Control cannot be shown
+	maxOnShow    atomic.Bool  // started hidden from a maximised window: maximise on the first show
+	saveMu       sync.Mutex   // one save at a time
+	iconMu       sync.Mutex   // one icon update at a time
+	boardAtStart string       // the address read at start; an edit made to the file since is kept
 	quitting     atomic.Bool
 	askingBoard  atomic.Bool // an address-change dialog is open: one at a time
 	switching    atomic.Bool // the confirmed address change is under way: once
@@ -97,8 +97,23 @@ type ccw struct {
 	wakeStore    *devtoken.Store // the cached wake details, DPAPI-sealed like the device token (wake_windows.go)
 	wakeInfo     wake.Info       // the same, in memory (mu)
 	waking       atomic.Bool     // a Wake tap is being followed
-	wakeSent     atomic.Bool     // ...and its signal has gone out
+	wakeTimes    *wake.Kept      // when the server last answered, and how long real wakes took
 	sched        report.Schedule
+
+	// what the window is on (launcher_windows.go); all under mu
+	conn     conn.View          // the connection at the last look
+	connErr  string             // ...and its technical error, for "Help with a problem"
+	retryAt  time.Time          // when the next look is due, while the launcher shows
+	held     bool               // "Settings…" was asked for while it could not load: leave the launcher up until things are fine
+	stay     string             // "About and help…" was asked for: leave the launcher up, with these folds open ("set", "all")
+	queued   string             // what to do once Claude Control's page has loaded: "files"
+	launch   [2]report.Launcher // the companion apps found on this PC, as last read
+	ret      string             // the address to come back to, on the configured origin
+	menuPage string             // a page of its menu to open once the Overview has loaded
+	wakeScr  *screen            // a wake being followed, or how the last one ended
+	wakeStop context.CancelFunc // Stop waiting
+
+	paintNow, menuNow, wakeLook chan struct{} // redraw the launcher, redraw the menus, look for the server now
 }
 
 func main() {
@@ -116,7 +131,8 @@ func main() {
 	if a.After > 0 { // restarted by an update: let the old copy finish first
 		waitForExit(a.After, 30*time.Second)
 	}
-	c := &ccw{env: e, args: a, pollNow: make(chan struct{}, 1), lookNow: make(chan struct{}, 1)}
+	c := &ccw{env: e, args: a, pollNow: make(chan struct{}, 1), lookNow: make(chan struct{}, 1),
+		paintNow: make(chan struct{}, 1), menuNow: make(chan struct{}, 1), wakeLook: make(chan struct{}, 1)}
 	c.installed = isInstalledCopy(e)
 	if e.Valid() {
 		c.setPath = filepath.Join(e.SettingsDir(), "settings.json")
@@ -157,7 +173,7 @@ func (c *ccw) save() {
 	c.mu.Lock()
 	s := c.st
 	c.mu.Unlock()
-	// "Claude Control address…" asks for an edit of the file: never write the old address back over it
+	// the file may have been edited by hand since: never write the old address back over it
 	if disk := settings.Load(c.setPath); disk.Board != c.boardAtStart {
 		s.Board = disk.Board
 	}
@@ -174,13 +190,13 @@ func (c *ccw) run(first bool) {
 	}
 	c.wireAuth(dataDir)
 	c.loadWake(dataDir)
+	c.conn = c.startView()
 	c.app = c.newApp(dataDir)
 	c.setupToasts()
 	c.createMainWindow(first)
 	c.createAuthWindow()
 	c.watchWindowMoves()
 	c.setupTray()
-	c.refreshAuthMenu()
 	c.startOnReady(first)
 	if err := c.app.Run(); err != nil {
 		log.Fatal(err)
@@ -199,6 +215,7 @@ func (c *ccw) newApp(dataDir string) *application.App {
 			OnSecondInstanceLaunch: c.secondInstance,
 		},
 		RawMessageHandler: c.message,
+		Assets:            application.AssetOptions{Handler: launcherServer(c.launcherPage), DisableLogging: true},
 		Windows: application.WindowsOptions{
 			WebviewUserDataPath: filepath.Join(dataDir, "WebView2"),
 			// the board's menu knows it is inside this app by the token at the end of the user agent
@@ -218,10 +235,11 @@ func (c *ccw) setupToasts() {
 	c.notes.OnNotificationResponse(func(r notifications.NotificationResult) {
 		c.show()
 		if ui := r.Response.UserInfo; ui != nil {
+			// on their own goroutine: a page with unsent typing is asked about first, and that box waits for its answer
 			if ui["open"] == "usage" {
-				c.openUsage()
+				go c.openUsage()
 			} else if pr, _ := ui["project"].(string); ui["open"] == "session" && pr != "" {
-				c.openSession(pr)
+				go c.openSession(pr)
 			}
 		}
 	})
@@ -237,8 +255,8 @@ func (c *ccw) createMainWindow(first bool) {
 		Height:             860,
 		MinWidth:           380,
 		MinHeight:          480,
-		HTML:               launcherHTML(c.origin, version),
-		JS:                 c.pageScript(),
+		HTML:               c.launcherPage(),
+		JS:                 c.startScript(),
 		Hidden:             c.args.Tray && !first,
 		BackgroundColour:   application.NewRGB(7, 9, 15),
 		InitialPosition:    application.WindowCentered,
@@ -250,8 +268,8 @@ func (c *ccw) createMainWindow(first bool) {
 		Permissions: boardPermissions(),
 		Windows:     application.WindowsWindow{Theme: application.SystemDefault}, // title bar follows the system, live
 		KeyBindings: map[string]func(application.Window){
-			"F5":     func(w application.Window) { w.Reload() },
-			"Ctrl+R": func(w application.Window) { w.Reload() },
+			"F5":     func(application.Window) { c.reload() },
+			"Ctrl+R": func(application.Window) { c.reload() },
 		},
 	}
 	screens := c.workAreas()
@@ -287,6 +305,7 @@ func (c *ccw) createMainWindow(first bool) {
 	// runs once per page; on a page that already has it, it does nothing)
 	c.win.OnWindowEvent(events.Windows.WebViewNavigationCompleted, func(*application.WindowEvent) {
 		c.win.ExecJS(c.pageScript())
+		c.payDebt(c.win.ExecJS)
 	})
 }
 
@@ -318,6 +337,7 @@ func (c *ccw) startOnReady(first bool) {
 	c.win.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		c.setIcons()
 		once.Do(func() {
+			go c.uiLoop()
 			go c.startup(first)
 			go c.loop()
 			go c.reportLoop()
@@ -349,7 +369,7 @@ func (c *ccw) startup(first bool) {
 		c.toast("updated", "Claude Control updated", "Now running version "+version+".", nil)
 	case first && c.installed:
 		c.toast("welcome", "Claude Control is installed",
-			"It lives in the notification area, showing your 5-hour and weekly usage. It starts with Windows (right-click an icon to change that).", nil)
+			"It lives in the notification area, showing your 5-hour and weekly usage. It starts with Windows (right-click an icon, then About and help…, to change that).", nil)
 	}
 }
 

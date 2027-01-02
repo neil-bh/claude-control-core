@@ -36,6 +36,9 @@ func TestApplySettingValidates(t *testing.T) {
 	if _, err := applySetting(&st, "close_to_tray", "false"); err != nil || st.CloseToTray {
 		t.Fatalf("close_to_tray: %v %v", err, st.CloseToTray)
 	}
+	if _, err := applySetting(&st, "wall_on_top", "true"); err != nil || !st.WallOnTop {
+		t.Fatalf("wall_on_top: %v %v", err, st.WallOnTop)
+	}
 	for _, bad := range []string{"1", "yes", "", "TRUE"} {
 		if _, err := applySetting(&st, "usage_alerts", bad); err == nil {
 			t.Errorf("accepted %q", bad)

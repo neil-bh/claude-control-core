@@ -11,7 +11,6 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -49,12 +48,14 @@ import app.claudecontrol.update.UpdateError
 import app.claudecontrol.update.UpdateSource
 import app.claudecontrol.update.Updater
 import app.claudecontrol.update.UpdateRoute
+import app.claudecontrol.wake.WakeStore
+import app.claudecontrol.web.LoadProblem
 
 /**
- * Claude Control's settings (before the 1.0 app this screen was the whole app, "CC Companion"). It says which board
- * the app is linked to,
- * whether that board can be reached and whether the two fit together (Compat), with "Open Claude Control" to
- * go to the board itself. Below that, what the car needs set up: the voice, auto-send, the microphone.
+ * The Connection screen: how this phone and the server are getting on, and everything needed to put that right. It works
+ * without the server. From the top: the state with its one button ([ConnectionView], the same as in place of the page), the
+ * server's address, how the phone reaches it, sign-in, help with a problem, and the app's version. Every other setting is on
+ * Claude Control's own Settings page.
  *
  * The board's "Set up the app" button opens this screen with a cccc://setup link (SetupLink). The link only
  * proposes an address: the screen shows it and asks, and nothing is saved until "Link" is tapped.
@@ -62,27 +63,37 @@ import app.claudecontrol.update.UpdateRoute
 class SettingsActivity : ComponentActivity() {
     private lateinit var prefs: Prefs
     private lateinit var url: EditText
+    private lateinit var top: ConnectionView
+    /** What is wrong, when something is; null while asking and when connected. */
+    private var problem: LoadProblem.Problem? = null
+    private var testing: Job? = null
+    private lateinit var serverName: TextView
+    private lateinit var serverHost: TextView
+    private lateinit var serverAwake: TextView
+    private lateinit var editor: LinearLayout
+    private lateinit var changeButton: Button
+    private lateinit var errorLine: TextView
+    private lateinit var lastLine: TextView
+    /** Help with a problem: what each part of the server answered. */
     private lateinit var status: TextView
-    /** Under the Board's Save button: "Saved.", setup-link answers, "Could not open". The Developer `status` is diagnostics only. */
+    /** In the Server card, always visible when it says something: "Saved.", setup-link answers, "Could not open". */
     private lateinit var boardNote: TextView
-    /** Under the Update button in About: download progress, checks and errors. */
+    /** Under the Update button: download progress, checks and errors. */
     private lateinit var updateNote: TextView
     private lateinit var linked: TextView
     private lateinit var fit: TextView
     private lateinit var update: Button
-    private lateinit var openButton: Button
-    private lateinit var headChip: AgentChip
     private lateinit var setupCard: LinearLayout
     private lateinit var setupSteps: TextView
     private lateinit var updateHow: TextView
     private lateinit var latestNote: TextView
-    private lateinit var whatsNew: TextView
     private lateinit var signState: TextView
     private lateinit var signInButton: Button
     private lateinit var signOutButton: Button
     private val signInLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == SignInActivity.RESULT_WEB) openBoard("signin")
         showSignIn()
+        test()
     }
 
     /** Signed-in state and the device's name (the stored one, or what the board says), never the token. */
@@ -142,20 +153,21 @@ class SettingsActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val page = Page(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad * 2) }, pad)
         buildHeader(page, savedInstanceState == null)
+        top = ConnectionView(this, dark = false).apply { setPadding(0, pad, 0, pad / 2) }
+        page.col.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         val setupGo = buildSetupCard(page)
-        buildBoardSection(page)
+        buildServerSection(page)
         buildConnectionSection(page)
         buildSignInSection(page)
-        buildSettingsSection(page)
-        buildDeveloperSection(page)
-        buildAboutSection(page)
+        buildHelpSection(page)
+        buildVersion(page)
 
-        // one main button per card; every other button is a quiet text action
-        val mainButtons = setOf<Button>(openButton, update, setupGo, signInButton)
+        // the filled button is the state's own, at the top; an update is the other thing worth one
         fun styleButtons(v: View) {
+            if (v === top) return // it styles its own
             if (v is Switch) { v.minHeight = Ui.dp(this, 48); v.minimumHeight = Ui.dp(this, 48) }
             if (v is Button) {
-                if (v in mainButtons) Ui.style(v, true) else Ui.quiet(v)
+                if (v === update) Ui.style(v, true) else if (v === setupGo) Ui.style(v, false) else Ui.quiet(v)
                 return
             }
             if (v is android.view.ViewGroup) for (i in 0 until v.childCount) styleButtons(v.getChildAt(i))
@@ -178,12 +190,9 @@ class SettingsActivity : ComponentActivity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
         val side = (48 * resources.displayMetrics.density).toInt()
         head.addView(Ui.iconButton(this, R.drawable.ic_back, getString(R.string.back)) { finish() }, LinearLayout.LayoutParams(side, side).apply { marginStart = -pad / 2 })
-        head.addView(Ui.text(this, getString(R.string.settings_device), R.style.CcText_Display).apply {
+        head.addView(Ui.text(this, getString(R.string.connection), R.style.CcText_Display).apply {
             ViewCompat.setAccessibilityHeading(this, true)
         }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        // the live status of the agents, quiet until the board has been asked
-        headChip = AgentChip(this)
-        head.addView(headChip)
         page.cur.addView(head)
         if (firstShow) Ui.headerIn(head)
     }
@@ -206,45 +215,69 @@ class SettingsActivity : ComponentActivity() {
         return setupGo
     }
 
-    /** Board: what it is linked to, and its address. */
-    private fun buildBoardSection(page: Page) {
-        page.section(R.string.section_board)
-        val cur = page.cur
-        page.label(getString(R.string.companion_of))
-        linked = TextView(this).apply { textSize = 16f; setTextIsSelectable(true) }
-        cur.addView(linked)
-        openButton = Button(this).apply {
-            text = getString(R.string.open_board)
-            setOnClickListener { openBoard("") }
+    /** Server: its name and address. The address box stays away until it is wanted, or needed. */
+    private fun buildServerSection(page: Page) {
+        page.section(R.string.section_server)
+        val card = page.cur
+        serverName = Ui.body(this, "", 16f)
+        card.addView(serverName)
+        serverHost = Ui.body(this, "", 14f, muted = true).apply { setTextIsSelectable(true) }
+        card.addView(serverHost)
+        serverAwake = Ui.body(this, getString(R.string.server_awake), 14f, muted = true).apply { visibility = View.GONE; setPadding(0, page.pad / 4, 0, 0) }
+        card.addView(serverAwake)
+        boardNote = page.label("", top = false)
+        boardNote.setTextIsSelectable(true)
+        boardNote.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        changeButton = Button(this).apply {
+            text = getString(R.string.server_change)
+            setOnClickListener { edit(true); url.requestFocus() }
         }
-        cur.addView(openButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = page.pad / 2 })
-        page.label(getString(R.string.board_url))
+        card.addView(changeButton)
+        editor = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        card.addView(editor, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        page.cur = editor
+        val name = page.label(getString(R.string.board_url))
         url = EditText(this).apply {
+            id = View.generateViewId()
             setText(prefs.boardUrl)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine()
         }
-        cur.addView(url, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        cur.addView(Button(this).apply {
+        name.labelFor = url.id
+        editor.addView(url, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        editor.addView(Button(this).apply {
             text = getString(R.string.save)
-            setOnClickListener { saveUrl(); boardNote.text = "Saved."; showLinked(); test() }
+            setOnClickListener { saveUrl(); note(getString(R.string.saved)); edit(false); showLinked(); test() }
         })
-        boardNote = page.label("", top = false)
-        boardNote.setTextIsSelectable(true)
+        note("")
+        edit(!prefs.linked)
     }
 
+    private fun edit(open: Boolean) {
+        editor.visibility = if (open) View.VISIBLE else View.GONE
+        changeButton.visibility = if (open) View.GONE else View.VISIBLE
+    }
+
+    private fun note(words: String) {
+        boardNote.text = words
+        boardNote.visibility = if (words.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private lateinit var tailSwitch: Switch
     private lateinit var tailState: TextView
+    /** Connected through the built-in Tailscale, as last seen. */
+    private var tailRunning = false
     private lateinit var tailSignIn: Button
     private lateinit var tailSignOut: Button
     private var tailWatch: Job? = null
     private var tailUrl: String? = null
 
-    /** Connection: the Tailscale built into the app. Off, the phone's Tailscale app is what connects. */
+    /** How this phone reaches it: the Tailscale built into the app. Off, the phone's Tailscale app is what connects. */
     private fun buildConnectionSection(page: Page) {
-        page.section(R.string.section_connection)
+        page.section(R.string.section_reach)
         val cur = page.cur
         @Suppress("UseSwitchCompatOrMaterialCode")
-        val use = Switch(this).apply {
+        tailSwitch = Switch(this).apply {
             text = getString(R.string.tailnet_switch)
             textSize = 16f
             setTextColor(Ui.colour(this@SettingsActivity, R.color.cc_text))
@@ -253,20 +286,16 @@ class SettingsActivity : ComponentActivity() {
                 prefs.builtInTailscale = on
                 if (!on) Thread { Tailnet.stop() }.start() // it can take seconds
                 watchTailnet()
+                test()
             }
         }
-        cur.addView(use, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        cur.addView(tailSwitch, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         page.label(getString(R.string.tailnet_about), top = false)
         tailState = page.label("", top = false)
         tailSignIn = Button(this).apply {
             text = getString(R.string.tailnet_sign_in)
             visibility = View.GONE
-            setOnClickListener {
-                tailUrl?.let {
-                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
-                    catch (e: android.content.ActivityNotFoundException) { tailState.text = getString(R.string.tailnet_no_browser) }
-                }
-            }
+            setOnClickListener { signInTailscale() }
         }
         cur.addView(tailSignIn)
         tailSignOut = Button(this).apply {
@@ -291,6 +320,13 @@ class SettingsActivity : ComponentActivity() {
         showLinks()
     }
 
+    private fun signInTailscale() {
+        tailUrl?.let {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+            catch (e: android.content.ActivityNotFoundException) { tailState.text = getString(R.string.tailnet_no_browser) }
+        }
+    }
+
     private lateinit var linksState: TextView
     private lateinit var linksButton: Button
 
@@ -304,6 +340,8 @@ class SettingsActivity : ComponentActivity() {
     /** Keep the line under the switch true while the screen is up. */
     private fun watchTailnet() {
         tailWatch?.cancel()
+        tailRunning = false
+        tailUrl = null
         tailSignIn.visibility = View.GONE
         tailSignOut.visibility = View.GONE
         tailState.text = ""
@@ -317,7 +355,11 @@ class SettingsActivity : ComponentActivity() {
             var waited = 0
             while (isActive) {
                 val s = withContext(Dispatchers.IO) { Tailnet.status() }
-                tailUrl = s.authUrl
+                tailUrl = s.authUrl.takeIf { s.needsSignIn }
+                // the state at the top follows: sign in first, and ask the server again once connected
+                if (s.needsSignIn && problem?.signInUrl != s.authUrl && Tailnet.routes(boardHost())) { testing?.cancel(); show(LoadProblem.signIn(s.authUrl!!)) }
+                if (s.running && !tailRunning && problem != null) test()
+                tailRunning = s.running
                 tailState.text = TailnetLine.of(s)
                 tailSignIn.visibility = if (s.needsSignIn) View.VISIBLE else View.GONE
                 tailSignOut.visibility = if (s.running) View.VISIBLE else View.GONE
@@ -357,58 +399,64 @@ class SettingsActivity : ComponentActivity() {
                 WebCookie.expire(prefs.boardUrl)
                 showSignIn()
                 signState.text = getString(R.string.signin_out_done)
+                test() // the state at the top said signed in
             }
         }
         cur.addView(signOutButton)
         showSignIn()
     }
 
-    /** Everything else (alerts, voice, the car, widgets, the usage switches) is on the board's own Settings page. */
-    private fun buildSettingsSection(page: Page) {
-        page.section(R.string.section_settings)
-        page.label(getString(R.string.settings_moved), top = false)
-        page.cur.addView(Button(this).apply {
-            text = getString(R.string.settings_open_web)
-            setOnClickListener { startActivity(BoardActivity.settingsIntent(this@SettingsActivity, prefs)); finish() }
-        })
-    }
-
-    /** Developer: diagnostics (the checks that used to sit among the settings), folded away until asked for. */
-    private fun buildDeveloperSection(page: Page) {
-        page.section(R.string.section_developer)
-        val devHost = page.cur
-        val dev = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        val devRow = Ui.body(this, getString(R.string.developer_show), 15f).apply {
+    /** Help with a problem: the checks and the technical words, folded away until asked for. */
+    private fun buildHelpSection(page: Page) {
+        val pad = page.pad
+        page.section(R.string.help_title)
+        val card = page.cur
+        val help = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val row = Ui.body(this, getString(R.string.help_show), 15f).apply {
             setTextColor(Ui.colour(this@SettingsActivity, R.color.cc_accent))
             minHeight = Ui.dp(this@SettingsActivity, 48)
             gravity = android.view.Gravity.CENTER_VERTICAL
             isClickable = true
             isFocusable = true
             setOnClickListener {
-                val open = dev.visibility != View.VISIBLE
-                dev.visibility = if (open) View.VISIBLE else View.GONE
-                text = getString(if (open) R.string.developer_hide else R.string.developer_show)
+                val open = help.visibility != View.VISIBLE
+                help.visibility = if (open) View.VISIBLE else View.GONE
+                text = getString(if (open) R.string.help_hide else R.string.help_show)
             }
         }
-        devHost.addView(devRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        devHost.addView(dev, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        page.cur = dev
-        dev.addView(Button(this).apply {
+        card.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        card.addView(help, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        page.cur = help
+        help.addView(Button(this).apply {
             text = getString(R.string.test_connection)
-            setOnClickListener { saveUrl(); test() }
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = page.pad / 2 })
+            setOnClickListener { if (editor.visibility == View.VISIBLE) { saveUrl(); showLinked() }; test() }
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        linked = page.label("", top = false)
         status = page.label("", top = false)
-        status.setTextIsSelectable(true)
-        fit = TextView(this).apply { textSize = 13f; setTextColor(Ui.colour(this@SettingsActivity, R.color.cc_muted)) }
-        dev.addView(fit)
+        errorLine = page.label("", top = false)
+        lastLine = page.label("", top = false)
+        fit = page.label("", top = false)
+        val all = listOf(linked, status, errorLine, lastLine, fit)
+        for (v in all) v.setTextIsSelectable(true)
+        help.addView(Button(this).apply {
+            text = getString(R.string.help_copy)
+            setOnClickListener {
+                val words = (listOf(getString(R.string.app_name) + " for Android " + appVersion().first, this@SettingsActivity.top.title.text.toString()) + all.map { it.text.toString() }).filter { it.isNotBlank() }.joinToString("\n")
+                getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.connection), words))
+                // Android 13 and later says so itself
+                if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(this@SettingsActivity, R.string.help_copied, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = pad / 2 })
     }
 
-    /** About: version, the one update action, what's new, the other apps, licences. */
-    private fun buildAboutSection(page: Page) {
+    /** The foot of the screen: the version and its update, and the ways on to the apps and the rest of the settings. */
+    private fun buildVersion(page: Page) {
         val pad = page.pad
-        page.section(R.string.section_about)
-        val cur = page.cur
-        cur.addView(Ui.body(this, getString(R.string.app_name) + " " + appVersion().first + " · " + getString(R.string.publisher), 16f))
+        val cur = Ui.card(this)
+        page.col.addView(cur, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = pad * 3 / 2 })
+        page.cards += cur
+        page.cur = cur
+        cur.addView(Ui.body(this, getString(R.string.version_line, appVersion().first), 15f))
         latestNote = Ui.body(this, getString(R.string.latest_version_ok), 14f, muted = true).apply { visibility = View.GONE; setPadding(0, pad / 4, 0, 0) }
         cur.addView(latestNote)
         update = Button(this).apply {
@@ -421,26 +469,24 @@ class SettingsActivity : ComponentActivity() {
         cur.addView(updateNote)
         updateHow = TextView(this).apply { textSize = 13f; visibility = View.GONE }
         cur.addView(updateHow)
-        whatsNew = Ui.body(this, "", 13f, muted = true).apply { visibility = View.GONE; setPadding(0, pad / 2, 0, 0) }
-        cur.addView(Button(this).apply {
-            text = getString(R.string.apps_whats_new)
-            setOnClickListener { toggleWhatsNew() }
-        })
-        cur.addView(whatsNew)
         cur.addView(Button(this).apply {
             text = getString(R.string.apps_open)
             setOnClickListener { startActivity(Intent(this@SettingsActivity, AppsActivity::class.java)) }
+        })
+        cur.addView(Button(this).apply {
+            text = getString(R.string.settings_open_web)
+            setOnClickListener { startActivity(BoardActivity.settingsIntent(this@SettingsActivity, prefs)); finish() }
         })
         page.label(getString(R.string.licences), top = false)
         // the One Development signature: the gold badge (a circle on its own dark disc, so it reads in light mode too) and the name as text
         cur.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(0, pad, 0, 0)
-            addView(ImageView(this@SettingsActivity).apply {
+            setPadding(0, Ui.dp(this@SettingsActivity, 12), 0, 0)
+            addView(android.widget.ImageView(this@SettingsActivity).apply {
                 setImageResource(R.drawable.one_development)
                 background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFF070707.toInt()) }
-                contentDescription = getString(R.string.publisher)
+                importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }, LinearLayout.LayoutParams(Ui.dp(this@SettingsActivity, 40), Ui.dp(this@SettingsActivity, 40)))
             addView(Ui.body(this@SettingsActivity, getString(R.string.publisher), 14f).apply { setPadding(Ui.dp(this@SettingsActivity, 12), 0, 0, 0) })
         })
@@ -465,10 +511,10 @@ class SettingsActivity : ComponentActivity() {
      *  for the rest show the address and ask. Only "Link" saves it. */
     private fun propose(link: String) {
         when (val r = SetupLink.parse(link)) {
-            is SetupLink.Refused -> boardNote.text = r.why + " Nothing was changed."
+            is SetupLink.Refused -> note(r.why + " Nothing was changed.")
             is SetupLink.Proposal -> {
                 if (r.url == prefs.boardUrl) {
-                    boardNote.text = "Already linked to ${r.host}."
+                    note("Already linked to ${r.host}.")
                     test()
                     return
                 }
@@ -477,14 +523,15 @@ class SettingsActivity : ComponentActivity() {
                     .setTitle(R.string.link_title)
                     .setMessage(r.words(prefs.boardUrl))
                     .setCancelable(true)
-                    .setNegativeButton(R.string.link_no) { _, _ -> boardNote.text = "Not linked. Still using ${prefs.boardUrl}" }
+                    .setNegativeButton(R.string.link_no) { _, _ -> note("Not linked. Still using ${prefs.boardUrl}") }
                     .setPositiveButton(R.string.link_yes) { _, _ ->
                         prefs.boardUrl = r.url
                         url.setText(prefs.boardUrl)
+                        edit(false)
                         showLinked()
                         test()
                     }
-                    .setOnCancelListener { boardNote.text = "Not linked. Still using ${prefs.boardUrl}" }
+                    .setOnCancelListener { note("Not linked. Still using ${prefs.boardUrl}") }
                     .show()
             }
         }
@@ -493,11 +540,15 @@ class SettingsActivity : ComponentActivity() {
     private fun showLinked() {
         showSetup()
         linked.text = "Claude Control at " + boardHost()
+        val name = LoadProblem.nameOf(boardHost())
+        serverName.text = name
+        serverHost.text = boardHost()
+        serverHost.visibility = if (name == boardHost()) View.GONE else View.VISIBLE
         fit.text = ""
         showOffer(null)
     }
 
-    /** The one update row in About: "Update to x" when a newer build is published, else (once checked) "You are on the latest version". */
+    /** The one update row: "Update to x" when a newer build is published, else (once checked) "You are on the latest version". */
     private fun showOffer(o: AppReleases.Offer?, checked: Boolean = false) {
         offer = o
         update.visibility = if (o != null) View.VISIBLE else View.GONE
@@ -505,18 +556,6 @@ class SettingsActivity : ComponentActivity() {
         latestNote.visibility = if (o == null && checked) View.VISIBLE else View.GONE
         if (o != null) updateHow.text = UpdateRoute.explain(route())
         update.text = if (o != null) getString(R.string.update_to, o.version) else getString(R.string.get_update)
-    }
-
-    /** About > What's new: the newest entry of this app's changelog, inline (the other apps' notes sit under Details on Apps). */
-    private fun toggleWhatsNew() {
-        if (whatsNew.visibility == View.VISIBLE) { whatsNew.visibility = View.GONE; return }
-        whatsNew.visibility = View.VISIBLE
-        whatsNew.text = getString(R.string.apps_checking)
-        lifecycleScope.launch {
-            val e = try { AppsActivity.feedFor().notes(app.claudecontrol.update.Family.APPS.first { it.self }).firstOrNull() } catch (x: Exception) { null }
-            whatsNew.text = if (e == null) getString(R.string.apps_no_notes)
-            else "${e.version}${if (e.date.isNotBlank()) " · " + e.date else ""}\n${e.title}" + e.notes.joinToString("") { "\n• $it" }
-        }
     }
 
     /** How "Get the update" will install: through UnknownAuto when it is on the phone (UpdateRoute). */
@@ -570,7 +609,7 @@ class SettingsActivity : ComponentActivity() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(prefs.boardUrl + fragment), this, BoardActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
         } catch (e: Exception) {
-            boardNote.text = "Could not open ${prefs.boardUrl}"
+            note("Could not open ${prefs.boardUrl}")
         }
     }
 
@@ -587,6 +626,8 @@ class SettingsActivity : ComponentActivity() {
         showLinks()
         showSignIn()
         showSetup()
+        // back from Tailscale, Wi-Fi settings or a sign-in page: look again
+        if (problem != null) test()
         // the screen is on and someone is looking: a fresh reading, and the minute chain if that is chosen
         if (UsageSchedule.wanted(prefs, UsageWidgets.count(this))) refreshUsage()
     }
@@ -626,12 +667,61 @@ class SettingsActivity : ComponentActivity() {
         url.setText(prefs.boardUrl)
     }
 
+    // ---- the state at the top
+
+    private fun show(p: LoadProblem.Problem) {
+        problem = p
+        serverAwake.visibility = View.GONE
+        top.show(p, ConnectionView.tailscaleApp(this) != null, canBuiltIn = !prefs.builtInTailscale && prefs.boardUrl.startsWith("https:"), act = ::act)
+        help(p)
+    }
+
+    /** The technical error and when the server last answered, under Help with a problem. */
+    private fun help(p: LoadProblem.Problem?) {
+        errorLine.text = p?.technical?.let { getString(R.string.help_error, it) } ?: ""
+        errorLine.visibility = if (errorLine.text.isEmpty()) View.GONE else View.VISIBLE
+        val seen = wakeStore?.takeIf { it.isFor(boardHost()) }?.seen ?: 0
+        val at = if (p == null) getString(R.string.help_just_now) else if (seen == 0L) getString(R.string.help_never)
+        else android.text.format.DateUtils.formatDateTime(this, seen * 1000, android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME)
+        lastLine.text = getString(R.string.help_last, at)
+    }
+
+    private val wakeStore: WakeStore? by lazy { WakeStore.open(this) }
+
+    private fun act(a: LoadProblem.Act) {
+        when (a) {
+            LoadProblem.Act.TRY -> test()
+            // one countdown, in one place: the main screen starts it and opens Claude Control when it is done
+            LoadProblem.Act.WAKE -> { startActivity(BoardActivity.wakeIntent(this)); finish() }
+            LoadProblem.Act.OPEN_TAILSCALE -> ConnectionView.tailscaleApp(this)?.let { startActivity(it) }
+            LoadProblem.Act.SET_ADDRESS -> { edit(true); url.requestFocus() }
+            LoadProblem.Act.USE_BUILT_IN -> tailSwitch.isChecked = true
+            LoadProblem.Act.SIGN_IN_TAILSCALE -> signInTailscale()
+            LoadProblem.Act.SIGN_IN -> signInLauncher.launch(Intent(this, SignInActivity::class.java))
+        }
+    }
+
+    private fun showConnected() {
+        problem = null
+        serverAwake.visibility = View.VISIBLE
+        val s = DeviceAuth.store()
+        val who = if (s?.signedIn != true) "" else " · " + (s.name()?.let { getString(R.string.status_signed_in_as, it) } ?: getString(R.string.status_signed_in))
+        top.show(ConnectionView.Picture.CONNECTED, getString(R.string.status_connected, LoadProblem.nameOf(boardHost())), getString(R.string.status_answered) + who,
+            ConnectionView.Choice(getString(R.string.open_board)) { openBoard("") })
+        help(null)
+    }
+
+    /** Asks the server everything worth knowing, and shows the state that means. A newer test replaces an older one. */
     private fun test() {
+        testing?.cancel()
         status.text = "Testing ${prefs.boardUrl} …"
         // one address for the whole test: if it changes meanwhile, this test must not speak for the new one
         val asked = prefs.boardUrl
         val api = apiFor { asked }
-        lifecycleScope.launch {
+        top.show(ConnectionView.Picture.WORKING, getString(R.string.loading_connecting, LoadProblem.nameOf(boardHost())), "")
+        problem = null
+        serverAwake.visibility = View.GONE
+        testing = lifecycleScope.launch {
             val lines = mutableListOf<String>()
             var reach = "not reachable"
             try {
@@ -641,17 +731,31 @@ class SettingsActivity : ComponentActivity() {
                 reach = if (me.allowed) "reachable, you are its owner" else "reachable, but it does not know you as its owner"
                 lines += if (me.allowed) "Claude Control: reached, you are the owner (${me.login})."
                 else "Claude Control: reached, but controls are refused (signed in as ${me.login ?: "nobody"}). Use the Tailscale account that owns the server."
+                if (!me.allowed) show(LoadProblem.refused(boardHost(), "signed in to Tailscale as ${me.login ?: "nobody"}"))
                 val st = api.state()
+                if (asked == prefs.boardUrl) wakeStore?.sawServer(boardHost())
+                if (me.allowed && asked == prefs.boardUrl) showConnected()
                 lines += "Sessions: ${st.sessions.size} (${st.needs} need you, ${st.working} working)."
-                headChip.show(AgentStatus.words(st.working, st.needs), st.working > 0)
                 val sp = api.speechStatus()
                 lines += if (sp.up && sp.ready) "Speech service: running, ready."
                 else if (sp.up) "Speech service: starting up (models loading)."
                 else "Speech service: not running. Read-aloud will use the phone's voice; dictation will not work."
-            } catch (e: BoardError) {
-                lines += e.message ?: "Failed."
             } catch (e: Exception) {
-                lines += "Failed: ${e.message}"
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                lines += if (e is BoardError) e.message ?: "Failed." else "Failed: ${e.message}"
+                // what the speech service says does not change whether the server answered
+                if (asked == prefs.boardUrl && problem == null && serverAwake.visibility != View.VISIBLE) {
+                    val (online, vpn) = ConnectionView.network(this@SettingsActivity)
+                    val p = LoadProblem.of(e, boardHost(), online, vpn, Tailnet.routes(boardHost()))
+                    val signIn = tailUrl?.takeIf { p?.offerWake == true && Tailnet.routes(boardHost()) }
+                    when {
+                        p == null -> showConnected()
+                        signIn != null -> show(LoadProblem.signIn(signIn))
+                        // never connected: it is the address that wants looking at, not a server to wake
+                        p.offerWake && !prefs.linked && wakeStore?.everSaw(boardHost()) != true -> show(LoadProblem.noServer(p.technical, LoadProblem.Act.TRY))
+                        else -> show(p)
+                    }
+                }
             }
             if (asked != prefs.boardUrl) return@launch // the address changed while this ran: a newer test will report
             status.text = lines.joinToString("\n")
@@ -666,13 +770,14 @@ class SettingsActivity : ComponentActivity() {
                 fit.text = f.words
                 boardInfo = info
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 if (asked != prefs.boardUrl) return@launch
                 linked.text = "Claude Control at " + boardHost() + "\n" + reach
                 fit.text = if (reach == "not reachable") "Cannot check whether this app ($ver) and Claude Control fit together until it can be reached."
                 else "Claude Control would not say whether this app ($ver) fits it: " + (e.message ?: "no reason given")
             }
             // updates come from the update feed on GitHub; the board's build only when GitHub is unavailable
-            val gh = try { releasesFor().check() } catch (e: Exception) { AppReleases.Check.Unavailable("GitHub could not be asked") }
+            val gh = try { releasesFor().check() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { AppReleases.Check.Unavailable("GitHub could not be asked") }
             if (asked != prefs.boardUrl) return@launch
             val p = AppReleases.pick(gh, boardInfo, asked, ver, code)
             fit.text = listOf(fit.text.toString(), "Updates: " + p.words).filter { it.isNotBlank() }.joinToString("\n")

@@ -5,6 +5,10 @@ MAC address, the LAN broadcast address, and (if set in board.json) a wake relay 
   "wake_iface":   "enp0s25"   the card to wake (default: the one the default route uses)
   "wake_relay":   "https://..."  (or a one-line mode-600 file wake-relay.url beside board.json) an HTTPS URL that sends the magic packet from inside the home network (a Home Assistant
                                  webhook, say). Treated as a secret: only the owner is given it, never logged.
+  "wake_seconds":     30      how long it takes to answer after a wake from sleep (the apps' countdown starts from this)
+  "wake_off_seconds": 120     the same from switched off
+  "wake_off_after":   9000    not reached for this many seconds: the apps guess it is switched off, not asleep
+These three are left out of the answer when not set; the apps then use their own figures and learn from real wakes.
 Nothing here sends a packet; the apps do, or the relay does."""
 import ipaddress
 import os
@@ -40,8 +44,18 @@ def _iface():
     return ""
 
 
+def _estimates():
+    """The wake times set in board.json, as {"wake_seconds", ...}: whole seconds in range only."""
+    cfg, out = board_util.board_config(), {}
+    for key, low, high in (("wake_seconds", 5, 600), ("wake_off_seconds", 5, 600), ("wake_off_after", 60, 30 * 86400)):
+        v = cfg.get(key)
+        if isinstance(v, int) and not isinstance(v, bool) and low <= v <= high:
+            out[key] = v
+    return out
+
+
 def info():
-    """{"ok", "mac", "broadcast", "ip", "iface", "relay", "name"}; mac is "" when no usable card was found."""
+    """{"ok", "mac", "broadcast", "ip", "iface", "relay", "name"} and any wake times set; mac is "" when no usable card was found."""
     nic = _iface()
     mac = ""
     if nic:
@@ -68,4 +82,4 @@ def info():
         except OSError:
             relay = ""
     relay = relay.strip() if isinstance(relay, str) and relay.strip().startswith("https://") and len(relay) < 400 else ""
-    return {"ok": True, "mac": mac, "broadcast": bc, "ip": ip, "iface": nic, "relay": relay, "name": board_util.server_name()}
+    return {"ok": True, "mac": mac, "broadcast": bc, "ip": ip, "iface": nic, "relay": relay, "name": board_util.server_name(), **_estimates()}

@@ -4,9 +4,9 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -16,18 +16,13 @@ import (
 	"claudecontrol/internal/usage"
 )
 
-// trayMenu is one tray icon's menu: each icon has its own copy (Wails ties a menu item to one native menu), and the
-// two are kept the same.
+// trayMenu is one tray icon's menu: each icon has its own copy (Wails ties a menu item to one native menu). Only uiLoop
+// touches it once the app runs.
 type trayMenu struct {
-	menu                                                    *application.Menu
-	info                                                    []*application.MenuItem
-	sharesItem, alertsItem, needsItem, closeItem, startItem *application.MenuItem
-	signedItem, signOutItem, signInItem                     *application.MenuItem            // sign-in rows (shown only when it matters)
-	family                                                  [2]*application.MenuItem         // Tunnel Control, RBV Control
-	needRows                                                [needRowsN]*application.MenuItem // sessions waiting on you
-	wakeItem                                                *application.MenuItem            // Send wake signal, shown only while Claude Control cannot be reached
-	detNone, detCloseAll, detTop                            *application.MenuItem            // the Detached views submenu (detach_windows.go)
-	detRows                                                 [maxDetached][2]*application.MenuItem
+	menu  *application.Menu
+	shape string
+	items map[string]*application.MenuItem // by row ID
+	said  map[string]string                // the label each one has now
 }
 
 // setIcons gives the window the board's app icon at both sizes (winsys: setWindowIcons).
@@ -42,48 +37,145 @@ func (c *ccw) setIcons() {
 
 func (c *ccw) setupTray() {
 	// the weekly icon first, so the 5-hour one sits to its right, nearest the clock (as claude-usage-widget does)
+	st := usage.State{Shares: -1, Status: c.conn.Title}
+	if c.noAddress() {
+		st.Status = "No server address yet"
+	}
+	c.state = st
+	f := c.facts(st)
 	for _, l := range []usage.Limit{usage.Weekly, usage.FiveHour} {
 		t := c.app.SystemTray.New()
 		t.SetTooltip("Claude " + l.Name() + " usage\nConnecting…")
 		t.OnClick(c.show)
-		c.menus[l] = c.buildMenu()
+		f.Lines = usage.MenuLines(st, l)
+		rows := trayRows(f)
+		c.menus[l] = &trayMenu{menu: c.app.NewMenu()}
+		c.fillMenu(c.menus[l], rows, trayShape(rows))
 		t.SetMenu(c.menus[l].menu)
 		c.trays[l] = t
 	}
-	c.refreshTray(usage.State{Shares: -1})
+	c.refreshTray(st)
 }
 
-// buildMenu is one tray icon's menu (both icons have the same one).
-func (c *ccw) buildMenu() *trayMenu {
-	m := c.app.NewMenu()
-	tm := &trayMenu{menu: m}
-	for i := 0; i < infoRows; i++ {
-		tm.info = append(tm.info, m.Add("").SetEnabled(false).SetHidden(i > 0))
+// drawMenus brings both menus up to date. Rows that only change their words are changed in place; the menu is
+// built again only when rows come or go (Wails waits for an open menu to close before swapping it).
+func (c *ccw) drawMenus() {
+	c.mu.Lock()
+	st := c.state
+	c.mu.Unlock()
+	f := c.facts(st)
+	for _, l := range []usage.Limit{usage.FiveHour, usage.Weekly} {
+		t := c.menus[l]
+		if t == nil {
+			continue
+		}
+		f.Lines = usage.MenuLines(st, l)
+		rows := trayRows(f)
+		if shape := trayShape(rows); shape != t.shape {
+			t.menu.Clear()
+			c.fillMenu(t, rows, shape)
+			t.menu.Update()
+			continue
+		}
+		t.change(rows)
 	}
-	tm.info[0].SetLabel("Connecting to Claude Control…")
-	m.AddSeparator()
-	m.Add("Open Claude Control").OnClick(func(*application.Context) { c.show() })
-	m.Add("Usage details").OnClick(func(*application.Context) { c.openUsage() })
-	tm.sharesItem = m.Add("Files").OnClick(func(*application.Context) { go c.openShares() })
-	for i := range tm.needRows {
-		i := i
-		tm.needRows[i] = m.Add("").SetHidden(true).OnClick(func(*application.Context) { c.openNeed(i) })
+}
+
+func (c *ccw) fillMenu(t *trayMenu, rows []row, shape string) {
+	t.shape, t.items, t.said = shape, map[string]*application.MenuItem{}, map[string]string{}
+	c.addRows(t, t.menu, rows)
+}
+
+func (c *ccw) addRows(t *trayMenu, m *application.Menu, rows []row) {
+	for _, r := range rows {
+		var it *application.MenuItem
+		switch r.Kind {
+		case rowLine:
+			m.AddSeparator()
+			continue
+		case rowText:
+			it = m.Add(menuText(r.Label)).SetEnabled(false)
+		default:
+			it = m.Add(menuText(r.Label))
+		}
+		if r.Kind != rowText {
+			id := r.ID
+			it.OnClick(func(*application.Context) { go c.trayDo(id) })
+		}
+		t.items[r.ID], t.said[r.ID] = it, r.Label
 	}
-	tm.wakeItem = m.Add(wakeLabel).SetHidden(true).OnClick(func(*application.Context) { go c.wakeServer() })
-	m.AddSeparator()
-	c.addDetachedMenu(m, tm)
-	// Everything used rarely lives in one "More" submenu, so the menu itself stays short.
-	set := m.AddSubmenu("More")
-	tm.alertsItem = set.AddCheckbox("Alert me at 70% and 90%", c.st.UsageAlerts).OnClick(func(*application.Context) {
-		c.toggle(&c.st.UsageAlerts, func(t *trayMenu) *application.MenuItem { return t.alertsItem })
-	})
-	tm.needsItem = set.AddCheckbox("Alert me when a session needs me", c.st.NeedAlerts).OnClick(func(*application.Context) {
-		c.toggle(&c.st.NeedAlerts, func(t *trayMenu) *application.MenuItem { return t.needsItem })
-	})
-	tm.closeItem = set.AddCheckbox("Closing the window keeps it in the tray", c.st.CloseToTray).OnClick(func(*application.Context) {
-		c.toggle(&c.st.CloseToTray, func(t *trayMenu) *application.MenuItem { return t.closeItem })
-	})
-	tm.startItem = set.AddCheckbox("Start with Windows", startWithWindows()).OnClick(func(*application.Context) {
+}
+
+// menuText keeps an & in a label an &: Windows takes a single one as the underline mark.
+func menuText(s string) string { return strings.ReplaceAll(s, "&", "&&") }
+
+func (t *trayMenu) change(rows []row) {
+	for _, r := range rows {
+		it := t.items[r.ID]
+		if it == nil {
+			continue
+		}
+		if t.said[r.ID] != r.Label {
+			t.said[r.ID] = r.Label
+			it.SetLabel(menuText(r.Label))
+		}
+	}
+}
+
+// facts gathers what the menu depends on, but for its first lines, which differ per icon.
+func (c *ccw) facts(st usage.State) trayFacts {
+	have := c.auth != nil && c.auth.tokens.Token() != ""
+	f := trayFacts{Waking: st.Waking, SignIn: c.auth != nil && c.auth.needed.Load() && !have, Files: st.Shares, Popouts: c.detCount()}
+	if st.Reading != nil && !st.Offline {
+		for i, n := range st.Reading.Needs {
+			if i >= needRowsN {
+				break
+			}
+			f.Needs = append(f.Needs, popout{n.Project, usage.Title(n.Project)})
+		}
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	f.Wake = c.conn.Wake
+	return f
+}
+
+// trayDo is a click on a row of the menu (traymenu.go) or on the app's own page (aboutRows in launcher.go), by its ID.
+func (c *ccw) trayDo(id string) {
+	kind, arg, _ := strings.Cut(id, ":")
+	switch kind {
+	case "wake":
+		c.show()
+		c.wakeServer()
+	case "signin":
+		c.startSignIn()
+	case "need":
+		c.openSession(arg)
+	case "open": // never leaves a page of Claude Control that is up, so unsent typing is safe
+		if !c.boardShown.Load() {
+			c.leaveLauncher()
+		}
+		c.show()
+	case "files":
+		c.openShares()
+	case "popclose":
+		c.closeDetached("")
+	case "settings":
+		c.openMenuPage(kind)
+	case "about":
+		c.openAbout()
+	case "needalerts":
+		c.toggle(&c.st.NeedAlerts)
+	case "usagealerts":
+		c.toggle(&c.st.UsageAlerts)
+	case "keep":
+		c.toggle(&c.st.CloseToTray)
+	case "ontop":
+		c.mu.Lock()
+		on := !c.st.WallOnTop
+		c.mu.Unlock()
+		c.setWallOnTop(on)
+	case "atstart":
 		exe := selfPath()
 		if c.installed {
 			exe = c.env.Exe()
@@ -91,32 +183,19 @@ func (c *ccw) buildMenu() *trayMenu {
 		if err := setStartWithWindows(!startWithWindows(), exe); err != nil {
 			log.Printf("start with Windows: %v", err)
 		}
-		on := startWithWindows()
-		c.eachMenu(func(t *trayMenu) { t.startItem.SetChecked(on) })
-	})
-	set.AddSeparator()
-	set.Add("Claude Control address…").OnClick(func(*application.Context) { c.boardAddress() })
-	tm.signedItem = set.Add("Signed in on this PC").SetEnabled(false).SetHidden(true)
-	tm.signOutItem = set.Add("Sign out of Claude Control").SetHidden(true).OnClick(func(*application.Context) { go c.signOut() })
-	tm.signInItem = set.Add("Sign in to Claude Control…").SetHidden(true).OnClick(func(*application.Context) { c.startSignIn() })
-	for i := range tm.family { // Tunnel Control and RBV Control: shown only when installed on this PC
-		i := i
-		tm.family[i] = set.Add(report.Family[i].Name).SetHidden(true).OnClick(func(*application.Context) { c.openFamily(i) })
-	}
-	set.AddSeparator()
-	set.Add("Check for updates").OnClick(func(*application.Context) { go c.checkUpdate(true) })
-	set.Add("About Claude Control").OnClick(func(*application.Context) { c.about() })
-	m.AddSeparator()
-	m.Add("Quit").OnClick(func(*application.Context) { go c.quit() })
-	return tm
-}
-
-func (c *ccw) openNeed(i int) {
-	c.mu.Lock()
-	p := c.needs[i]
-	c.mu.Unlock()
-	if p != "" {
-		c.openSession(p)
+		c.refreshMenus()
+	case "signout":
+		c.signOut()
+	case "app": // a companion app, by its id: the path comes from this PC's own install records, never from the page
+		for i, f := range report.Family {
+			if f.App == arg {
+				c.openFamily(i)
+			}
+		}
+	case "update":
+		c.checkUpdate(true)
+	case "quit":
+		c.quit()
 	}
 }
 
@@ -131,40 +210,24 @@ func (c *ccw) openFamily(i int) {
 	}
 	if err := exec.Command(l.Exe).Start(); err != nil {
 		log.Printf("open %s: %v", l.Exe, err)
-		c.toast("family", report.Family[i].Name, "Could not start it: "+err.Error(), nil)
+		c.toast("family", report.Family[i].Name, "It could not be started. Try it from the Start menu.", nil)
 	}
 }
 
-// setFamily shows the family apps found on this PC in both tray menus, with their running state.
+// setFamily notes the companion apps found on this PC, with their running state, for "Settings on this PC".
 func (c *ccw) setFamily(found []report.Found) {
-	ls := report.Launchers(found)
 	c.mu.Lock()
-	copy(c.launch[:], ls)
+	copy(c.launch[:], report.Launchers(found))
 	c.mu.Unlock()
-	c.eachMenu(func(t *trayMenu) {
-		for i, l := range ls {
-			if t.family[i] != nil {
-				t.family[i].SetLabel(l.Label).SetHidden(!l.Visible)
-			}
-		}
-	})
+	c.refreshMenus()
 }
 
-func (c *ccw) eachMenu(f func(*trayMenu)) {
-	for _, m := range c.menus {
-		if m != nil {
-			f(m)
-		}
-	}
-}
-
-// toggle flips a setting and ticks its item in both menus.
-func (c *ccw) toggle(field *bool, item func(*trayMenu) *application.MenuItem) {
+// toggle flips a setting.
+func (c *ccw) toggle(field *bool) {
 	c.mu.Lock()
 	*field = !*field
-	on := *field
 	c.mu.Unlock()
-	c.eachMenu(func(t *trayMenu) { item(t).SetChecked(on) })
+	c.refreshMenus()
 	c.save()
 }
 
@@ -190,42 +253,7 @@ func (c *ccw) refreshTrayLocked(st usage.State) {
 		}
 		c.trays[l].SetTooltip(usage.LimitTooltip(st, l))
 	}
-	lines := usage.MenuLines(st)
-	label := "Files"
-	if st.Shares > 0 {
-		label = fmt.Sprintf("Files (%d)", st.Shares)
-	}
-	var needLabels [needRowsN]string
-	c.mu.Lock()
-	c.needs = [needRowsN]string{}
-	if st.Reading != nil && !st.Offline {
-		for i, n := range st.Reading.Needs {
-			if i >= needRowsN {
-				break
-			}
-			c.needs[i] = n.Project
-			needLabels[i] = "Needs you: " + usage.Title(n.Project)
-		}
-	}
-	c.mu.Unlock()
-	c.eachMenu(func(t *trayMenu) {
-		for i, it := range t.needRows {
-			if needLabels[i] != "" {
-				it.SetLabel(needLabels[i]).SetHidden(false)
-			} else {
-				it.SetHidden(true)
-			}
-		}
-		for i, it := range t.info {
-			if i < len(lines) {
-				it.SetLabel(lines[i]).SetHidden(false)
-			} else {
-				it.SetHidden(true)
-			}
-		}
-		t.sharesItem.SetLabel(label)
-	})
-	c.showWakeItem(st.Offline)
+	c.refreshMenus()
 }
 
 func (c *ccw) iconCache() *icon.Cache {

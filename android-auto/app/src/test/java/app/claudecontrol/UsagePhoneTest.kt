@@ -237,7 +237,7 @@ class UsagePhoneTest {
         val a = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
         shadowOf(Looper.getMainLooper()).idle()
         val all = texts(a.window.decorView)
-        for (s in listOf("Claude Control", "Settings", "Developer", "About")) assertTrue("section $s", s in all)
+        for (s in listOf("Connection", "Server", "How this phone reaches it", "Sign-in", "Help with a problem")) assertTrue("section $s", s in all)
         // 1.6.0: the usage / alert / voice / car switches moved to the board's Settings page (AppSettings, through the bridge)
         assertEquals(listOf("Built-in Tailscale"), views(a.window.decorView).filterIsInstance<Switch>().map { it.text.toString() }) // the connection switch only
         assertFalse(prefs.usageNotify); assertFalse(prefs.usageAlerts); assertFalse(prefs.usageFast)

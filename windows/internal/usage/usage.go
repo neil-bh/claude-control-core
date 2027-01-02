@@ -98,7 +98,8 @@ func BandOf(pct *float64, stale bool) Band {
 type State struct {
 	Reading *Reading
 	Offline bool   // the last poll failed
-	Problem string // why, in words, when Offline
+	Status  string // the connection in plain words ("Connected to my-server"), never a raw error
+	Waking  string // while Wake the Server is being followed: "Waking the server… about 0:25"
 	Shares  int    // "Shared with you" items the owner has not looked at (-1: not known)
 }
 

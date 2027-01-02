@@ -130,9 +130,11 @@ class TailnetTest {
 
     @Test fun errorPageOffersTheRightThing() {
         val off = LoadProblem.network(LoadProblem.ERROR_TIMEOUT, null, "server.example", online = true, vpn = false)
-        assertTrue(off.offerBuiltIn && off.offerTailscale)
+        assertEquals(LoadProblem.Act.WAKE to LoadProblem.Act.OPEN_TAILSCALE, off.buttons(tailscaleApp = true, canBuiltIn = true))
+        assertEquals(LoadProblem.Act.WAKE to LoadProblem.Act.USE_BUILT_IN, off.buttons(tailscaleApp = false, canBuiltIn = true))
+        assertEquals(LoadProblem.Act.WAKE to LoadProblem.Act.TRY, off.buttons(tailscaleApp = false, canBuiltIn = false))
         val on = LoadProblem.network(LoadProblem.ERROR_CONNECT, null, "server.example", online = true, vpn = false, builtIn = true)
-        assertFalse(on.offerBuiltIn || on.offerTailscale)
+        assertEquals(LoadProblem.Act.WAKE to LoadProblem.Act.TRY, on.buttons(tailscaleApp = true, canBuiltIn = false))
         assertEquals("https://login.tailscale.com/a/x", LoadProblem.signIn("https://login.tailscale.com/a/x").signInUrl)
     }
 }

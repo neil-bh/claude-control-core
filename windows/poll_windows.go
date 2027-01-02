@@ -17,6 +17,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"claudecontrol/internal/board"
+	"claudecontrol/internal/conn"
 	"claudecontrol/internal/install"
 	"claudecontrol/internal/report"
 	"claudecontrol/internal/update"
@@ -50,6 +51,8 @@ func (c *ccw) loop() {
 		wait := pollEvery
 		if !c.boardShown.Load() {
 			wait = Backoff(int(c.failures.Load()) - 1)
+		} else if c.downPolls.Load() > 0 {
+			wait = confirmAfter // one missed look may only be a blip: look again soon before leaving the page (or typing kept it up)
 		}
 		select {
 		case <-time.After(wait):
@@ -58,22 +61,47 @@ func (c *ccw) loop() {
 	}
 }
 
-// pollUsage reads the limits, redraws the tray, shows the board once it answers, and raises alerts. It returns
-// whether the board answered at all.
+// After a first missed look with Claude Control in the window: when to look again, and how long to give that one.
+const (
+	confirmAfter = 15 * time.Second
+	confirmFor   = 12 * time.Second
+)
+
+// pollUsage reads the limits, redraws the tray, puts the right page in the window, and raises alerts. It returns
+// whether Claude Control can be shown.
 func (c *ccw) pollUsage() bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	if c.noAddress() {
+		c.failures.Add(1)
+		c.mu.Lock()
+		c.state.Offline, c.state.Status = true, "No server address yet"
+		st := c.state
+		c.mu.Unlock()
+		c.refreshTray(st)
+		return false
+	}
+	patience := 25 * time.Second
+	if c.downPolls.Load() > 0 {
+		patience = confirmFor
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), patience)
 	defer cancel()
 	r, err := c.client.Usage(ctx)
-	reachable := err == nil || !board.Unreachable(err)
+	if err == nil || !board.Unreachable(err) {
+		c.sawServer()
+	}
+	view := c.sort(err)
+	reachable := view.Opens
 
 	c.mu.Lock()
+	c.conn, c.connErr = view, conn.Detail(err)
+	c.state.Status = view.Title
+	if view.State == conn.SignIn {
+		c.state.Status = "Sign in needed"
+	}
 	if err != nil {
-		c.state.Offline, c.state.Problem = !reachable || c.state.Reading == nil, err.Error()
-		if reachable && c.state.Reading == nil {
-			c.state.Offline = true // the board answered but would not give the reading (e.g. not its owner)
-		}
+		c.state.Offline = !reachable || c.state.Reading == nil
 	} else {
-		c.state.Offline, c.state.Problem, c.state.Reading = false, "", &r
+		c.state.Offline, c.state.Reading = false, &r
 	}
 	var alerts []usage.Alert
 	if err == nil {
@@ -91,30 +119,9 @@ func (c *ccw) pollUsage() bool {
 	c.mu.Unlock()
 
 	if err != nil {
-		log.Printf("usage: %v", err)
+		log.Printf("usage: %s (%s)", conn.Detail(err), view.State)
 	}
-	if reachable && c.boardShown.CompareAndSwap(false, true) {
-		c.win.SetURL(c.origin + "/")
-		if c.installed {
-			install.CleanOld(c.env.Dir()) // this build works: the copy it replaced can go
-		}
-	} else if reachable && c.boardDown.Load() {
-		c.win.Reload() // the page may be WebView2's error page from while it was down
-		c.reloadDetached()
-	} else if !reachable && !c.boardShown.Load() {
-		n := int(c.failures.Add(1))
-		if !c.waking.Load() { // while waking, the launcher keeps saying so
-			c.showWakeButton()
-		}
-		if !c.waking.Load() {
-			c.win.ExecJS("window.ccwStatus&&window.ccwStatus(" + jsString("Can't reach Claude Control ("+shortErr(err)+").") +
-				",true," + strconv.Itoa(int(Backoff(n-1)/time.Second)) + ")")
-		}
-	}
-	if reachable {
-		c.failures.Store(0)
-	}
-	c.boardDown.Store(!reachable)
+	c.followWindow(view, err == nil)
 	c.refreshTray(st)
 	c.mu.Lock()
 	quiet := c.st.Quiet
@@ -134,6 +141,69 @@ func (c *ccw) pollUsage() bool {
 		c.toastWithOpen(a.Key, a.Title, a.Body, data)
 	}
 	return reachable
+}
+
+// followWindow puts the right page in the window after a look: Claude Control when it can be shown, and the launcher
+// once two looks in a row say it cannot.
+func (c *ccw) followWindow(view conn.View, fine bool) {
+	if view.Opens {
+		missed := c.downPolls.Swap(0)
+		c.mu.Lock()
+		p := followPlan(followIn{Waking: c.waking.Load(), Held: c.held, Stay: c.stay, Fine: fine, BoardShown: c.boardShown.Load(), Missed: missed > 0})
+		if p.ClearWake {
+			c.wakeScr = nil // "didn't answer" from an earlier wake is not true of a server that answers
+		}
+		c.mu.Unlock()
+		if !p.Keep {
+			c.failures.Store(0)
+		}
+		switch p.Do {
+		case followWake:
+			nudge(c.wakeLook) // the wake shows "is back" first, and then opens it
+		case followStay:
+			c.lookLater()
+			c.paint()
+		case followShowBoard:
+			c.showBoard(false)
+		case followHeal:
+			c.win.ExecJS(healJS(c.origin, c.back()))
+		}
+		if missed > 0 {
+			c.reloadDetached()
+		}
+		return
+	}
+	n := c.downPolls.Add(1)
+	if c.boardShown.Load() {
+		if n >= 2 && c.draft.Load() {
+			// leaving the page would throw away what is typed on it: stay, say so once, and go when it is sent or cleared
+			if n == 2 {
+				c.toast("draft", view.Title, "What you've typed is still in the window. Copy it if you need it, or right-click the Claude Control icon to wake the server.", nil)
+			}
+		} else if n >= 2 {
+			log.Printf("window: Claude Control cannot be shown (%s): showing the launcher", view.State)
+			c.showLauncher()
+		}
+	}
+	if c.boardShown.Load() {
+		return
+	}
+	c.lookLater()
+	c.mu.Lock()
+	c.queued = "" // Files was asked for and cannot be shown: the page says why, and the row is still there
+	if view.State != conn.NotAnswering && !c.waking.Load() {
+		c.wakeScr = nil // the last wake's ending no longer describes it
+	}
+	c.mu.Unlock()
+	c.paint()
+}
+
+// lookLater makes the next look from the launcher a little later than the last one; loop waits the same time.
+func (c *ccw) lookLater() {
+	wait := Backoff(int(c.failures.Add(1)) - 1)
+	c.mu.Lock()
+	c.retryAt = time.Now().Add(wait)
+	c.mu.Unlock()
 }
 
 func (c *ccw) pollShares() {
@@ -161,7 +231,7 @@ func (c *ccw) pollShares() {
 func (c *ccw) reportLoop() {
 	for {
 		wait := report.LookEvery
-		if c.boardShown.Load() && !c.boardDown.Load() {
+		if c.boardShown.Load() && c.downPolls.Load() == 0 {
 			c.report()
 		}
 		if !c.sched.Started() {
@@ -265,15 +335,6 @@ func (c *ccw) checkUpdate(manual bool) {
 	}
 	log.Printf("update: %s -> %s (from %s), restarting", version, l.Version, l.From)
 	c.quit()
-}
-
-// shortErr is an error for the launcher: one line, no more than 80 characters.
-func shortErr(err error) string {
-	m := strings.Join(strings.Fields(err.Error()), " ")
-	if r := []rune(m); len(r) > 80 {
-		m = string(r[:79]) + "…"
-	}
-	return m
 }
 
 // openCategory is the toast category with one "Open" button; clicking the toast itself does the same.

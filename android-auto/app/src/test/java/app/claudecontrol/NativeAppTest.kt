@@ -106,18 +106,18 @@ class NativeAppTest {
         val h = "my-server.example.ts.net"
         assertEquals(LoadProblem.Kind.OFFLINE, LoadProblem.network(LoadProblem.ERROR_HOST_LOOKUP, null, h, online = false, vpn = false).kind)
         val ts = LoadProblem.network(LoadProblem.ERROR_HOST_LOOKUP, null, h, online = true, vpn = false)
-        assertEquals(LoadProblem.Kind.TAILSCALE, ts.kind)
-        assertTrue(ts.title, ts.title.contains("Tailscale"))
-        assertTrue(ts.detail.contains("not connected"))
-        assertTrue(ts.offerTailscale)
+        assertEquals(LoadProblem.Kind.TAILSCALE_OFF, ts.kind)
+        assertEquals("Tailscale is off on this phone", ts.title)
+        assertEquals(LoadProblem.Act.OPEN_TAILSCALE, ts.main)
         // Tailscale up but the server does not answer (asleep)
         val asleep = LoadProblem.network(LoadProblem.ERROR_TIMEOUT, null, h, online = true, vpn = true)
-        assertEquals(LoadProblem.Kind.TAILSCALE, asleep.kind)
-        assertTrue(asleep.detail.contains("wake signal"))
+        assertEquals(LoadProblem.Kind.NOT_ANSWERING, asleep.kind)
+        assertEquals("my-server isn't answering", asleep.title)
+        assertEquals(LoadProblem.Act.WAKE, asleep.main)
         assertEquals(LoadProblem.Kind.INSECURE, LoadProblem.network(LoadProblem.ERROR_FAILED_SSL_HANDSHAKE, null, h, true, true).kind)
         assertEquals(LoadProblem.Kind.OTHER, LoadProblem.network(-1, "net::ERR_FAILED", h, true, true).kind)
         assertEquals(LoadProblem.Kind.BOARD_DOWN, LoadProblem.http(502, h)?.kind)
-        assertFalse(LoadProblem.http(502, h)!!.offerTailscale)
+        assertEquals(LoadProblem.Act.TRY, LoadProblem.http(502, h)!!.main)
         assertNotNull(LoadProblem.http(403, h))
         assertNull(LoadProblem.http(404, h))
         assertNull(LoadProblem.http(200, h))
@@ -219,12 +219,14 @@ class NativeAppTest {
         val a = c.get()
         fun wanted() = BoardActivity::class.java.getDeclaredField("wanted").apply { isAccessible = true }.get(a) as String?
         val client = shadowOf(webOf(a)).webViewClient
+        client.doUpdateVisitedHistory(webOf(a), null, false) // the page arrived
         client.onPageFinished(webOf(a), "https://my-server.example.ts.net/signin?next=%2Ffiles%2Fi%2Ffirst")
         assertEquals(at, wanted())
         webOf(a).loadUrl("https://my-server.example.ts.net/") // an older page is up when Retry is pressed
         BoardActivity::class.java.getDeclaredMethod("reload").apply { isAccessible = true }.invoke(a)
         idle()
         assertEquals(at, shadowOf(webOf(a)).lastLoadedUrl)
+        client.doUpdateVisitedHistory(webOf(a), null, false) // the page arrived
         client.onPageFinished(webOf(a), at)
         assertNull(wanted())
     }

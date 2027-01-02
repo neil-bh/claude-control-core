@@ -83,7 +83,7 @@ func TestTimesAreLondon(t *testing.T) {
 
 func TestMenuLines(t *testing.T) {
 	r, _ := Parse([]byte(reply))
-	got := strings.Join(MenuLines(State{Reading: &r}), "\n")
+	got := strings.Join(MenuLines(State{Reading: &r}, FiveHour), "\n")
 	for _, w := range []string{"5-hour: 42% · resets 13:30 (in 1h 30m)", "6.2%/h · about 52% at reset", "Weekly: 61% · resets Mon 10:00 (in 2d 22h)",
 		"9.6%/day · about 89% at reset"} {
 		if !strings.Contains(got, w) {
@@ -94,11 +94,15 @@ func TestMenuLines(t *testing.T) {
 		t.Errorf("two waiting sessions have their own rows, so no count line:\n%s", got)
 	}
 	r.Sessions.Needs = NeedRows + 2
-	if got := strings.Join(MenuLines(State{Reading: &r}), "\n"); !strings.Contains(got, "5 sessions waiting on you") {
+	if got := strings.Join(MenuLines(State{Reading: &r}, FiveHour), "\n"); !strings.Contains(got, "5 sessions waiting on you") {
 		t.Errorf("more waiting sessions than rows need a count line:\n%s", got)
 	}
-	if l := MenuLines(State{Offline: true, Problem: "timed out"}); len(l) != 1 || l[0] != "Can't reach Claude Control: timed out" {
+	if l := MenuLines(State{Offline: true, Status: "my-server isn't answering"}, FiveHour); len(l) != 1 || l[0] != "my-server isn't answering" {
 		t.Errorf("offline menu: %q", l)
+	}
+	l := MenuLines(State{Reading: &r, Status: "Connected to my-server"}, Weekly)
+	if l[0] != "Connected to my-server" || !strings.HasPrefix(l[1], "Weekly: 61%") {
+		t.Errorf("the weekly icon leads with its own limit: %q", l)
 	}
 }
 
@@ -183,8 +187,11 @@ func TestLimitTooltip(t *testing.T) {
 	if wk != "Claude Weekly usage: 61%\nResets Mon 10:00 (in 2d 22h)" {
 		t.Errorf("weekly tooltip (no sessions line: that belongs to the 5-hour icon):\n%s", wk)
 	}
-	if got := LimitTooltip(State{Offline: true}, Weekly); got != "Claude Weekly usage: –\nCan't reach Claude Control" {
+	if got := LimitTooltip(State{Offline: true}, Weekly); got != "Claude Weekly usage: –\nThe server isn't answering" {
 		t.Errorf("offline with no reading: %q", got)
+	}
+	if got := LimitTooltip(State{Offline: true, Status: "x", Waking: "Waking the server… about 0:25"}, Weekly); got != "Claude Weekly usage: –\nWaking the server… about 0:25" {
+		t.Errorf("while waking: %q", got)
 	}
 	if got := LimitTooltip(State{}, FiveHour); !strings.Contains(got, "waiting for the first reading") {
 		t.Errorf("before the first reading: %q", got)
