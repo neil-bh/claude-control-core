@@ -29,8 +29,8 @@ android {
         manifestPlaceholders["boardHost"] = ccBoardHost
         minSdk = 29
         targetSdk = 36
-        versionCode = 56
-        versionName = "1.16.0"
+        versionCode = 57
+        versionName = "1.16.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

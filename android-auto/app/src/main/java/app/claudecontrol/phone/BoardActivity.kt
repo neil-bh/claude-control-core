@@ -104,6 +104,9 @@ class BoardActivity : ComponentActivity() {
     private var problem: LoadProblem.Problem? = null
     private lateinit var back: OnBackPressedCallback
     private var lastExitHintMs = 0L
+    /** Where in the web view's history the page on screen was loaded; what comes after it, the page opened over itself. */
+    private var documentAt = 0
+    private var newDocument = false
     private lateinit var loading: LoadingView
     private lateinit var chip: AgentChip
     private lateinit var pullDot: PullIndicator
@@ -254,17 +257,20 @@ class BoardActivity : ComponentActivity() {
         paintBars(first)
 
         setUpWebView()
-        // Back first closes whatever is on top (the page keeps a history entry for each), then goes to the previous page; at the
-        // root it asks twice ("Swipe back again to exit") so one stray swipe never leaves the app. Menu > Close app leaves at once.
+        // Back first closes whatever is on top (the page keeps a history entry for each), then goes to the page before; at the
+        // Overview it asks twice ("Swipe back again to exit") so one stray swipe never leaves the app. Menu > Close app leaves at once.
         back = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                when (BackPolicy.decide(web.canGoBack(), lastExitHintMs, SystemClock.elapsedRealtime())) {
-                    BackPolicy.Action.GO_BACK -> web.goBack()
+                val h = web.copyBackForwardList()
+                val d = BackPolicy.decide(List(h.size) { h.getItemAtIndex(it).url.orEmpty() }, h.currentIndex, documentAt, prefs.boardUrl,
+                    problemShown || wake.active || checking, lastExitHintMs, SystemClock.elapsedRealtime())
+                when (d.action) {
+                    BackPolicy.Action.GO_BACK -> web.goBackOrForward(d.steps)
                     BackPolicy.Action.WARN -> {
                         lastExitHintMs = SystemClock.elapsedRealtime()
-                        Toast.makeText(this@BoardActivity, "Swipe back again to exit", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@BoardActivity, "Swipe back again to exit", Toast.LENGTH_LONG).show()
                     }
-                    BackPolicy.Action.EXIT -> finish() // the activity only: the process (and its notifications and widgets) lives on
+                    BackPolicy.Action.EXIT -> finishAffinity() // with a Connection screen left under it; the process (and its notifications and widgets) lives on
                 }
             }
         }
@@ -558,6 +564,7 @@ class BoardActivity : ComponentActivity() {
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             currentUrl = url
+            newDocument = true
             if (!SignInFlow.isSignInPath(url)) allowWebSignin = false
         }
 
@@ -566,6 +573,12 @@ class BoardActivity : ComponentActivity() {
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
             currentUrl = url
             arrived = true
+            val at = view.copyBackForwardList().currentIndex
+            if (!newDocument) { documentAt = minOf(documentAt, at); return }
+            newDocument = false
+            documentAt = at
+            // the Overview is the last stop, so nothing behind it is wanted again (and the web view keeps only 50 entries)
+            if (at > 0 && url != null && BackPolicy.isHome(url, prefs.boardUrl)) { view.clearHistory(); documentAt = 0 }
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
@@ -868,7 +881,9 @@ class BoardActivity : ComponentActivity() {
      *  replaced. Set from the visited history, which also hears about moves within a page (/#usage) and needs nothing drawn. */
     private var arrived = false
 
-    private fun stopAsking() { asking?.cancel(); asking = null }
+    private fun stopAsking() { asking?.cancel(); asking = null; checking = false }
+    /** Wake the Server is asking whether the server is already up, with the loading picture over the page. */
+    private var checking = false
 
     /** Asks the server once: what is wrong, or null when all is well. */
     private suspend fun ask(): LoadProblem.Problem? = try {
@@ -971,6 +986,7 @@ class BoardActivity : ComponentActivity() {
         if (!open) { arrived = false; web.stopLoading() } // what becomes of it must not end this check
         hideProblem()
         loading.begin(name(), getString(R.string.wake_checking, name()))
+        checking = true
         connected {
             asking = lifecycleScope.launch {
                 val question = lifecycleScope.async { ask() }
@@ -979,6 +995,7 @@ class BoardActivity : ComponentActivity() {
                 val (online, vpn) = network()
                 val p = if (answer != null) answer[0] else known(LoadProblem.network(LoadProblem.ERROR_TIMEOUT, null, host(), online, vpn, Tailnet.routes(origin?.host)))
                 asking = null
+                checking = false
                 when {
                     p == null || WakeWait.awake(p) -> {
                         Toast.makeText(this@BoardActivity, getString(R.string.wake_already, name()), Toast.LENGTH_SHORT).show()

@@ -2,6 +2,16 @@
  "app": "companion",
  "entries": [
   {
+   "version": "1.16.1",
+   "date": "2027-01-02",
+   "title": "Back gets you out again",
+   "notes": [
+    "The Back gesture no longer replays every page you have opened. It closes what is open, leaves a page once however often you visited it, and from the Overview it always offers to leave the app.",
+    "Leaving the app no longer brings up a Connection screen left open behind it, and Back on a connection problem leaves instead of moving through pages you cannot see.",
+    "\"Swipe back again to exit\" stays up longer, and the second swipe counts for as long as it does."
+   ]
+  },
+  {
    "version": "1.16.0",
    "date": "2027-01-02",
    "title": "Wake the Server, with a countdown",
